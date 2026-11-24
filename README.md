@@ -167,3 +167,6 @@ Cases are linked when they share an identical identifier, so one fraud ring show
 ## Evaluation
 
 `scripts/eval_detection.py testset/detection_real_test.jsonl` runs the qwen flag, Decisions and the E2 ensemble on the frozen 122-row test split, paced to the Cerebras rate limit and refused while `DEMO_MODE=1`. Results go in `docs/EVAL_RESULTS.md` only when they were actually run.
+
+## GrowthX Off Campus
+Off Campus code: UH8CJD
