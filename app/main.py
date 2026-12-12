@@ -1,6 +1,7 @@
 """FastAPI entry point. Run with: uvicorn app.main:app --workers 1 (one process: in-process memory and locks)."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -76,9 +77,14 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        sweeper = None
         if run_startup:
             await start_runtime(settings)
+            from app.orchestrator import quiet_case_sweeper
+            sweeper = asyncio.create_task(quiet_case_sweeper())  # closes cases whose sender went quiet
         yield
+        if sweeper is not None:
+            sweeper.cancel()
         if run_startup:
             await telegram_channel.drain()
             await telegram_channel.close_api()

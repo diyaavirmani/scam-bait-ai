@@ -45,7 +45,7 @@ Old code: `diyaavirmani/SCAM-BAIT` at `d2d89a0` (read-only reference). New code:
 | ST-01 | medium | Typed models and a typed case state; `scam_type` is stored on the case and returned in the API | `app/models.py`, `app/orchestrator`, `app/store` | `test_a2_orchestrator`, `test_b_honeypot` |
 | CB-01 | medium | The case report is a background job, never on the reply path | `app/report` | `test_report` |
 | CB-02 | medium | Rolling 1 to 2 line summary from every persona turn, plus a final report naming the identifiers | `app/persona/persona.py`, `app/report` | `test_report`, `test_demo_script_flow` |
-| T-01 | medium | Termination counts scammer messages (close at 20, or at 15+ on a goodbye) and uses validated intel only | `app/orchestrator` | `test_a2_orchestrator`, `test_demo_script_flow` |
+| T-01 | medium | Termination counts scammer messages (close at 20, or at 15+ on a goodbye) and uses validated intel only. Since then: a sender who goes quiet no longer leaves the case engaged for ever; a background sweep closes it, with its report, `GOODBYE_CLOSE_MINUTES` after a goodbye at any count or `IDLE_CLOSE_HOURS` after any other last message | `app/orchestrator` | `test_a2_orchestrator`, `test_demo_script_flow`, `test_quiet_cases` |
 | F-01 | low | No canned turn-1 reply and no sleep | `app/orchestrator` | `test_a2_orchestrator` |
 | F-02 | medium | One pooled client per provider; same-model retry; timeouts on every call | `app/providers` | `test_a1_providers` |
 | LOG-01 | medium | Logs go to stdout through a redacting filter (identifiers, digits, secrets) | `app/logs.py` | `test_logs` |

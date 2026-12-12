@@ -154,6 +154,7 @@ The dashboard opens with one request, `GET /api/v1/dashboard`: totals over every
 | `API_KEY` | Optional `x-api-key` for `POST /api/v1/honeypot`; empty leaves the route open |
 | `DASHBOARD_TOKEN` | Optional; when set, the dashboard, case APIs, SSE stream and exports need it (HTTP Basic password or Bearer). Needed before any real case data |
 | `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS`, `DB_PATH` | Optional; defaults in `.env.example` |
+| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | Optional (60, 24): a case closes, with its report, this long after the sender's goodbye at any message count, or after any other last message. A later message opens a new case |
 
 ## Scammer networks
 

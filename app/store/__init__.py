@@ -249,6 +249,16 @@ class Store:
     async def list_messages(self, case_id: str) -> list[dict]:
         return await self._all("SELECT * FROM messages WHERE case_id=? ORDER BY id", (case_id,))
 
+    async def quiet_open_cases(self, before: str) -> list[dict]:
+        """Cases that are not closed whose newest sender message is older than before (ISO time), with that
+        message's time and text and the number of sender messages."""
+        return await self._all(
+            "SELECT c.id, c.channel, m.ts AS last_ts, m.text AS last_text, "
+            "(SELECT COUNT(*) FROM messages x WHERE x.case_id = c.id AND x.role = 'scammer') AS n "
+            "FROM cases c JOIN messages m ON m.id = (SELECT MAX(y.id) FROM messages y "
+            "WHERE y.case_id = c.id AND y.role = 'scammer') "
+            "WHERE c.status != 'closed' AND m.ts < ? ORDER BY m.ts", (before,))
+
     async def count_messages(self, case_id: str, role: str) -> int:
         row = await self._one("SELECT COUNT(*) AS n FROM messages WHERE case_id=? AND role=?", (case_id, role))
         return int(row["n"])

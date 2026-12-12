@@ -56,7 +56,7 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 | `persona.reply` | `{text, message_id, turn, mode, degraded, language}` |
 | `scam.detected` | `{stage: "fast"\|"final", p_cerebras, p_decisions, verdict: "scam"\|"not_scam"\|"unknown", scam_type, risk, decisions_available, decided_by, recheck: bool}` (emitted for every detection result, including not_scam) |
 | `intel.extracted` | `{kind, value, message_id, source, grounded, role}` (only new or newly grounded, validated items; `grounded` false means a model suggestion that no sender message contains, with `message_id` null) |
-| `case.summary` | `{summary, status, final: bool, report: object\|null}` |
+| `case.summary` | `{summary, status, final: bool, report: object\|null, close_reason?}`; `close_reason` is `sender_left` or `inactive` when the quiet-case sweep closed the case |
 | `transcript.partial` | `{call_sid, speaker: "caller"\|"persona", delta}` (not stored) |
 | `transcript.final` | `{call_sid, speaker, text, start_ms, end_ms}` |
 | `call.status` | `{call_sid, status, from_masked, detail}` |

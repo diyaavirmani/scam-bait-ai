@@ -28,6 +28,7 @@ Current deployment (1 Nov 2026): backend `https://scam-bait-ai-api.onrender.com`
 | `DEMO_MODE` | optional (default `0`) | `1` blocks eval runs |
 | `CEREBRAS_RPM_OSS`, `CEREBRAS_RPM_QWEN` | optional (default `5`) | Requests per minute per Cerebras model; match your Cerebras limits |
 | `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS` | optional | Defaults in `.env.example` |
+| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | optional | Quiet cases close and get their report this long after a goodbye (default 60) or after any other last sender message (default 24) |
 | `DB_PATH`, `EXPORT_DIR`, `PDF_FONT_PATH` | optional | SQLite file, evidence pack folder, Unicode PDF font |
 | `PYTHON_VERSION` | Render setting | `3.12.14`, the version the app is tested with |
 

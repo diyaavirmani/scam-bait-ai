@@ -11,6 +11,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from app.guidance import guidance, reports_loss
@@ -270,7 +271,7 @@ def _schedule_report(case_id: str) -> None:
     _spawn(run())
 
 
-async def _close(st: CaseState) -> None:
+async def _close(st: CaseState, reason: str = "") -> None:
     if st.closed:
         return
     st.closed = True
@@ -279,8 +280,61 @@ async def _close(st: CaseState) -> None:
         await get_runtime().store.update_case(st.case_id, status="closed")
     except Exception:
         log.exception("close update failed")
-    await _emit(st, "case.summary", {"summary": st.summary, "status": "closed", "final": True, "report": None})
+    data = {"summary": st.summary, "status": "closed", "final": True, "report": None}
+    if reason:
+        data["close_reason"] = reason
+    await _emit(st, "case.summary", data)
     _schedule_report(st.case_id)
+
+
+async def close_quiet_cases(now: Optional[datetime] = None) -> list[tuple[str, str]]:
+    """Close the cases whose sender has gone quiet, so they get their report and stop counting as active.
+
+    A goodbye only closes a case at once from message GOODBYE_MIN on; before that the persona answers it (the sender
+    may come back). Without this sweep a sender who said goodbye earlier, or just stopped writing, left the case
+    engaged for ever with no report. Here a case closes GOODBYE_CLOSE_MINUTES after a goodbye at any message count
+    (close_reason sender_left) and IDLE_CLOSE_HOURS after any other last message (close_reason inactive). A new
+    message after that opens a new case for the same chat. Returns [(case_id, reason)]."""
+    rt = get_runtime()
+    now = now or datetime.now(timezone.utc)
+    goodbye_s = rt.settings.goodbye_close_minutes * 60
+    idle_s = rt.settings.idle_close_hours * 3600
+    cutoff = (now - timedelta(seconds=min(goodbye_s, idle_s))).isoformat()
+    out = []
+    for row in await rt.store.quiet_open_cases(cutoff):
+        try:
+            quiet = (now - datetime.fromisoformat(row["last_ts"])).total_seconds()
+        except ValueError:
+            continue
+        reason = ("sender_left" if is_goodbye(row["last_text"]) and quiet >= goodbye_s
+                  else "inactive" if quiet >= idle_s else "")
+        if not reason:
+            continue
+        st = await _state(row["id"], row["channel"])
+        async with st.lock:
+            if st.closed:
+                continue
+            if await rt.store.count_messages(row["id"], "scammer") != row["n"]:
+                continue  # the sender wrote again while we looked
+            log.info("closing quiet case %s (%s, last sender message %.0f s ago)", row["id"], reason, quiet)
+            await _close(st, reason)
+            out.append((row["id"], reason))
+    return out
+
+
+QUIET_SWEEP_EVERY_S = 300
+
+
+async def quiet_case_sweeper() -> None:
+    """Background loop started with the app (app/main.py)."""
+    while True:
+        try:
+            await close_quiet_cases()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("quiet case sweep failed")
+        await asyncio.sleep(QUIET_SWEEP_EVERY_S)
 
 
 async def _confirm(st: CaseState, fv: FinalVerdict) -> None:
