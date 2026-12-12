@@ -4,6 +4,7 @@ import { sortedRows, useCaseDetail, type Store } from '../lib/store';
 import { KIND_LABEL, formatDateTime, isGrounded, lastReport, ncrpCategory } from '../lib/utils';
 import { Empty, Notice, PageHeader, Panel } from '../components/Layout';
 import { IntelTags } from '../components/IntelCard';
+import { ReviewPanel } from '../components/ReviewPanel';
 import { DetailStatus, LoadMore, ModeNote, VerdictBadge } from './LiveChats';
 
 interface Downloaded { hash: string; pkg: string; }
@@ -72,6 +73,7 @@ export const Cases = ({ store, selected, select }: { store: Store; selected: str
                 </div>
                 <p className="text-sm text-slate-600 mt-4"><b>Summary (model-written):</b> {cd.case.summary || 'No summary yet'}</p>
               </Panel>
+              <ReviewPanel cd={cd} onDone={() => store.loadDetail(cd.case.id, true)} />
               <Panel title="Case Report" right={report ? <span className="text-xs text-slate-400">model-written{report.version ? ', version ' + report.version : ''}</span> : undefined}>
                 {report ? (
                   <div className="text-sm text-slate-600 space-y-2">

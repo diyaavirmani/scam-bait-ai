@@ -37,7 +37,7 @@ const PAGE = 100;
 const FEED_KEEP = 200;
 const REFRESH_AFTER_MS = 4000;
 const REFRESH_ON = new Set(['message.received', 'persona.reply', 'scam.detected', 'intel.extracted', 'case.summary',
-  'message.delivery', 'call.status']);
+  'message.delivery', 'call.status', 'case.reviewed']);
 
 async function getJSON(url: string) {
   const r = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -46,7 +46,7 @@ async function getJSON(url: string) {
 }
 
 function toCaseData(d: any): CaseData {
-  return { case: { ...d.case, turns: d.turns }, messages: d.messages || [], intel: d.intel || [], events: d.events || [], evidence: d.evidence || [], partial: {} };
+  return { case: { ...d.case, turns: d.turns }, messages: d.messages || [], intel: d.intel || [], events: d.events || [], evidence: d.evidence || [], reviews: d.reviews || [], partial: {} };
 }
 
 function sameIntel(a: Intel, kind: string, value: string) {
@@ -203,6 +203,7 @@ export function useStore(): Store {
       if (ev.type === 'case.summary') next = { ...next, summary: d.summary || next.summary, status: d.status || next.status };
       if (ev.type === 'message.received') next = { ...next, turns: (next.turns || 0) + 1 };
       if (ev.type === 'persona.reply' && d.mode === 'guidance') next = { ...next, victim_report: 1 };
+      if (ev.type === 'case.reviewed') next = { ...next, verdict: d.verdict, status: d.status, review_status: d.decision };
       return { ...prev, [id]: next };
     });
 
@@ -215,7 +216,7 @@ export function useStore(): Store {
       if (msg.role === 'scammer') setScammerTimes((t) => [...t, ev.ts]);
     }
     if (ev.type === 'message.delivery' && d.message_id != null) {
-      setFeed((f) => f.map((m) => (m.id === d.message_id ? { ...m, delivery: d.outcome } : m)));
+      setFeed((f) => f.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m)));
     }
     if (ev.type === 'intel.extracted') {
       const item: Intel = { case_id: id, kind: d.kind, value: d.value, message_id: d.message_id, first_seen: ev.ts,
@@ -237,7 +238,7 @@ export function useStore(): Store {
         }];
       }
       if (ev.type === 'message.delivery' && d.message_id != null) {
-        next.messages = cd.messages.map((m) => (m.id === d.message_id ? { ...m, delivery: d.outcome } : m));
+        next.messages = cd.messages.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m));
       }
       if (ev.type === 'intel.extracted') {
         next.intel = addIntel(cd.intel, { case_id: id, kind: d.kind, value: d.value, message_id: d.message_id,
@@ -251,6 +252,12 @@ export function useStore(): Store {
       }
       if (ev.type === 'message.received') next.case = { ...next.case, turns: next.messages.filter((m) => m.role === 'scammer').length };
       if (ev.type === 'persona.reply' && d.mode === 'guidance') next.case = { ...next.case, victim_report: 1 };
+      if (ev.type === 'case.reviewed') {
+        next.case = { ...next.case, verdict: d.verdict, status: d.status, review_status: d.decision };
+        if (!cd.reviews.some((r) => r.id === d.review_id)) {
+          next.reviews = [...cd.reviews, { id: d.review_id, case_id: id, decision: d.decision, note: d.note || '', reviewer: d.reviewer || '', created_at: ev.ts }];
+        }
+      }
       if (ev.type === 'transcript.partial') next.partial[d.speaker] = (next.partial[d.speaker] || '') + (d.delta || '');
       if (ev.type === 'transcript.final') next.partial[d.speaker] = '';
       next.case = { ...next.case, updated_at: ev.ts };

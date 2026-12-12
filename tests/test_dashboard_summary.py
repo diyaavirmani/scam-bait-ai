@@ -125,3 +125,21 @@ async def test_dashboard_query_count_does_not_grow_with_cases(env):
     calls.clear()
     assert (await client.get("/api/v1/dashboard", params={"limit": 90})).status_code == 200
     assert len(calls) == few <= 6
+
+
+async def test_dashboard_reads_the_event_keys_the_server_sends(env, monkeypatch):
+    """The dashboard store and the server must agree on event payload keys (a mismatch fails silently in the UI)."""
+    import re
+    from pathlib import Path
+
+    import app.orchestrator as orch
+    sent = []
+
+    async def capture(ev):
+        sent.append(ev)
+    monkeypatch.setattr("app.events.emit", capture)
+    await orch.record_delivery("c_000000000001", "telegram", 7, "failed")
+    keys = set(sent[0].data)
+    src = (Path(__file__).resolve().parent.parent / "dashboard/src/lib/store.ts").read_text(encoding="utf-8")
+    used = set(re.findall(r"message\.delivery[\s\S]{0,200}?delivery: d\.(\w+)", src))
+    assert used and used <= keys, (used, keys)

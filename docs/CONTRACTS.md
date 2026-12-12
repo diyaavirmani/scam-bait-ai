@@ -26,7 +26,8 @@ Sub-agents never run git. Each writes `.milestones/NN.txt` (git-ignored) when mi
 ```sql
 cases(id TEXT PK, channel TEXT, external_id TEXT, status TEXT, scam_type TEXT, verdict TEXT,
       summary TEXT, created_at TEXT, updated_at TEXT,          -- status: watching|engaged|closed
-      victim_report INTEGER)                                   -- 1: the sender reported a loss; guidance only
+      victim_report INTEGER,                                   -- 1: the sender reported a loss; guidance only
+      review_status TEXT)                                      -- latest human review decision, '' if none
 messages(id INTEGER PK, case_id TEXT, role TEXT, text TEXT, ts TEXT,   -- role: scammer|persona
          received_chars INTEGER,  -- characters that arrived; more than len(text) means the record is truncated
          delivery TEXT)  -- persona replies: pending, then sent | failed | unknown (Telegram), returned (API); spoken (call)
@@ -38,6 +39,8 @@ intel_items(id INTEGER PK, case_id TEXT, kind TEXT, value TEXT, message_id INTEG
 events(id INTEGER PK AUTOINCREMENT, ts TEXT, case_id TEXT, channel TEXT, type TEXT, data TEXT)
 evidence(id INTEGER PK, case_id TEXT, kind TEXT, path TEXT, sha256 TEXT, created_at TEXT)  -- kind: csv|pdf|transcript|report
 seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio CallSid+event)
+reviews(id INTEGER PK, case_id TEXT, decision TEXT, note TEXT, reviewer TEXT, created_at TEXT)
+                                  -- decision: confirmed_scam | not_scam | needs_more_info (app.orchestrator.apply_review)
 ```
 
 `external_id` is `tg:<chat_id>`, `api:<sessionId>` or `call:<CallSid>`. Case ids are `c_` plus 12 hex characters.
@@ -64,6 +67,7 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 | `ratelimit.status` | `{model, rpm_used, rpm_limit, waiting}` (not stored) |
 | `task.retrying` | `{step, model, retry_in_ms, reason}` |
 | `message.delivery` | `{message_id, delivery}` (what the channel reported for a stored persona reply: `sent`, `failed`, `unknown`, `returned`) |
+| `case.reviewed` | `{decision, note, reviewer, verdict, status, review_id}` (a person's decision; `verdict` and `status` are the case's after it) |
 | `network.updated` | `{network_id, case_ids, shared: [{field, value, case_count}]}` (emitted by the bus after an `intel.extracted` changes a scammer network) |
 
 ## Providers
@@ -93,7 +97,7 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 | `POST /api/v1/honeypot` (old contract, `x-api-key`, sessionId `^[A-Za-z0-9_-]{1,64}$`, `message.sender` must be `scammer`) | B |
 | `POST /telegram/webhook` (`X-Telegram-Bot-Api-Secret-Token`, `update_id` idempotency, typing indicator) | B |
 | `POST /voice/incoming`, `POST /voice/status`, `POST /voice/stream-status`, `WS /voice/stream` | D |
-| `GET /api/v1/events/stream` (SSE, `Last-Event-ID` replay), `GET /api/v1/cases`, `GET /api/v1/cases/{id}`, `GET /api/v1/cases/{id}/export.csv`, `.pdf` (both from one immutable evidence package per case version, header `X-Package-Id`), `GET /api/v1/cases/{id}/evidence-package` (the package manifest), `GET /api/v1/dashboard` (totals over every case, a page of case rows with counts and identifiers, newest messages; `limit`, cursor `before` + `before_id`) | C |
+| `GET /api/v1/events/stream` (SSE, `Last-Event-ID` replay), `GET /api/v1/cases`, `GET /api/v1/cases/{id}`, `GET /api/v1/cases/{id}/export.csv`, `.pdf` (both from one immutable evidence package per case version, header `X-Package-Id`), `GET /api/v1/cases/{id}/evidence-package` (the package manifest), `GET /api/v1/dashboard` (totals over every case, a page of case rows with counts and identifiers, newest messages; `limit`, cursor `before` + `before_id`), `POST /api/v1/cases/{id}/review` (`{decision, note, reviewer}`) | C |
 | `GET /`, `/chats`, `/calls`, `/intel`, `/networks`, `/cases`, `/export`, `/system` (React SPA from `app/web/dist`, open, no login) and `GET /assets/{name}` | C |
 | `GET /api/networks` (scammer networks, open) | C (integrator add-on) |
 | `GET /health` (DB ping, model self-test result, Decisions availability) | Integrator |

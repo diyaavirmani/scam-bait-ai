@@ -47,7 +47,7 @@ SUSPECT_FIELDS = [  # (CSV column, label, intel kinds)
 CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist", "incident_details"]
                + [c for c, _, _ in SUSPECT_FIELDS]
                + ["intel_kind", "intel_value", "intel_source", "intel_first_seen_ist", "intel_source_message",
-                  "network_id", "intel_support", "intel_role"])
+                  "network_id", "intel_support", "intel_role", "human_review"])
 DELIVERY_NOTES = {  # persona replies the channel did not confirm (sent, returned and spoken need no note)
     "failed": "NOT DELIVERED: the channel rejected this reply",
     "unknown": "delivery unknown: no answer from the channel",
@@ -196,14 +196,28 @@ async def build_pack(case_id: str) -> dict:
         ncrp[col] = "; ".join(i["value"] for i in intel
                               if i["kind"] in kinds and i["support"] == SUPPORT_SENDER) if suspect else ""
     verdicts = [e for e in events if e.type == "scam.detected"]
+    reviews = await store.list_reviews(case_id) if hasattr(store, "list_reviews") else []
     network = None
     if suspect:
         from app.networks import compute_networks, network_for_case
         network = network_for_case(await compute_networks(store), case_id)
     return {"suspect": suspect, "network": network, "case": case, "events": events, "messages": messages, "intel": intel, "report": report, "ncrp": ncrp,
+            "reviews": reviews, "review_status": review_label(reviews),
             "verdicts": verdicts, "generated_at": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
             "stamp": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"),
             "transcript": transcript_text(case, messages, events)}
+
+
+REVIEW_LABELS = {"confirmed_scam": "confirmed scam", "not_scam": "not a scam", "needs_more_info": "needs more information"}
+
+
+def review_label(reviews: list[dict]) -> str:
+    """The latest human review as one line, or "unreviewed"."""
+    if not reviews:
+        return "unreviewed"
+    r = reviews[-1]
+    who = f" by {r['reviewer']}" if r.get("reviewer") else ""
+    return f"{REVIEW_LABELS.get(r['decision'], r['decision'])}{who} at {to_ist(r.get('created_at'))}"
 
 
 def render_csv(pack: dict) -> bytes:
@@ -220,7 +234,7 @@ def render_csv(pack: dict) -> bytes:
         net_id = pack["network"]["network_id"] if pack.get("network") else ""
         support = "" if i is None else i.get("support", SUPPORT_SENDER)
         role = "" if i is None else (i.get("role") or "unspecified")
-        w.writerow([_csv_cell(v) for v in base + tail + [net_id, support, role]])
+        w.writerow([_csv_cell(v) for v in base + tail + [net_id, support, role, pack.get("review_status", "unreviewed")]])
     return buf.getvalue().encode("utf-8")
 
 
@@ -340,6 +354,15 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     else:
         para("This case shares no identifier with any other case.")
 
+    heading("Human review")
+    if pack.get("reviews"):
+        para("Decisions recorded by a person on the dashboard. The verdict above already reflects the latest one.")
+        table([["Time", "Decision", "Reviewer", "Note"]] +
+              [[to_ist(r.get("created_at")), REVIEW_LABELS.get(r["decision"], r["decision"]), r.get("reviewer") or "",
+                r.get("note") or ""] for r in pack["reviews"]], (35, 35, 30, 80))
+    else:
+        para("Not reviewed by a person yet. The verdict is the automatic one.")
+
     heading("Summary (model-written)")
     para(c.get("summary") or "No summary yet.")
     if pack["report"] is not None:
@@ -397,6 +420,8 @@ def content_fingerprint(pack: dict) -> str:
         "verdicts": [e.id for e in pack["verdicts"]],
         "report": pack.get("report"),
         "network": pack.get("network"),
+        "reviews": [{k: r.get(k) for k in ("id", "decision", "note", "reviewer", "created_at")}
+                    for r in pack.get("reviews") or []],
         "transcript_events": [e.id for e in pack["events"] if e.type == "transcript.final"],
     }
     return sha256_bytes(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8"))
@@ -443,7 +468,9 @@ async def evidence_package(case_id: str) -> dict:
         manifest = {
             "package_id": package_id, "case_id": case_id, "content_sha256": fingerprint,
             "generated_at_ist": pack["generated_at"], "verdict": pack["case"].get("verdict") or "unknown",
-            "suspect_report": pack["suspect"], "review_status": "unreviewed",
+            "suspect_report": pack["suspect"],
+            "review_status": pack["reviews"][-1]["decision"] if pack["reviews"] else "unreviewed",
+            "review": pack["review_status"],
             "files": {"transcript": transcript, "csv": csv_file, "pdf": pdf_file},
         }
         _write_file(folder, MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))

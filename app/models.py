@@ -63,6 +63,7 @@ EventType = Literal[
     "message.received", "persona.reply", "scam.detected", "intel.extracted", "case.summary",
     "transcript.partial", "transcript.final", "call.status", "metrics.speed",
     "ratelimit.status", "task.retrying", "network.updated", "message.delivery",
+    "case.reviewed",
 ]
 IntelKind = Literal[
     "phone", "upi", "bank_account", "ifsc", "card", "url", "apk", "email", "crypto_wallet",

@@ -14,7 +14,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
     id TEXT PRIMARY KEY, channel TEXT NOT NULL, external_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'watching',
     scam_type TEXT NOT NULL DEFAULT 'unknown', verdict TEXT NOT NULL DEFAULT 'unknown', summary TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, victim_report INTEGER NOT NULL DEFAULT 0
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, victim_report INTEGER NOT NULL DEFAULT 0,
+    review_status TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_cases_external ON cases(external_id, status);
 CREATE TABLE IF NOT EXISTS messages (
@@ -39,9 +40,14 @@ CREATE TABLE IF NOT EXISTS evidence (
     path TEXT NOT NULL, sha256 TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS seen_keys (key TEXT PRIMARY KEY, ts TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), decision TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '', reviewer TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reviews_case ON reviews(case_id, id);
 """
 
-CASE_FIELDS = {"channel", "external_id", "status", "scam_type", "verdict", "summary", "victim_report"}
+CASE_FIELDS = {"channel", "external_id", "status", "scam_type", "verdict", "summary", "victim_report", "review_status"}
 NORM_VERSION = 2  # 2: links on shared platforms keep their query; bare shared hosts never link
 
 
@@ -76,8 +82,11 @@ class Store:
         if "role" not in cols:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN role TEXT NOT NULL DEFAULT 'unspecified'")
         async with self._db.execute("PRAGMA table_info(cases)") as cur:
-            if "victim_report" not in {r[1] for r in await cur.fetchall()}:
-                await self._db.execute("ALTER TABLE cases ADD COLUMN victim_report INTEGER NOT NULL DEFAULT 0")
+            ccols = {r[1] for r in await cur.fetchall()}
+        if "victim_report" not in ccols:
+            await self._db.execute("ALTER TABLE cases ADD COLUMN victim_report INTEGER NOT NULL DEFAULT 0")
+        if "review_status" not in ccols:
+            await self._db.execute("ALTER TABLE cases ADD COLUMN review_status TEXT NOT NULL DEFAULT ''")
         async with self._db.execute("PRAGMA table_info(messages)") as cur:
             mcols = {r[1] for r in await cur.fetchall()}
         if "received_chars" not in mcols:
@@ -309,6 +318,15 @@ class Store:
         rows = await self._all("SELECT * FROM events WHERE case_id=? ORDER BY id LIMIT ?", (case_id, limit))
         return [Event(id=r["id"], ts=r["ts"], case_id=r["case_id"], channel=r["channel"], type=r["type"],
                       data=json.loads(r["data"])) for r in rows]
+
+    # ---------- human review ----------
+    async def add_review(self, case_id: str, decision: str, note: str = "", reviewer: str = "") -> dict:
+        rid = await self._write("INSERT INTO reviews (case_id, decision, note, reviewer, created_at) VALUES (?,?,?,?,?)",
+                                (case_id, decision, note, reviewer, utc_now()))
+        return await self._one("SELECT * FROM reviews WHERE id=?", (rid,))
+
+    async def list_reviews(self, case_id: str) -> list[dict]:
+        return await self._all("SELECT * FROM reviews WHERE case_id=? ORDER BY id", (case_id,))
 
     # ---------- evidence + idempotency ----------
     async def add_evidence(self, case_id: str, kind: str, path: str, sha256: str) -> None:

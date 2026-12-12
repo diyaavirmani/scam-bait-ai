@@ -15,7 +15,7 @@ import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-TABLES = ("cases", "messages", "intel_items", "events", "evidence")
+TABLES = ("cases", "messages", "intel_items", "events", "evidence", "reviews")
 
 
 def counts(con: sqlite3.Connection) -> dict:

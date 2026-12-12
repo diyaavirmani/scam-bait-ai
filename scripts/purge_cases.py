@@ -1,6 +1,6 @@
 """Retention: delete cases (and everything about them) that have not changed for N days, or one case by id.
 
-Deletes the case's messages, intel, events and evidence rows, its evidence and report files, then the case row.
+Deletes the case's messages, intel, events, evidence and review rows, its evidence and report files, then the case row.
 Stop the app first (it keeps per-case state in memory). --dry-run lists what would go.
 
   .venv/bin/python scripts/purge_cases.py --db scambait.db --older-than-days 90 [--dry-run]
@@ -32,12 +32,14 @@ def purge(db: str, older_than_days: int | None = None, case_id: str | None = Non
             ids = [r[0] for r in con.execute("SELECT id FROM cases WHERE updated_at < ?", (cutoff,))]
         if dry_run:
             return ids
+        have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        tables = [t for t in ("messages", "intel_items", "events", "evidence", "reviews") if t in have]
         for cid in ids:
             for (path,) in con.execute("SELECT path FROM evidence WHERE case_id=?", (cid,)).fetchall():
                 Path(path).unlink(missing_ok=True)
             for folder in (Path(export_dir) / cid, Path(report_dir) / cid):
                 shutil.rmtree(folder, ignore_errors=True)
-            for table in ("messages", "intel_items", "events", "evidence"):
+            for table in tables:
                 con.execute(f"DELETE FROM {table} WHERE case_id=?", (cid,))
             con.execute("DELETE FROM cases WHERE id=?", (cid,))
         con.commit()

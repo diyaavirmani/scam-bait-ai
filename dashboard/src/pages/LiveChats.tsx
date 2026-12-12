@@ -22,7 +22,7 @@ export const DetailStatus = ({ state, retry }: { state?: DetailState; retry: () 
 export const ModeNote = ({ c }: { c: Case }) => {
   if (c.victim_report) return <Notice tone="warn">The sender reported losing money. The persona stopped baiting and gave 1930, cybercrime.gov.in and bank guidance.</Notice>;
   if (c.verdict === 'not_scam') return <Notice tone="info">Judged legitimate. This case is left out of networks and suspect reports.</Notice>;
-  if (c.verdict !== 'scam' && (c.turns ?? 0) > 0) return <Notice tone="warn">No verdict yet: the persona only gives neutral replies and asks for nothing. Needs review.</Notice>;
+  if (c.verdict !== 'scam' && (c.turns ?? 0) > 0) return <Notice tone="warn">No verdict yet: the persona only gives neutral replies and asks for nothing. Needs review (record a decision on the Cases page).</Notice>;
   return null;
 };
 

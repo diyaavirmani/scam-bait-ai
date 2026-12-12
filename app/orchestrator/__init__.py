@@ -71,6 +71,7 @@ class CaseState:
     last_nudge: str = ""
     decision_tasks: set = field(default_factory=set)  # in-flight per-utterance Decisions checks (calls)
     victim_report: bool = False  # the sender said they lost money: official guidance only, never the persona
+    review: str = ""  # latest human review decision (REVIEW_DECISIONS); a human verdict beats the detectors
 
 
 _states: dict[str, CaseState] = {}
@@ -116,6 +117,7 @@ async def _state(case_id: str, channel: str) -> CaseState:
             st.confirmed = st.verdict == "scam" or st.status == "engaged"
             st.closed = st.status == "closed"
             st.victim_report = bool(case.get("victim_report"))
+            st.review = case.get("review_status") or ""
             if case.get("channel") in ("telegram", "api", "call"):
                 st.channel = case["channel"]
         st.scammer_count = await store.count_messages(case_id, "scammer")
@@ -252,7 +254,7 @@ def _schedule_recheck(st: CaseState) -> None:
             fv = await recheck(list(mem["history"][-6:]), st.case_id)
             st.decisions_available = fv.decisions_available
             await _emit(st, "scam.detected", _verdict_data(fv, recheck=True))
-            if fv.verdict == "not_scam" and st.still_scam_false:
+            if fv.verdict == "not_scam" and st.still_scam_false and st.review != "confirmed_scam":
                 st.legit_close = True
         finally:
             st.recheck_running = False
@@ -322,6 +324,51 @@ async def close_quiet_cases(now: Optional[datetime] = None) -> list[tuple[str, s
     return out
 
 
+REVIEW_DECISIONS = ("confirmed_scam", "not_scam", "needs_more_info")
+
+
+async def apply_review(case_id: str, decision: str, note: str = "", reviewer: str = "") -> dict:
+    """A person's decision on a case (review P1: human review workflow). Recorded in the reviews table with the
+    note and reviewer, and applied under the case lock:
+
+    - confirmed_scam: verdict scam; an open case is engaged, so the persona baits from the next message. A later
+      automatic recheck cannot close it as legitimate.
+    - not_scam: verdict not_scam and the case closes (the persona stops); it leaves networks and suspect fields.
+      No detector can turn it back into a scam.
+    - needs_more_info: recorded only; the verdict stays as it is.
+
+    The report is rewritten so it matches the decision, and the evidence package changes version (it includes the
+    review). Returns the stored review row."""
+    if decision not in REVIEW_DECISIONS:
+        raise ValueError("decision must be one of " + ", ".join(REVIEW_DECISIONS))
+    rt = get_runtime()
+    case = await rt.store.get_case(case_id)
+    if case is None:
+        raise KeyError(case_id)
+    st = await _state(case_id, case.get("channel") or "api")
+    async with st.lock:
+        row = await rt.store.add_review(case_id, decision, note, reviewer)
+        st.review = decision
+        fields: dict[str, Any] = {"review_status": decision}
+        if decision == "confirmed_scam":
+            st.verdict, st.confirmed, st.legit_close = "scam", True, False
+            fields["verdict"] = "scam"
+            if not st.closed:
+                st.status = "engaged"
+                fields["status"] = "engaged"
+        elif decision == "not_scam":
+            st.verdict, st.confirmed = "not_scam", False
+            fields["verdict"] = "not_scam"
+        await rt.store.update_case(case_id, **fields)
+        await _emit(st, "case.reviewed", {"decision": decision, "note": note, "reviewer": reviewer,
+                                          "verdict": st.verdict, "status": st.status, "review_id": row["id"]})
+        if decision == "not_scam" and not st.closed:
+            await _close(st, "reviewed_not_scam")  # writes the report
+        elif decision != "needs_more_info" and st.closed:
+            _schedule_report(case_id)  # a closed case's report is rewritten to match; an open one gets it at close
+    return row
+
+
 QUIET_SWEEP_EVERY_S = 300
 
 
@@ -340,7 +387,11 @@ async def quiet_case_sweeper() -> None:
 async def _confirm(st: CaseState, fv: FinalVerdict) -> None:
     """Record a scam verdict. Lifecycle and classification are separate: a verdict that lands after the case
     closed (a slow Decisions check on a call that already hung up) updates the verdict only, never reopens the
-    case, and writes a new version of the report so it matches the verdict (review P0 9)."""
+    case, and writes a new version of the report so it matches the verdict (review P0 9). A person's not_scam
+    review is final: a detector cannot overturn it."""
+    if st.review == "not_scam":
+        log.info("scam verdict ignored on %s: a reviewer marked it not a scam", st.case_id)
+        return
     st.confirmed = True
     st.verdict = "scam"
     if fv.scam_type and fv.scam_type != "unknown":
@@ -463,7 +514,7 @@ async def _turn(st: CaseState, latest: str) -> Reply:
             task = early.pop("task", None)
             if task is not None:  # the final verdict overturned the fast flag: drop the pending bait reply
                 task.cancel()
-            if final.verdict == "not_scam":
+            if final.verdict == "not_scam" and st.review != "confirmed_scam":
                 st.verdict = "not_scam"
                 try:
                     await rt.store.update_case(st.case_id, verdict="not_scam")

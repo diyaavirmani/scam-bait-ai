@@ -17,6 +17,8 @@ export interface Case {
   created_at: string;
   updated_at: string;
   victim_report?: number;
+  /** latest human review: confirmed_scam, not_scam, needs_more_info or empty */
+  review_status?: string;
   turns?: number;
   message_count?: number;
   intel_count?: number;
@@ -47,12 +49,14 @@ export interface Intel {
   verdict?: string;
 }
 export interface Evidence { kind: string; path: string; sha256: string; created_at: string; }
+export interface Review { id: number; case_id: string; decision: string; note: string; reviewer: string; created_at: string; }
 export interface CaseData {
   case: Case;
   messages: Msg[];
   intel: Intel[];
   events: Ev[];
   evidence: Evidence[];
+  reviews: Review[];
   partial: Record<string, string>;
 }
 export interface SharedId {
