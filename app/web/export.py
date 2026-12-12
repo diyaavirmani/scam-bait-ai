@@ -41,7 +41,7 @@ SUSPECT_FIELDS = [  # (CSV column, label, intel kinds)
 CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist", "incident_details"]
                + [c for c, _, _ in SUSPECT_FIELDS]
                + ["intel_kind", "intel_value", "intel_source", "intel_first_seen_ist", "intel_source_message",
-                  "network_id", "intel_support"])
+                  "network_id", "intel_support", "intel_role"])
 SUPPORT_SENDER = "sender_message"  # found in the sender's own message (intel_source_message)
 SUPPORT_MODEL = "model_only"  # a model suggestion that no sender message contains: not evidence
 FONT_CANDIDATES = [
@@ -196,7 +196,8 @@ def render_csv(pack: dict) -> bytes:
                                                          to_ist(i.get("first_seen")), i.get("source_message", "")]
         net_id = pack["network"]["network_id"] if pack.get("network") else ""
         support = "" if i is None else i.get("support", SUPPORT_SENDER)
-        w.writerow([_csv_cell(v) for v in base + tail + [net_id, support]])
+        role = "" if i is None else (i.get("role") or "unspecified")
+        w.writerow([_csv_cell(v) for v in base + tail + [net_id, support, role]])
     return buf.getvalue().encode("utf-8")
 
 
@@ -267,18 +268,30 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
              "report and should not be filed as one. No suspect fields are filled.")
     rows = [["Field", "Value"], ["Incident date and time", n["incident_datetime_ist"]],
             ["Incident details", n["incident_details"]]]
-    rows += [[label, n[col] or ("none collected" if suspect else "not a suspect case")]
-             for col, label, _ in SUSPECT_FIELDS]
+    from app.evidence import ROLE_LABELS
+
+    def with_roles(col: str, kinds: tuple) -> str:
+        """The NCRP value, each identifier followed by its role as the sender used it (PDF only)."""
+        if not n[col]:
+            return "none collected" if suspect else "not a suspect case"
+        items = [i for i in pack["intel"] if i["kind"] in kinds and i.get("support", SUPPORT_SENDER) == SUPPORT_SENDER]
+        return "; ".join(f"{i['value']} ({ROLE_LABELS.get(i.get('role') or 'unspecified', 'role not stated')})"
+                         for i in items)
+
+    rows += [[label, with_roles(col, kinds)] for col, label, kinds in SUSPECT_FIELDS]
     table(rows, (45, 135))
 
     found = [i for i in pack["intel"] if i.get("support", SUPPORT_SENDER) == SUPPORT_SENDER]
     unverified = [i for i in pack["intel"] if i.get("support") == SUPPORT_MODEL]
     heading("Extracted intel" if suspect else "Identifiers seen in the chat (not suspects)")
     if found:
-        para("Every item below appears in the quoted sender message.")
-        table([["Kind", "Value", "Source", "First seen", "Source message"]] +
-              [[i["kind"], i["value"], i.get("source") or "", to_ist(i.get("first_seen")), (i.get("source_message") or "")[:300]]
-               for i in found], (24, 45, 20, 33, 58))
+        para("Every item below appears in the quoted sender message. The role is read from the sender's own words "
+             "(for example a number to call back is a contact, not a payment destination); 'role not stated' means "
+             "the message does not say.")
+        table([["Kind", "Value", "Role", "First seen", "Source message"]] +
+              [[i["kind"], i["value"], ROLE_LABELS.get(i.get("role") or "unspecified", "role not stated"),
+                to_ist(i.get("first_seen")), (i.get("source_message") or "")[:300]]
+               for i in found], (22, 42, 30, 30, 56))
     else:
         para("No intel items were extracted.")
     if unverified:
@@ -304,10 +317,12 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     else:
         para("This case shares no identifier with any other case.")
 
-    heading("Summary")
+    heading("Summary (model-written)")
     para(c.get("summary") or "No summary yet.")
     if pack["report"] is not None:
-        heading("Case report")
+        heading("Case report (model-written)")
+        para("Written by a language model from the transcript. Where it differs from the identifier table and "
+             "the transcript, the table and the transcript are the record.")
         rep = pack["report"]
         para(rep if isinstance(rep, str) else json.dumps(rep, ensure_ascii=False, indent=2))
 

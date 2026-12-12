@@ -25,7 +25,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_case ON messages(case_id, id);
 CREATE TABLE IF NOT EXISTS intel_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), kind TEXT NOT NULL,
     value TEXT NOT NULL, message_id INTEGER, first_seen TEXT NOT NULL, norm TEXT NOT NULL DEFAULT '',
-    grounded INTEGER NOT NULL DEFAULT 1,
+    grounded INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'unspecified',
     UNIQUE(case_id, kind, value)
 );
 CREATE TABLE IF NOT EXISTS events (
@@ -72,6 +72,8 @@ class Store:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN norm TEXT NOT NULL DEFAULT ''")
         if "grounded" not in cols:  # rows from before source grounding keep their old meaning (stored as found)
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN grounded INTEGER NOT NULL DEFAULT 1")
+        if "role" not in cols:
+            await self._db.execute("ALTER TABLE intel_items ADD COLUMN role TEXT NOT NULL DEFAULT 'unspecified'")
         async with self._db.execute("PRAGMA user_version") as cur:
             version = (await cur.fetchone())[0]
         if "norm" not in cols or version < NORM_VERSION:
@@ -163,18 +165,19 @@ class Store:
 
     # ---------- intel ----------
     async def add_intel(self, case_id: str, kind: str, value: str, message_id: Optional[int],
-                        grounded: bool = True) -> bool:
+                        grounded: bool = True, role: str = "unspecified") -> bool:
         """Stores the value as extracted plus its normalised form (field type = kind) for network matching.
         grounded: the value was found in a sender message (message_id). A model suggestion with no source message
-        is stored with grounded=0 and upgraded in place when the sender later writes the value. True when a row
-        was added or upgraded."""
+        is stored with grounded=0 and upgraded in place when the sender later writes the value. role: what the
+        sender used it for (app.evidence.infer_role). True when a row was added or upgraded."""
         from app.networks import normalise
         async with self._lock:
             cur = await self.db.execute(
-                "INSERT INTO intel_items (case_id, kind, value, message_id, first_seen, norm, grounded) "
-                "VALUES (?,?,?,?,?,?,?) ON CONFLICT(case_id, kind, value) DO UPDATE SET grounded=1, "
-                "message_id=excluded.message_id WHERE intel_items.grounded=0 AND excluded.grounded=1",
-                (case_id, kind, value, message_id, utc_now(), normalise(kind, value), 1 if grounded else 0))
+                "INSERT INTO intel_items (case_id, kind, value, message_id, first_seen, norm, grounded, role) "
+                "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(case_id, kind, value) DO UPDATE SET grounded=1, "
+                "message_id=excluded.message_id, role=excluded.role "
+                "WHERE intel_items.grounded=0 AND excluded.grounded=1",
+                (case_id, kind, value, message_id, utc_now(), normalise(kind, value), 1 if grounded else 0, role))
             await self.db.commit()
             return cur.rowcount == 1
 

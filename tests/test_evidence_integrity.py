@@ -24,6 +24,8 @@ from app.runtime import Runtime, set_runtime
 from app.store import Store
 from test_a2_fakes import FakeCerebras, FakeOpenAI
 
+REAL_WRITE_REPORT = report.write_case_report  # the env fixture stubs it for chats that close
+
 INVITES = [
     "Hi Priya, the team sync moved to 4pm today. Join here: https://calendar.example.com/invite?room=alpha",
     "Reminder: design review tomorrow at 11. Room link https://calendar.example.com/invite?room=beta",
@@ -191,3 +193,108 @@ def test_report_identifiers_must_be_found_in_sender_messages():
                                    {"kind": "upi", "value": "never.said@okaxis"}]}
     assert keep_supported(rep, intel) == 2
     assert rep["suspect_identifiers"] == [{"kind": "phone", "value": "+91 90000 00001"}]
+
+
+# ---------- roles (review P0 4) ----------
+ROLE_CASES = [
+    ("phone", "+919000000001", "If UPI not working, call me on +91 90000 00001.", "contact"),
+    ("phone", "+919000000002", "Send money to 90000 00002 on PhonePe.", "payment_destination"),
+    ("phone", "+919000000001", "My number is 9000000001.", "unspecified"),
+    ("upi", "fakeinvest.demo@okaxis", "Pay to UPI fakeinvest.demo@okaxis and send screenshot.", "payment_destination"),
+    ("bank_account", "000123456789", "Or do bank transfer: account 000123456789, IFSC ABCD0001234, name StockPro "
+     "Ventures.", "payment_destination"),
+    ("name", "StockPro Ventures", "Or do bank transfer: account 000123456789, IFSC ABCD0001234, name StockPro "
+     "Ventures.", "account_holder"),
+    ("name", "Rahul Mehta", "Hello sir, I am Rahul Mehta from Mumbai, SEBI registered advisor.", "claimed_identity"),
+    ("name", "Priya", "Our group admin is Priya, she will add you on WhatsApp.", "other_person"),
+    ("url", "https://stockpro-demo.example/StockPro.apk", "Download link: https://stockpro-demo.example/StockPro.apk",
+     "app_download"),
+    ("url", "https://vip-trading-demo.example/join", "Join here also: https://vip-trading-demo.example/join",
+     "link_to_open"),
+    ("amount", "INR 10000", "Minimum investment only 10,000 rupees, first profit in 2 days guaranteed.",
+     "requested_amount"),
+    ("email", "help.desk@fake.example", "For refund write to help.desk@fake.example today.", "contact"),
+]
+
+
+@pytest.mark.parametrize("kind,value,text,role", ROLE_CASES)
+def test_role_is_read_from_the_senders_words(kind, value, text, role):
+    from app.evidence import infer_role
+    assert infer_role(kind, value, text) == role
+
+
+@pytest.mark.parametrize("written", ["+91 90000 00001", "919000000001", "09000000001", "(+91) 90000-00001"])
+def test_phone_with_trunk_prefix_is_grounded(written):
+    from app.evidence import supports
+    assert supports("phone", "+919000000001", f"call me on {written} now")
+    assert not supports("phone", "+919000000001", "ref 1919000000001")
+
+
+DEMO_SCAM = [
+    "Hello sir, I am Rahul Mehta from Mumbai, SEBI registered advisor. Your referral code is GOLD77.",
+    "Download link: https://stockpro-demo.example/StockPro.apk",
+    "Pay to UPI fakeinvest.demo@okaxis and send screenshot.",
+    "If UPI not working, call me on +91 90000 00001.",
+    "Or do bank transfer: account 000123456789, IFSC ABCD0001234, name StockPro Ventures.",
+]
+
+
+async def test_demo_callback_number_is_a_contact_not_a_payment_destination(env):
+    """docs/images/live/dash-05-cases-export.png showed the demo callback number as a "phone payment" target.
+    The checked record keeps it a contact, and the report model is told so and told not to say otherwise."""
+    rt, client, verdicts, holder = env
+    case = await rt.store.new_case("telegram", "tg:600")
+    cid = case["id"]
+    verdicts[cid] = "scam"
+    holder["handler"] = persona_with_intel(("phone", "+919000000001"))  # the model also reports the phone
+    for text in DEMO_SCAM:
+        await orch.handle_message(cid, "telegram", text)
+    roles = {(i["kind"], i["value"]): (i["role"], i["grounded"]) for i in await rt.store.list_intel(cid)}
+    assert roles[("phone", "+919000000001")] == ("contact", 1)
+    assert roles[("upi", "fakeinvest.demo@okaxis")] == ("payment_destination", 1)
+    assert roles[("bank_account", "000123456789")] == ("payment_destination", 1)
+    assert roles[("name", "StockPro Ventures")] == ("account_holder", 1)
+    assert roles[("name", "Rahul Mehta")] == ("claimed_identity", 1)
+    assert roles[("apk", "https://stockpro-demo.example/StockPro.apk")] == ("app_download", 1)
+    rows = {r["intel_kind"] + ":" + r["intel_value"]: r for r in await _csv(client, cid)}
+    assert rows["phone:+919000000001"]["intel_role"] == "contact"
+    assert rows["phone:+919000000001"]["intel_source_message"] == "If UPI not working, call me on +91 90000 00001."
+
+    # the case report: the model sees the roles and the rule; invented identifiers are dropped
+    seen = {}
+
+    def report_model(step, kw):
+        if step == "report":
+            seen["system"] = kw["messages"][0]["content"]
+            seen["payload"] = kw["messages"][1]["content"]
+            return {"summary": "Investment scam.", "scam_type": "investment_trading", "modus_operandi": "x",
+                    "key_points": [], "risk": "high", "recommended_action": "Report on 1930",
+                    "suspect_identifiers": [{"kind": "phone", "value": "+91 90000 00001"},
+                                            {"kind": "upi", "value": "made.up@okaxis"}]}
+        return quiet_persona(step, kw)
+    holder["handler"] = report_model
+    rep = await REAL_WRITE_REPORT(cid)
+    assert "never call a contact number a payment destination" in seen["system"]
+    assert '"value": "+919000000001", "role": "contact"' in seen["payload"]
+    assert rep["suspect_identifiers"] == [{"kind": "phone", "value": "+91 90000 00001"}]
+    assert rep["identifiers_removed"] == 1
+    assert {"kind": "phone", "value": "+919000000001", "role": "contact"}.items() <= next(
+        x for x in rep["identifier_roles"] if x["kind"] == "phone").items()
+
+
+async def test_report_for_a_case_that_is_not_a_scam_has_no_suspects(env):
+    rt, _client, _verdicts, holder = env
+    case = await rt.store.new_case("telegram", "tg:700")
+    cid = case["id"]
+    await orch.handle_message(cid, "telegram", INVITES[0])
+    seen = {}
+
+    def report_model(step, kw):
+        seen["system"] = kw["messages"][0]["content"]
+        return {"summary": "The fraudster sent a link.", "scam_type": "phishing", "modus_operandi": "x",
+                "key_points": [], "risk": "high", "recommended_action": "x",
+                "suspect_identifiers": [{"kind": "url", "value": "https://calendar.example.com/invite?room=alpha"}]}
+    holder["handler"] = report_model
+    rep = await REAL_WRITE_REPORT(cid)
+    assert "NOT confirmed as a scam" in seen["system"]
+    assert rep["suspect_identifiers"] == [] and rep["identifiers_removed"] == 1

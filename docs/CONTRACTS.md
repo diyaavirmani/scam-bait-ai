@@ -30,6 +30,7 @@ messages(id INTEGER PK, case_id TEXT, role TEXT, text TEXT, ts TEXT)   -- role: 
 intel_items(id INTEGER PK, case_id TEXT, kind TEXT, value TEXT, message_id INTEGER, first_seen TEXT,
             norm TEXT,  -- normalised value for exact network matching (app/networks.py)
             grounded INTEGER,  -- 1: found in the sender message message_id; 0: model suggestion, not evidence
+            role TEXT,         -- what the sender used it for (app/evidence.py infer_role), default 'unspecified'
             UNIQUE(case_id, kind, value))
 events(id INTEGER PK AUTOINCREMENT, ts TEXT, case_id TEXT, channel TEXT, type TEXT, data TEXT)
 evidence(id INTEGER PK, case_id TEXT, kind TEXT, path TEXT, sha256 TEXT, created_at TEXT)  -- kind: csv|pdf|transcript|report
@@ -51,7 +52,7 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 | `message.received` | `{role: "scammer", text, message_id, turn}` |
 | `persona.reply` | `{text, message_id, turn, mode, degraded, language}` |
 | `scam.detected` | `{stage: "fast"\|"final", p_cerebras, p_decisions, verdict: "scam"\|"not_scam"\|"unknown", scam_type, risk, decisions_available, decided_by, recheck: bool}` (emitted for every detection result, including not_scam) |
-| `intel.extracted` | `{kind, value, message_id, source, grounded}` (only new or newly grounded, validated items; `grounded` false means a model suggestion that no sender message contains, with `message_id` null) |
+| `intel.extracted` | `{kind, value, message_id, source, grounded, role}` (only new or newly grounded, validated items; `grounded` false means a model suggestion that no sender message contains, with `message_id` null) |
 | `case.summary` | `{summary, status, final: bool, report: object\|null}` |
 | `transcript.partial` | `{call_sid, speaker: "caller"\|"persona", delta}` (not stored) |
 | `transcript.final` | `{call_sid, speaker, text, start_ms, end_ms}` |

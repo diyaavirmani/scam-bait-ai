@@ -138,14 +138,17 @@ def _verdict_data(v: FinalVerdict, recheck: bool = False) -> dict:
             "decided_by": v.decided_by, "recheck": recheck}
 
 
-async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: Optional[int]) -> None:
-    """Regex candidates come from message_id itself. A model candidate (persona, call batch) is evidence only when
-    the sender's own messages contain it (app.evidence); otherwise it is stored as an unverified suggestion with no
-    source message, and it never becomes a key fact, a suspect field or a network link (review P0 3)."""
+async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: Optional[int],
+                       text: Optional[str] = None) -> None:
+    """Regex candidates come from message_id (whose text is given). A model candidate (persona, call batch) is
+    evidence only when the sender's own messages contain it (app.evidence); otherwise it is stored as an unverified
+    suggestion with no source message, and it never becomes a key fact, a suspect field or a network link (review
+    P0 3). The role (payment destination, contact, ...) is read from the source message (review P0 4)."""
+    from app.evidence import find_source, infer_role
     store = get_runtime().store
     senders: Optional[list[dict]] = None
     for c in cands:
-        mid, grounded = message_id, True
+        mid, grounded, source_text = message_id, True, text
         if c.source != "regex":
             if senders is None:
                 try:
@@ -153,11 +156,12 @@ async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: O
                 except Exception:
                     log.exception("list_messages failed")
                     senders = []
-            from app.evidence import find_source
             mid = find_source(c.kind, c.value, senders)
             grounded = mid is not None
+            source_text = next((m["text"] for m in senders if m.get("id") == mid), None)
+        role = infer_role(c.kind, c.value, source_text or "") if grounded else "unspecified"
         try:
-            new = await store.add_intel(st.case_id, c.kind, c.value, mid, grounded=grounded)
+            new = await store.add_intel(st.case_id, c.kind, c.value, mid, grounded=grounded, role=role)
         except Exception:
             log.exception("add_intel failed")
             continue
@@ -169,7 +173,7 @@ async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: O
                 log.info("unverified %s suggestion from %s on %s (not in any sender message)", c.kind, c.source,
                          st.case_id)
             await _emit(st, "intel.extracted", {"kind": c.kind, "value": c.value, "message_id": mid,
-                                                "source": c.source, "grounded": grounded})
+                                                "source": c.source, "grounded": grounded, "role": role})
 
 
 async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]) -> None:
@@ -179,7 +183,7 @@ async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]
     except Exception:
         log.exception("extraction failed or timed out")
         return
-    await _store_intel(st, cands, message_id)
+    await _store_intel(st, cands, message_id, text)
 
 
 async def _moderate(st: CaseState, text: str) -> None:
