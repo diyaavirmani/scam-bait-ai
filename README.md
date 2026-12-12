@@ -123,7 +123,7 @@ cp .env.example .env    # fill in values yourself; never commit .env
 ./scripts/run.sh        # one command: creates .venv on first run, then starts one uvicorn worker on 127.0.0.1:8000
 ```
 
-Only `OPENAI_API_KEY` and `CEREBRAS_API_KEY` are required. The dashboard is open, with no login. The app refuses to start if a required setting is missing or a pinned Cerebras model is not served (startup self-test). `GET /health` reports the database, the model self-test and Decisions availability.
+Only `OPENAI_API_KEY` and `CEREBRAS_API_KEY` are required. The dashboard is open, with no login, unless `DASHBOARD_TOKEN` is set; an open dashboard is for synthetic demo data only (see [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md#before-any-real-conversation)). The app refuses to start if a required setting is missing or a pinned Cerebras model is not served (startup self-test). `GET /health` reports the database, the model self-test and Decisions availability.
 
 ### Dashboard
 
@@ -145,6 +145,7 @@ cd dashboard && npm ci && npm run build
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram bot and its webhook secret header |
 | `DEMO_MODE` | `1` during the judged demo: blocks eval runs |
 | `API_KEY` | Optional `x-api-key` for `POST /api/v1/honeypot`; empty leaves the route open |
+| `DASHBOARD_TOKEN` | Optional; when set, the dashboard, case APIs, SSE stream and exports need it (HTTP Basic password or Bearer). Needed before any real case data |
 | `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS`, `DB_PATH` | Optional; defaults in `.env.example` |
 
 ## Scammer networks

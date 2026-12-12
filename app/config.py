@@ -34,6 +34,7 @@ class Settings:
     telegram_bot_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", ""))
     telegram_webhook_secret: str = field(default_factory=lambda: os.getenv("TELEGRAM_WEBHOOK_SECRET", ""))
     api_key: str = field(default_factory=lambda: os.getenv("API_KEY", ""))
+    dashboard_token: str = field(default_factory=lambda: os.getenv("DASHBOARD_TOKEN", ""))
     demo_mode: bool = field(default_factory=lambda: os.getenv("DEMO_MODE", "0") == "1")
     call_batch_seconds: int = field(default_factory=lambda: _int("CALL_BATCH_SECONDS", 20))
     db_path: str = field(default_factory=lambda: os.getenv("DB_PATH", "scambait.db"))

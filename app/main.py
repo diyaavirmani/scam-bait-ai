@@ -92,6 +92,8 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
 
     app = FastAPI(title="SCAM-BAIT AI", version="2.0.0", lifespan=lifespan)
     app.state.settings = settings
+    from app.web.access import DashboardAccess
+    app.add_middleware(DashboardAccess, token=settings.dashboard_token)  # no-op unless DASHBOARD_TOKEN is set
     app.include_router(events_router)
     app.include_router(voice_router)
     app.include_router(channels_router)
@@ -108,7 +110,9 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         from app.detection.decisions import decisions_status
         ok = db_ok and _selftest["ok"]
         body = {"status": "ok" if ok else "degraded",
-                "checks": {"database": db_ok, "models": _selftest, "decisions": decisions_status()}}
+                "checks": {"database": db_ok, "models": _selftest, "decisions": decisions_status()},
+                # open dashboard = demo mode: synthetic data only (review P0 7)
+                "dashboard_auth": bool(settings.dashboard_token)}
         return JSONResponse(body, status_code=200 if ok else 503)
 
     return app
