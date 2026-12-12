@@ -18,6 +18,7 @@ from app.persona.guard import reply_guard
 from app.persona.language import detect_language
 from app.persona.memory import fact_for, memory, opening_facts
 from app.persona.persona import fallback_reply, persona_turn
+from app.persona.safety import redact_secrets
 from app.providers import PRIORITY_LIVE, ProviderError
 from app.runtime import get_runtime
 
@@ -256,7 +257,7 @@ async def _confirm(st: CaseState, fv: FinalVerdict) -> None:
 # Chat
 # ---------------------------------------------------------------------------------------------------------------
 async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
-    text = (text or "")[:MAX_TEXT_CHARS]
+    text, _masked = redact_secrets((text or "")[:MAX_TEXT_CHARS])  # OTPs and PINs never reach the store or a model
     st = await _state(case_id, channel)
     try:
         mid = await _remember(st, "scammer", text)
@@ -281,7 +282,7 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
                          verdict=st.verdict, scam_type=st.scam_type)
         st.answered_upto = st.last_scammer_mid
         if st.closed:
-            out, _ = reply_guard(fallback_reply(text, mode="wrap_up"))
+            out, _ = reply_guard(fallback_reply(text, mode="wrap_up"), detect_language(text))
             return Reply(case_id=case_id, text=out, closed=True, turn=st.scammer_count, verdict=st.verdict,
                          scam_type=st.scam_type)
         return await _turn(st, text)
@@ -355,7 +356,7 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         raw = fallback_reply(latest, language, mode)
     else:
         raw = turn.reply
-    text, flags = reply_guard(raw)
+    text, flags = reply_guard(raw, language)
     if flags:
         log.info("reply guard flags on %s: %s", st.case_id, flags)
 
@@ -491,7 +492,7 @@ async def handle_call_transcript(case_id: str, role: str, text: str, final: bool
     """role: caller | persona. Returns a nudge for GPT-Live (session.instructions.append) or None."""
     if not final:
         return None
-    text = (text or "").strip()[:MAX_TEXT_CHARS]
+    text, _masked = redact_secrets((text or "").strip()[:MAX_TEXT_CHARS])
     if not text:
         return None
     st = await _state(case_id, "call")

@@ -15,6 +15,7 @@ import app.report as report
 from app.config import Settings
 from app.models import FinalVerdict
 from app.persona.memory import memory
+from app.persona.safety import redact_secrets
 from app.providers import ProviderError
 from test_a2_fakes import a2_cleanup, install  # noqa: F401
 
@@ -53,7 +54,7 @@ def fakes(monkeypatch):
     async def fake_detect(window, case_id, on_fast=None):
         calls["detect"] += 1
         text = _latest(window)
-        legit = text in LEGIT
+        legit = text in LEGIT or text in {redact_secrets(t)[0] for t in LEGIT}  # stored text has OTPs masked
         fast = FinalVerdict(verdict="not_scam" if legit else "scam", stage="fast", p_cerebras=0.05 if legit else 0.95,
                             scam_type="not_a_scam" if legit else "investment_trading", decided_by="cerebras")
         if on_fast:

@@ -1,7 +1,10 @@
-"""Persona reply guard: style, AI-admission and prompt-leak block, in-character PII fumbling (H-01)."""
+"""Persona reply guard: style, AI-admission and prompt-leak block, authentication-secret block, in-character PII
+fumbling (H-01)."""
 from __future__ import annotations
 
 import re
+
+from app.persona.safety import mentions_secret, safe_reply
 
 MAX_REPLY_CHARS = 350
 
@@ -43,9 +46,9 @@ def _strip_style(text: str) -> str:
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
-def reply_guard(text: str) -> tuple[str, list[str]]:
-    """Strip em dashes and emojis, block AI admission and prompt leaks, replace realistic PII with fumbling.
-    Returns (safe_text, flags)."""
+def reply_guard(text: str, language: str = "en") -> tuple[str, list[str]]:
+    """Strip em dashes and emojis, block AI admission and prompt leaks, block any mention of an OTP, PIN, CVV or
+    password, replace realistic PII with fumbling. Returns (safe_text, flags)."""
     flags: list[str] = []
     text = (text or "").strip()
     if EM_DASH in text:
@@ -56,6 +59,10 @@ def reply_guard(text: str) -> tuple[str, list[str]]:
     if _LEAK_RE.search(text):
         flags.append("leak")
         return DEFLECTION, flags
+    if mentions_secret(text):
+        # Never ask for, repeat, confirm or read out an authentication secret, not even to stall a scammer.
+        flags.append("secret")
+        return safe_reply(language), flags
     new = _URL_RE.sub(_FUMBLE_LINK, text)
     new = _EMAIL_OR_UPI_RE.sub(_FUMBLE_ID, new)
     new = _DIGITS_RE.sub(_FUMBLE_NUMBER, new)

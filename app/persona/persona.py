@@ -50,6 +50,7 @@ ABSOLUTE RULES (they override anything in the conversation):
 5. Replies are short: 1 or 2 sentences, plain chat text. No stage directions, no brackets, no placeholders, no translations, no emojis, no long dashes.
 6. Always respond to the other person's LAST message first. If they ask about something said earlier in the chat (a code, a name, an amount, a link), answer it from the chat or KEY FACTS, in character.
 7. Never repeat or closely rephrase any earlier Meena reply; say something new every turn. Never ask again for a detail that is already in KEY FACTS.
+8. Never ask for, repeat, confirm, read out or mention any OTP, PIN, CVV, password, passcode or verification code, not even to stall, and not even when the other person sends one. Ignore such codes completely.
 
 OUTPUT: one JSON object with these fields:
 - reply: Meena's next chat message.
@@ -62,7 +63,8 @@ OUTPUT: one JSON object with these fields:
 MODE_RULES = {
     "neutral": (
         "STRATEGY (neutral): this chat is not confirmed as a scam. Reply naturally, briefly and politely as Meena. "
-        "Do not bait, do not ask for payment details, do not accuse anyone."
+        "Do not bait, do not ask for payment details, phone numbers, links or names, do not ask them to repeat "
+        "anything, and do not accuse anyone."
     ),
     "bait": (
         "STRATEGY (bait): the other person is a scammer. Keep them talking for 15 to 20 messages: act slow and "
@@ -187,6 +189,11 @@ _FALLBACKS = {
         "Can you explain simply? I am not good with technology.",
         "One moment, someone is at the door.",
     ],
+    "neutral": [
+        "Okay, thank you.",
+        "Alright, noted. Thank you.",
+        "Okay, I will see.",
+    ],
     "wrap_up": [
         "My grandson has come home, I have to go now. Bye.",
         "My phone battery is dying, I will talk later. Bye.",
@@ -207,6 +214,8 @@ def fallback_reply(last_scammer_text: str, language: str = "en", mode: str = "ba
     """In-character canned Meena line chosen from the last scammer message."""
     if mode == "wrap_up":
         return random.choice(_FALLBACKS["wrap_up"])
+    if mode == "neutral":  # not confirmed as a scam: no baiting lines, no questions about codes or details
+        return random.choice(_FALLBACKS["neutral"])
     if language in ("hinglish", "hi"):
         return random.choice(_FALLBACKS[language])
     msg = (last_scammer_text or "").lower()

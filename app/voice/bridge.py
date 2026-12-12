@@ -288,8 +288,9 @@ class CallBridge:
         self._utt[speaker] = _Utterance()
         if not text:
             return
-        await state.emit("transcript.final", self.case_id, {
-            "call_sid": self.call_sid, "speaker": speaker, "text": text,
+        from app.persona.safety import redact_secrets
+        await state.emit("transcript.final", self.case_id, {  # stored: OTPs and PINs are masked first
+            "call_sid": self.call_sid, "speaker": speaker, "text": redact_secrets(text)[0],
             "start_ms": utt.start_ms, "end_ms": utt.end_ms})
         try:
             nudge = await orchestrator.handle_call_transcript(self.case_id, speaker, text, True)
