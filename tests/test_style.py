@@ -1,4 +1,5 @@
-"""Style rule: no em dashes and no emojis in tracked files (testset excluded) or the last commit message."""
+"""Style rule: no em dashes and no emojis in tracked text files (testset and binaries excluded) or the last commit
+message. git grep -I skips binary files: PNG bytes can match the emoji ranges by chance."""
 import re
 import subprocess
 
@@ -10,7 +11,7 @@ def _run(args: list[str]) -> str:
 
 
 def test_no_em_dash_or_emoji_in_tracked_files():
-    assert _run(["git", "grep", "-nP", BANNED, "--", ".", ":!testset"]) == ""
+    assert _run(["git", "grep", "-InP", BANNED, "--", ".", ":!testset"]) == ""
 
 
 def test_no_em_dash_or_emoji_in_last_commit_message():
