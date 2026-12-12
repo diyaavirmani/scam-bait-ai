@@ -59,6 +59,7 @@ NOT_SCAM_INSTRUCTIONS = (
 )
 
 _running: set[str] = set()
+_rerun: set[str] = set()  # asked again while running (a late verdict): write one more version afterwards
 
 
 def _input_block(case: dict, messages: list[dict], intel: list[dict]) -> str:
@@ -102,54 +103,69 @@ async def _emit(case: dict, data: dict) -> None:
 
 
 async def write_case_report(case_id: str) -> dict:
-    """Write, store and announce the report. Returns the report dict ({} if it could not be written now)."""
+    """Write, store and announce the report. Returns the report dict ({} if it could not be written now).
+    Every write is a new version (report_v<n>.json plus an evidence row), so a report written before a late
+    verdict is kept next to the one written after it. A request that arrives while a report is being written
+    runs once more when that one finishes."""
     if case_id in _running:
+        _rerun.add(case_id)
         return {}
     _running.add(case_id)
     try:
-        rt = get_runtime()
-        case = await rt.store.get_case(case_id)
-        if case is None:
-            return {}
-        messages = await rt.store.list_messages(case_id)
-        intel = await rt.store.list_intel(case_id)
-        payload = _input_block(case, messages, intel)
-        suspect = (case.get("verdict") or "") == "scam"
-        instructions = INSTRUCTIONS if suspect else NOT_SCAM_INSTRUCTIONS
-        source = "cerebras"
-        try:
-            report, _metrics = await rt.cerebras.chat_json(
-                step="report", model=rt.settings.persona_model,
-                messages=[{"role": "system", "content": instructions}, {"role": "user", "content": payload}],
-                schema=REPORT_SCHEMA, schema_name="case_report", priority=PRIORITY_BACKGROUND,
-                max_completion_tokens=1500, reasoning_effort="low", case_id=case_id, cache_key=case_id)
-        except ProviderError as exc:
-            if exc.kind != "outage" or rt.openai is None:
-                log.warning("case report deferred for %s: %s", case_id, exc.kind)
-                await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True,
-                                   "report": None, "report_error": exc.kind})
-                return {}
-            source = "openai_responses_fallback"
-            report = await rt.openai.responses_json(instructions=instructions, input=payload,
-                                                    schema=REPORT_SCHEMA, schema_name="case_report")
-        report["generated_by"] = source
-        report["identifiers_removed"] = keep_supported(report, intel)
-        if not suspect:  # not a confirmed scam: never a suspect list, whatever the model wrote
-            report["identifiers_removed"] += len(report.get("suspect_identifiers") or [])
-            report["suspect_identifiers"] = []
-        # The checked record next to the model's prose: each identifier, its role and its source message id.
-        report["identifier_roles"] = [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified",
-                                       "message_id": i.get("message_id")} for i in intel if i.get("grounded", 1)]
-        out_dir = Path("out") / "reports" / case_id
-        out_dir.mkdir(parents=True, exist_ok=True)
-        path = out_dir / "report.json"
-        body = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
-        path.write_bytes(body)
-        await rt.store.add_evidence(case_id, "report", str(path), hashlib.sha256(body).hexdigest())
-        if report.get("summary"):
-            await rt.store.update_case(case_id, summary=report["summary"])
-        case = await rt.store.get_case(case_id)
-        await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True, "report": report})
-        return report
+        while True:
+            _rerun.discard(case_id)
+            report = await _write_once(case_id)
+            if case_id not in _rerun:
+                return report
     finally:
         _running.discard(case_id)
+
+
+async def _write_once(case_id: str) -> dict:
+    rt = get_runtime()
+    case = await rt.store.get_case(case_id)
+    if case is None:
+        return {}
+    messages = await rt.store.list_messages(case_id)
+    intel = await rt.store.list_intel(case_id)
+    payload = _input_block(case, messages, intel)
+    suspect = (case.get("verdict") or "") == "scam"
+    instructions = INSTRUCTIONS if suspect else NOT_SCAM_INSTRUCTIONS
+    source = "cerebras"
+    try:
+        report, _metrics = await rt.cerebras.chat_json(
+            step="report", model=rt.settings.persona_model,
+            messages=[{"role": "system", "content": instructions}, {"role": "user", "content": payload}],
+            schema=REPORT_SCHEMA, schema_name="case_report", priority=PRIORITY_BACKGROUND,
+            max_completion_tokens=1500, reasoning_effort="low", case_id=case_id, cache_key=case_id)
+    except ProviderError as exc:
+        if exc.kind != "outage" or rt.openai is None:
+            log.warning("case report deferred for %s: %s", case_id, exc.kind)
+            await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True,
+                               "report": None, "report_error": exc.kind})
+            return {}
+        source = "openai_responses_fallback"
+        report = await rt.openai.responses_json(instructions=instructions, input=payload,
+                                                schema=REPORT_SCHEMA, schema_name="case_report")
+    report["generated_by"] = source
+    report["verdict_at_writing"] = case.get("verdict") or "unknown"
+    report["identifiers_removed"] = keep_supported(report, intel)
+    if not suspect:  # not a confirmed scam: never a suspect list, whatever the model wrote
+        report["identifiers_removed"] += len(report.get("suspect_identifiers") or [])
+        report["suspect_identifiers"] = []
+    # The checked record next to the model's prose: each identifier, its role and its source message id.
+    report["identifier_roles"] = [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified",
+                                   "message_id": i.get("message_id")} for i in intel if i.get("grounded", 1)]
+    out_dir = Path("out") / "reports" / case_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    version = 1 + sum(1 for e in await rt.store.list_evidence(case_id) if e.get("kind") == "report")
+    report["version"] = version
+    path = out_dir / f"report_v{version}.json"
+    body = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
+    path.write_bytes(body)
+    await rt.store.add_evidence(case_id, "report", str(path), hashlib.sha256(body).hexdigest())
+    if report.get("summary"):
+        await rt.store.update_case(case_id, summary=report["summary"])
+    case = await rt.store.get_case(case_id)
+    await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True, "report": report})
+    return report

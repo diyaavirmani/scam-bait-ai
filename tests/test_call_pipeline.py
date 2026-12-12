@@ -80,3 +80,67 @@ async def _run_call(store):
     events = await store.events_for_case(case["id"])
     assert any(e.type == "scam.detected" and e.channel == "call" for e in events)
     assert any(e.type == "case.summary" and e.data.get("report") for e in events)
+
+
+async def _late_call(tmp_path, monkeypatch, release_after_end: bool):
+    """Review P0 9: identical decisions, only the arrival time of the slow Decisions verdict changes."""
+    import app.detection.ensemble as ensemble
+    import app.report as report
+    from app.models import FinalVerdict
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(orchestrator, "CALL_DECISION_WAIT_S", 0.2)
+    gate = asyncio.Event()
+    reports: list[str] = []
+
+    async def slow_recheck(window, case_id):
+        await gate.wait()
+        return FinalVerdict(verdict="scam", stage="final", p_decisions=0.92, scam_type="digital_arrest",
+                            decided_by="decisions")
+
+    async def fake_report(case_id):
+        reports.append((await store.get_case(case_id))["verdict"])
+        return {}
+
+    monkeypatch.setattr(ensemble, "recheck", slow_recheck)
+    monkeypatch.setattr(report, "write_case_report", fake_report)
+    store = await make_store(tmp_path)
+
+    def handler(step, kw):  # the batch model has no opinion yet: no verdict from it
+        raise RuntimeError("batch deferred")
+
+    set_runtime(Runtime(settings=Settings(call_batch_seconds=3600), store=store, bus=Bus(store),
+                        cerebras=FakeCerebras(handler), openai=FakeOpenAI()))
+    orchestrator.reset_state()
+    case = await store.get_or_create_case("call", "call:CA9")
+    cid = case["id"]
+    try:
+        await orchestrator.handle_call_transcript(cid, "caller", LINES[0], True)
+        if not release_after_end:
+            gate.set()
+        await orchestrator.end_call(cid)
+        if release_after_end:
+            gate.set()
+        for _ in range(50):
+            await asyncio.sleep(0.02)
+            if (await store.get_case(cid))["verdict"] == "scam" and len(reports) >= (2 if release_after_end else 1):
+                break
+        st = orchestrator._states[cid]
+        return await store.get_case(cid), st, reports
+    finally:
+        await store.close()
+
+
+async def test_decision_before_hangup_closes_as_scam(tmp_path, monkeypatch):
+    final, st, reports = await _late_call(tmp_path, monkeypatch, release_after_end=False)
+    assert (final["status"], final["verdict"]) == ("closed", "scam")
+    assert st.closed and reports == ["scam"]  # end_call waited for the decision: one report, with the verdict
+
+
+async def test_late_decision_never_reopens_an_ended_call(tmp_path, monkeypatch):
+    """The reviewer saw the database go back to engaged while memory said closed. Now the call stays closed,
+    the verdict is updated, and the report is written again with the verdict."""
+    final, st, reports = await _late_call(tmp_path, monkeypatch, release_after_end=True)
+    assert (final["status"], final["verdict"]) == ("closed", "scam")
+    assert st.closed and st.status == "closed"
+    assert reports == ["unknown", "scam"]

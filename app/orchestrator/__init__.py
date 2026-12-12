@@ -31,6 +31,7 @@ GOODBYE_MIN = 15
 WANTED_INTEL = ("phone", "upi", "bank_account", "url", "name")
 CALL_WRAP_UP_TURNS = 15
 EXTRACT_TIMEOUT_S = 2.0
+CALL_DECISION_WAIT_S = 15.0  # end_call waits this long for in-flight per-utterance decisions before closing
 
 _GOODBYE_RE = re.compile(r"\b(?:bye|goodbye|good\s+bye|alvida|tata|bye\s+bye)\b", re.IGNORECASE)
 
@@ -65,6 +66,7 @@ class CaseState:
     caller_turns: int = 0
     call_ended: bool = False
     last_nudge: str = ""
+    decision_tasks: set = field(default_factory=set)  # in-flight per-utterance Decisions checks (calls)
 
 
 _states: dict[str, CaseState] = {}
@@ -265,15 +267,26 @@ async def _close(st: CaseState) -> None:
 
 
 async def _confirm(st: CaseState, fv: FinalVerdict) -> None:
+    """Record a scam verdict. Lifecycle and classification are separate: a verdict that lands after the case
+    closed (a slow Decisions check on a call that already hung up) updates the verdict only, never reopens the
+    case, and writes a new version of the report so it matches the verdict (review P0 9)."""
     st.confirmed = True
-    st.status = "engaged"
     st.verdict = "scam"
     if fv.scam_type and fv.scam_type != "unknown":
         st.scam_type = fv.scam_type
+    fields = {"verdict": "scam", "scam_type": st.scam_type}
+    if not st.closed:
+        st.status = "engaged"
+        fields["status"] = "engaged"
     try:
-        await get_runtime().store.update_case(st.case_id, status="engaged", verdict="scam", scam_type=st.scam_type)
+        await get_runtime().store.update_case(st.case_id, **fields)
     except Exception:
         log.exception("update_case failed")
+    if st.closed:
+        log.info("late scam verdict on closed case %s: verdict updated, case stays closed", st.case_id)
+        await _emit(st, "case.summary", {"summary": st.summary, "status": "closed", "final": True, "report": None,
+                                         "late_verdict": "scam"})
+        _schedule_report(st.case_id)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -539,7 +552,9 @@ async def handle_call_transcript(case_id: str, role: str, text: str, final: bool
             for f in opening_facts(text):
                 memory.add_key_fact(case_id, f)
         await _extract_and_store(st, text, mid)
-        _spawn(_call_decisions(st))
+        task = _spawn(_call_decisions(st))
+        st.decision_tasks.add(task)
+        task.add_done_callback(st.decision_tasks.discard)
     _maybe_batch(st)
     return _nudge(st)
 
@@ -563,11 +578,17 @@ def _nudge(st: CaseState) -> Optional[str]:
 
 
 async def end_call(case_id: str) -> None:
-    """Final batch, close the case, schedule the report. Idempotent."""
+    """Wait for in-flight decisions, run the final batch, close the case, schedule the report. Idempotent.
+    A decision still running after CALL_DECISION_WAIT_S lands later through _confirm (verdict only, new report)."""
     st = await _state(case_id, "call")
     if st.call_ended:
         return
     st.call_ended = True
+    pending = [t for t in st.decision_tasks if not t.done()]
+    if pending:
+        done, _ = await asyncio.wait(pending, timeout=CALL_DECISION_WAIT_S)
+        if len(done) < len(pending):
+            log.info("closing call %s with %d decision(s) still running", case_id, len(pending) - len(done))
     task = st.call_batch_task
     if task is not None and not task.done():
         try:
