@@ -125,6 +125,7 @@ class Reply(BaseModel):
     turn: int = 0
     verdict: VerdictLabel = "unknown"
     scam_type: str = "unknown"
+    mode: str = ""  # persona mode actually used: bait | neutral | wrap_up ("" when no persona turn ran)
 
 
 class CallMetrics(BaseModel):

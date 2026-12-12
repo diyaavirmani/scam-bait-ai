@@ -202,18 +202,29 @@ async def test_overturned_fast_flag_drops_bait_reply(tmp_path, monkeypatch):
     assert len(rt.bus.of("persona.reply")) == 1
 
 
-async def test_unknown_verdict_keeps_engaging(tmp_path, monkeypatch):
+async def test_unknown_verdict_is_restricted_not_baited(tmp_path, monkeypatch):
+    """Review P0 5: with no detector answer the chat needs review. It gets restricted neutral replies (no baiting,
+    no asks for details), is never marked safe, and detection runs again on the next message."""
     rt = await install(tmp_path, persona_handler)
     cid = await _new_case(rt)
+    up = {"on": False}
 
-    async def broken(window, case_id, on_fast=None):
-        raise RuntimeError("both detectors down")
+    async def flaky(window, case_id, on_fast=None):
+        if not up["on"]:
+            raise RuntimeError("both detectors down")
+        return FinalVerdict(verdict="scam", stage="final", p_cerebras=0.95, scam_type="kyc_bank_pan",
+                            decided_by="cerebras")
 
-    monkeypatch.setattr(ensemble, "detect_opening", broken)
+    monkeypatch.setattr(ensemble, "detect_opening", flaky)
     r = await orch.handle_message(cid, "api", "Your KYC expired, update now")
-    assert r.verdict == "unknown" and r.text
-    assert rt.bus.of("persona.reply")[0].data["mode"] == "bait"
-    assert (await rt.store.get_case(cid))["verdict"] in (None, "unknown")
+    assert r.verdict == "unknown" and r.text and r.mode == "neutral"
+    assert rt.bus.of("persona.reply")[0].data["mode"] == "neutral"
+    assert "STRATEGY (neutral)" in rt.cerebras.calls[-1]["messages"][0]["content"]
+    case = await rt.store.get_case(cid)
+    assert case["verdict"] in (None, "unknown") and case["status"] == "watching"
+    up["on"] = True  # the detectors are back: the next message is judged again and baited
+    r2 = await orch.handle_message(cid, "api", "Click the link and enter your PAN")
+    assert r2.verdict == "scam" and r2.mode == "bait"
 
 
 @pytest.mark.parametrize("kind", ["outage", "bad_output", "rate_limit_quota"])

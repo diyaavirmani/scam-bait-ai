@@ -284,7 +284,7 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
         if st.closed:
             out, _ = reply_guard(fallback_reply(text, mode="wrap_up"), detect_language(text))
             return Reply(case_id=case_id, text=out, closed=True, turn=st.scammer_count, verdict=st.verdict,
-                         scam_type=st.scam_type)
+                         scam_type=st.scam_type, mode="wrap_up")
         return await _turn(st, text)
 
 
@@ -321,18 +321,20 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         if final.verdict == "scam":
             await _confirm(st, final)
             mode = "bait"
-        elif final.verdict == "not_scam":
+        else:
             mode = "neutral"
             task = early.pop("task", None)
             if task is not None:  # the final verdict overturned the fast flag: drop the pending bait reply
                 task.cancel()
-            st.verdict = "not_scam"
-            try:
-                await rt.store.update_case(st.case_id, verdict="not_scam")
-            except Exception:
-                log.exception("update_case failed")
-        else:
-            mode = "bait"  # unknown (errors): keep engaging, never treat as safe (D-02)
+            if final.verdict == "not_scam":
+                st.verdict = "not_scam"
+                try:
+                    await rt.store.update_case(st.case_id, verdict="not_scam")
+                except Exception:
+                    log.exception("update_case failed")
+            # unknown (no detector answered): needs review. Restricted neutral replies, no baiting and no suspect
+            # attribution; never treated as safe either (D-02): the verdict stays unknown and detection runs
+            # again on the next message (review P0 5).
     elif st.scammer_count - st.last_recheck_at >= RECHECK_EVERY:
         _schedule_recheck(st)
 
@@ -392,7 +394,7 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         await _close(st)
     return Reply(case_id=st.case_id, text=text, degraded=degraded, closed=st.closed, turn=st.scammer_count,
                  verdict=st.verdict if st.verdict in ("scam", "not_scam", "unknown") else "unknown",
-                 scam_type=st.scam_type)
+                 scam_type=st.scam_type, mode=mode)
 
 
 # ---------------------------------------------------------------------------------------------------------------
