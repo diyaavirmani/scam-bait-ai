@@ -151,9 +151,10 @@ cd dashboard && npm ci && npm run build
 
 Cases are linked when they share an identical identifier, so one fraud ring shows up as one network instead of many separate chats and calls. It is exact matching only, no embeddings or ML:
 
-- Every intel item is stored with a normalised value: UPI IDs lowercased and trimmed, phone numbers reduced to their last 10 digits, bank account and card numbers to digits only, links to lowercase host plus path (no query string).
+- Only cases with a confirmed scam verdict take part. A legitimate or undecided chat is never put in a network, and its export fills no suspect field, whatever identifiers it shares. A network is a lead for review: each shared identifier lists the case and message it came from.
+- Every intel item is stored with a normalised value: UPI IDs lowercased and trimmed, phone numbers reduced to their last 10 digits, bank account and card numbers to digits only, links to lowercase host plus path (no query string, so one scam campaign links up across victims). On big shared platforms (Google, Zoom, WhatsApp, Telegram, Microsoft and similar) the query is kept, minus tracking parameters, and a bare host never links.
 - Cases sharing at least one (field, normalised value) are grouped with union-find, so if case A shares a UPI ID with B and B shares a phone with C, all three form one network. Only groups of 2 or more cases count. Generic fields (names, organisations, amounts, IFSC codes) never link cases.
-- `GET /api/networks` returns each network with its case ids, the shared identifiers and how many cases share each, first and last seen times and scam types. Every `intel.extracted` event triggers a recompute, and a changed network is announced live as a `network.updated` SSE event.
+- `GET /api/networks` returns each network with its case ids, the shared identifiers with how many cases share each and the source message of each, first and last seen times, scam types and `status: "lead"`. Every `intel.extracted` event triggers a recompute, and a changed network is announced live as a `network.updated` SSE event.
 - The Cases page has a Scammer networks panel: one card per network with the case count, shared identifiers masked except the last 4 characters, scam types and links to each case; a card flashes when its network changes.
 - The CSV export carries the `network_id` of the case, and the PDF has a Scammer networks section with the full shared identifiers.
 

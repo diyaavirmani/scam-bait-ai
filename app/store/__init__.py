@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS seen_keys (key TEXT PRIMARY KEY, ts TEXT NOT NULL);
 """
 
 CASE_FIELDS = {"channel", "external_id", "status", "scam_type", "verdict", "summary"}
+NORM_VERSION = 2  # 2: links on shared platforms keep their query; bare shared hosts never link
 
 
 class Store:
@@ -61,17 +62,22 @@ class Store:
         await self._db.commit()
 
     async def _migrate(self) -> None:
-        """Older databases have no intel_items.norm column: add it and backfill normalised values."""
+        """Older databases: add missing intel_items columns and recompute normalised values when the rules change
+        (PRAGMA user_version tracks the version of app.networks.normalise the stored norms came from)."""
         from app.networks import normalise
         async with self._db.execute("PRAGMA table_info(intel_items)") as cur:
             cols = {r[1] for r in await cur.fetchall()}
-        if "norm" in cols:
-            return
-        await self._db.execute("ALTER TABLE intel_items ADD COLUMN norm TEXT NOT NULL DEFAULT ''")
-        async with self._db.execute("SELECT id, kind, value FROM intel_items") as cur:
-            rows = await cur.fetchall()
-        for rid, kind, value in rows:
-            await self._db.execute("UPDATE intel_items SET norm=? WHERE id=?", (normalise(kind, value), rid))
+        if "norm" not in cols:
+            await self._db.execute("ALTER TABLE intel_items ADD COLUMN norm TEXT NOT NULL DEFAULT ''")
+        async with self._db.execute("PRAGMA user_version") as cur:
+            version = (await cur.fetchone())[0]
+        if "norm" not in cols or version < NORM_VERSION:
+            async with self._db.execute("SELECT id, kind, value FROM intel_items") as cur:
+                rows = await cur.fetchall()
+            for rid, kind, value in rows:
+                await self._db.execute("UPDATE intel_items SET norm=? WHERE id=?", (normalise(kind, value), rid))
+        if version < NORM_VERSION:
+            await self._db.execute(f"PRAGMA user_version={NORM_VERSION}")
 
     async def close(self) -> None:
         if self._db is not None:
@@ -168,12 +174,14 @@ class Store:
         return await self._all("SELECT * FROM intel_items WHERE case_id=? ORDER BY id", (case_id,))
 
     async def network_rows(self) -> list[dict]:
-        """Every (field, normalised value) that appears in 2 or more cases, joined with case facts."""
+        """Every (field, normalised value) shared by 2 or more confirmed scam cases, joined with case facts.
+        Cases that are legitimate or undecided never take part: sharing a website with a scam is not a link."""
         return await self._all(
-            "SELECT i.case_id, i.kind, i.norm, i.first_seen, c.scam_type, c.created_at FROM intel_items i "
-            "JOIN cases c ON c.id = i.case_id WHERE i.norm != '' AND (i.kind, i.norm) IN ("
-            "SELECT kind, norm FROM intel_items WHERE norm != '' GROUP BY kind, norm "
-            "HAVING COUNT(DISTINCT case_id) >= 2)")
+            "WITH eligible AS (SELECT i.case_id, i.kind, i.norm, i.first_seen, i.message_id, c.scam_type, "
+            "c.created_at FROM intel_items i JOIN cases c ON c.id = i.case_id "
+            "WHERE i.norm != '' AND c.verdict = 'scam') "
+            "SELECT * FROM eligible WHERE (kind, norm) IN ("
+            "SELECT kind, norm FROM eligible GROUP BY kind, norm HAVING COUNT(DISTINCT case_id) >= 2)")
 
     # ---------- events ----------
     async def add_event(self, event: Event) -> int:

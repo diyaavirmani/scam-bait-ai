@@ -101,8 +101,11 @@ async def test_pdf_without_unicode_font_transliterates(env, monkeypatch):
 
 
 def test_details_padding_and_csv_injection_guard():
-    d = export.incident_details({"id": "c_x", "channel": "api", "summary": "Short! #1"}, [], 0)
+    d = export.incident_details({"id": "c_x", "channel": "api", "summary": "Short! #1", "verdict": "scam"}, [], 0)
     assert len(d) >= 200 and "!" not in d and "#" not in d
+    legit = export.incident_details({"id": "c_y", "channel": "api", "summary": "Meeting at 4", "verdict": "not_scam"},
+                                    [], 1)
+    assert "not a confirmed scam" in legit and "suspect contacted" not in legit
     assert export._csv_cell("=HYPERLINK(1)") == "'=HYPERLINK(1)"
     assert export._csv_cell("+919000000001") == "+919000000001"
 

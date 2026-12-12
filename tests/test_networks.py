@@ -25,6 +25,30 @@ def test_normalise():
     assert networks.normalise("bank_account", "0001-2345 6789") == "000123456789"
     assert networks.normalise("url", "HTTPS://Evil.Example/Pay/?ref=abc") == "evil.example/Pay"
     assert networks.normalise("url", "evil.example/pay") == "evil.example/pay"
+    # shared platforms: the query tells two links apart, tracking parameters do not, a bare host never links
+    a = networks.normalise("url", "https://calendar.google.com/calendar/event?eid=AAA&utm_source=mail")
+    b = networks.normalise("url", "https://calendar.google.com/calendar/event?eid=BBB")
+    assert a == "calendar.google.com/calendar/event?eid=AAA" and a != b
+    assert networks.normalise("url", "https://www.google.com/") == "" and networks.normalise("url", "zoom.us") == ""
+    assert networks.normalise("url", "https://t.me/stockpro_vip") == "t.me/stockpro_vip"
+
+
+async def test_cases_that_are_not_confirmed_scams_never_link(env):
+    rt, _client, _seen = env
+    await _case(rt, "tg:7", [("upi", "shared@okaxis")], verdict="not_scam")
+    await _case(rt, "tg:8", [("upi", "shared@okaxis")], verdict="unknown")
+    s = await _case(rt, "tg:9", [("upi", "shared@okaxis")], verdict="scam")
+    assert await networks.compute_networks(rt.store) == []
+    s2 = await _case(rt, "tg:10", [("upi", "shared@okaxis")], verdict="scam")
+    nets = await networks.compute_networks(rt.store)
+    assert len(nets) == 1 and set(nets[0]["case_ids"]) == {s, s2}
+
+
+async def test_scam_cases_sharing_a_big_platform_do_not_link(env):
+    rt, _client, _seen = env
+    await _case(rt, "tg:11", [("url", "https://calendar.google.com/calendar/event?eid=AAA"), ("url", "google.com")])
+    await _case(rt, "tg:12", [("url", "https://calendar.google.com/calendar/event?eid=BBB"), ("url", "google.com")])
+    assert await networks.compute_networks(rt.store) == []
 
 
 @pytest.fixture
@@ -51,9 +75,9 @@ async def env(tmp_path, monkeypatch):
     await store.close()
 
 
-async def _case(rt, ext, items, scam_type="upi_collect"):
+async def _case(rt, ext, items, scam_type="upi_collect", verdict="scam"):
     case = await rt.store.new_case("telegram", ext)
-    await rt.store.update_case(case["id"], scam_type=scam_type)
+    await rt.store.update_case(case["id"], scam_type=scam_type, verdict=verdict)
     mid = await rt.store.add_message(case["id"], "scammer", "pay now")
     for kind, value in items:
         await rt.store.add_intel(case["id"], kind, value, mid)
@@ -87,7 +111,11 @@ async def test_union_find_groups_and_excludes_loners(env):
     assert r.status_code == 200
     body = r.json()
     assert body[0]["network_id"] == net["network_id"] and set(body[0]["case_ids"]) == {a, b, c}
-    assert set(body[0]) == {"network_id", "case_ids", "shared", "first_seen", "last_seen", "scam_types"}
+    assert set(body[0]) == {"network_id", "case_ids", "shared", "first_seen", "last_seen", "scam_types", "status"}
+    assert body[0]["status"] == "lead"
+    for shared in body[0]["shared"]:  # every link shows where it came from
+        assert len(shared["evidence"]) == shared["case_count"]
+        assert all(e["case_id"] in body[0]["case_ids"] and e["message_id"] for e in shared["evidence"])
 
     rows = list(csv.DictReader(io.StringIO((await client.get(f"/api/v1/cases/{a}/export.csv")).text)))
     assert rows and all(row["network_id"] == net["network_id"] for row in rows)
@@ -125,5 +153,26 @@ async def test_old_database_is_migrated(tmp_path):
     try:
         async with store.db.execute("SELECT norm FROM intel_items") as cur:
             assert (await cur.fetchone())[0] == "9000000002"
+    finally:
+        await store.close()
+
+
+async def test_norms_are_recomputed_when_the_rules_change(tmp_path):
+    path = str(tmp_path / "v1.db")
+    store = Store(path)
+    await store.init()
+    await store.close()
+    con = sqlite3.connect(path)  # a database written by the old rules (query dropped on every host)
+    con.execute("INSERT INTO intel_items (case_id, kind, value, message_id, first_seen, norm) VALUES "
+                "('c_1', 'url', 'https://calendar.google.com/calendar/event?eid=AAA', 1, 't', "
+                "'calendar.google.com/calendar/event')")
+    con.execute("PRAGMA user_version=1")
+    con.commit()
+    con.close()
+    store = Store(path)
+    await store.init()
+    try:
+        async with store.db.execute("SELECT norm FROM intel_items") as cur:
+            assert (await cur.fetchone())[0] == "calendar.google.com/calendar/event?eid=AAA"
     finally:
         await store.close()

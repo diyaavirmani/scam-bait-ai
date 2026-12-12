@@ -2,6 +2,10 @@
 
 Two cases are linked when they share at least one (field, normalised value) in intel_items. Links are merged with
 union-find, so A-B and B-C form one network. Only groups of 2 or more cases are networks.
+
+Only cases with a confirmed scam verdict take part (store.network_rows): a legitimate or undecided chat is never
+put in a scammer network, whatever identifiers it shares. A network is a lead for human review, not a finding:
+every shared identifier lists the case and message it came from.
 """
 from __future__ import annotations
 
@@ -9,7 +13,7 @@ import asyncio
 import logging
 import re
 from typing import Any, Optional
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 log = logging.getLogger("scambait.networks")
 
@@ -18,6 +22,27 @@ log = logging.getLogger("scambait.networks")
 LINK_KINDS = ("upi", "phone", "bank_account", "card", "url", "apk", "email", "crypto_wallet", "social_handle")
 
 _DIGITS = re.compile(r"\D+")
+
+# Big shared platforms: many unrelated people use the same host and path (a calendar invite, a meeting room, a
+# store page), and the query or path is what tells two links apart. On these hosts a link is matched on host, path
+# and query (tracking parameters removed), and a bare host never links cases.
+COMMON_HOSTS = (
+    "google.com", "goo.gl", "youtube.com", "youtu.be", "zoom.us", "microsoft.com", "live.com", "office.com",
+    "outlook.com", "whatsapp.com", "wa.me", "t.me", "telegram.me", "telegram.org", "facebook.com", "fb.com",
+    "instagram.com", "linkedin.com", "x.com", "twitter.com", "apple.com", "icloud.com", "amazon.in", "amazon.com",
+    "flipkart.com", "paytm.com", "phonepe.com", "bit.ly", "tinyurl.com", "calendly.com", "github.com",
+)
+_TRACKING = frozenset({"fbclid", "gclid", "igshid", "si", "ref_src"})  # plus every utm_* parameter
+
+
+def _common_host(host: str) -> bool:
+    return any(host == h or host.endswith("." + h) for h in COMMON_HOSTS)
+
+
+def _query_key(query: str) -> str:
+    pairs = [(k, v) for k, v in parse_qsl(query, keep_blank_values=True)
+             if not (k.lower().startswith("utm_") or k.lower() in _TRACKING)]
+    return urlencode(sorted(pairs))
 
 
 def normalise(kind: str, value: str) -> str:
@@ -38,7 +63,12 @@ def normalise(kind: str, value: str) -> str:
             return v.lower()
         host = (parts.hostname or "").lower()
         path = parts.path.rstrip("/")
-        return host + path
+        if _common_host(host):
+            query = _query_key(parts.query)
+            if not path and not query:
+                return ""  # a bare shared platform (google.com, zoom.us) says nothing about who sent it
+            return host + path + ("?" + query if query else "")
+        return host + path  # a scam domain: per-victim query tokens are dropped so one campaign links up
     return v.lower()
 
 
@@ -62,8 +92,10 @@ class _UnionFind:
 
 
 def build_networks(rows: list[dict]) -> list[dict]:
-    """rows: {case_id, kind, norm, first_seen, scam_type, created_at}. Returns networks, largest first."""
+    """rows: {case_id, kind, norm, first_seen, scam_type, created_at, message_id}. Returns networks, largest
+    first. Each shared identifier carries its evidence: the case and source message of every occurrence."""
     by_key: dict[tuple[str, str], dict[str, str]] = {}
+    sources: dict[tuple[str, str, str], Optional[int]] = {}
     case_info: dict[str, dict] = {}
     for r in rows:
         if r["kind"] not in LINK_KINDS or not r["norm"]:
@@ -72,6 +104,7 @@ def build_networks(rows: list[dict]) -> list[dict]:
         prev = seen.get(r["case_id"])
         if prev is None or r["first_seen"] < prev:
             seen[r["case_id"]] = r["first_seen"]
+            sources[(r["kind"], r["norm"], r["case_id"])] = r.get("message_id")
         case_info[r["case_id"]] = {"scam_type": r.get("scam_type") or "unknown", "created_at": r.get("created_at") or ""}
     uf = _UnionFind()
     shared_keys = {k: cases for k, cases in by_key.items() if len(cases) >= 2}
@@ -91,7 +124,9 @@ def build_networks(rows: list[dict]) -> list[dict]:
         for (kind, norm), cases in sorted(shared_keys.items()):
             inside = {c: t for c, t in cases.items() if c in members}
             if len(inside) >= 2:
-                shared.append({"field": kind, "value": norm, "case_count": len(inside)})
+                shared.append({"field": kind, "value": norm, "case_count": len(inside),
+                               "evidence": [{"case_id": c, "message_id": sources.get((kind, norm, c))}
+                                            for c in sorted(inside)]})
                 times.extend(inside.values())
         ordered = sorted(members, key=lambda c: (case_info[c]["created_at"], c))
         out.append({
@@ -101,6 +136,7 @@ def build_networks(rows: list[dict]) -> list[dict]:
             "first_seen": min(times) if times else None,
             "last_seen": max(times) if times else None,
             "scam_types": sorted({case_info[c]["scam_type"] for c in members} - {"unknown", "", "not_a_scam"}),
+            "status": "lead",  # shared identifiers between confirmed scam cases; a person reviews the link
         })
     out.sort(key=lambda n: (-len(n["case_ids"]), n["network_id"]))
     return out

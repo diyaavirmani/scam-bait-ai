@@ -75,8 +75,21 @@ def strip_banned(text: str) -> str:
     return re.sub(r"\s+", " ", "".join(ch for ch in (text or "") if ch not in NCRP_BANNED)).strip()
 
 
+def is_suspect_case(case: dict) -> bool:
+    """Only a case with a confirmed scam verdict is a suspect report. A legitimate or undecided chat may still hold
+    identifiers (a meeting link, a bank's own number), but its sender is not a suspect and it fills no suspect
+    field (review P0 2)."""
+    return (case.get("verdict") or "") == "scam"
+
+
 def incident_details(case: dict, intel: list[dict], scammer_turns: int) -> str:
-    """Case summary for the NCRP 'incident details' field: banned symbols stripped, at least 200 characters."""
+    """Case summary for the NCRP 'incident details' field: banned symbols stripped, at least 200 characters.
+    For a case that is not a confirmed scam it says so plainly instead (and is not padded)."""
+    if not is_suspect_case(case):
+        return strip_banned(
+            f"Case {case.get('id')} over {case.get('channel')} is not a confirmed scam "
+            f"(verdict: {case.get('verdict') or 'unknown'}). It is not a suspect report: the sender is not "
+            f"described as a suspect and no suspect identifiers are listed. Messages from the sender: {scammer_turns}.")
     text = strip_banned(case.get("summary") or "")
     kinds = sorted({i["kind"] for i in intel})
     extra = [
@@ -112,7 +125,7 @@ def transcript_text(case: dict, messages: list[dict], events: list) -> str:
     lines = [f"Transcript of case {case['id']} ({case.get('channel')})"]
     if messages:
         for m in messages:
-            who = "Scammer" if m.get("role") == "scammer" else "Persona"
+            who = "Sender" if m.get("role") == "scammer" else "Persona"  # the record never pre-judges the sender
             lines.append(f"[{to_ist(m.get('ts'))}] {who}: {m.get('text', '')}")
     else:
         for e in events:
@@ -147,16 +160,19 @@ async def build_pack(case_id: str) -> dict:
     for e in events:
         if e.type == "case.summary" and (e.data or {}).get("report"):
             report = e.data["report"]
+    suspect = is_suspect_case(case)
     ncrp = {
         "incident_datetime_ist": to_ist(incident_time(messages, events, case)),
         "incident_details": incident_details(case, intel, scammer_turns),
     }
     for col, _, kinds in SUSPECT_FIELDS:
-        ncrp[col] = "; ".join(i["value"] for i in intel if i["kind"] in kinds)
+        ncrp[col] = "; ".join(i["value"] for i in intel if i["kind"] in kinds) if suspect else ""
     verdicts = [e for e in events if e.type == "scam.detected"]
-    from app.networks import compute_networks, network_for_case
-    network = network_for_case(await compute_networks(store), case_id)
-    return {"network": network, "case": case, "events": events, "messages": messages, "intel": intel, "report": report, "ncrp": ncrp,
+    network = None
+    if suspect:
+        from app.networks import compute_networks, network_for_case
+        network = network_for_case(await compute_networks(store), case_id)
+    return {"suspect": suspect, "network": network, "case": case, "events": events, "messages": messages, "intel": intel, "report": report, "ncrp": ncrp,
             "verdicts": verdicts, "generated_at": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
             "stamp": datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"),
             "transcript": transcript_text(case, messages, events)}
@@ -238,13 +254,18 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
            ["Scam type", c.get("scam_type")], ["Verdict", c.get("verdict")], ["Opened", to_ist(c.get("created_at"))],
            ["Last update", to_ist(c.get("updated_at"))]], (35, 145))
 
+    suspect = pack.get("suspect", True)
     heading("NCRP / 1930 fields")
+    if not suspect:
+        para(f"This case is not a confirmed scam (verdict: {c.get('verdict') or 'unknown'}). It is not a suspect "
+             "report and should not be filed as one. No suspect fields are filled.")
     rows = [["Field", "Value"], ["Incident date and time", n["incident_datetime_ist"]],
             ["Incident details", n["incident_details"]]]
-    rows += [[label, n[col] or "none collected"] for col, label, _ in SUSPECT_FIELDS]
+    rows += [[label, n[col] or ("none collected" if suspect else "not a suspect case")]
+             for col, label, _ in SUSPECT_FIELDS]
     table(rows, (45, 135))
 
-    heading("Extracted intel")
+    heading("Extracted intel" if suspect else "Identifiers seen in the chat (not suspects)")
     if pack["intel"]:
         table([["Kind", "Value", "Source", "First seen", "Source message"]] +
               [[i["kind"], i["value"], i.get("source") or "", to_ist(i.get("first_seen")), (i.get("source_message") or "")[:300]]
@@ -254,8 +275,11 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
 
     heading("Scammer networks")
     net = pack.get("network")
-    if net:
-        para(f"Network {net['network_id']}: {len(net['case_ids'])} cases share at least one identical identifier "
+    if not suspect:
+        para("Not a confirmed scam case, so it is never part of a scammer network.")
+    elif net:
+        para(f"Network {net['network_id']} (a lead for review, not a finding): {len(net['case_ids'])} confirmed scam "
+             f"cases share at least one identical identifier "
              f"(exact match on normalised values). Cases: {', '.join(net['case_ids'])}. "
              f"Scam types: {', '.join(net['scam_types']) or 'not set'}. "
              f"First seen {to_ist(net['first_seen'])}, last seen {to_ist(net['last_seen'])}.")
