@@ -118,3 +118,40 @@ def test_static_has_no_mock_data_or_banned_chars_or_html_injection():
             assert mock not in text, (f, mock)
     js = (STATIC / "alt.js").read_text(encoding="utf-8")
     assert "innerHTML" not in js and "insertAdjacentHTML" not in js and "dangerously" not in js
+
+
+def test_alt_export_is_the_shared_evidence_package(env):
+    """Review P0 11 for the alternate pages: /alt hands out the same immutable package as the main dashboard,
+    so a second download, seconds later, has the same bytes and adds no evidence rows."""
+    import time
+    from fastapi.testclient import TestClient as _TC
+    from app.web import router as web_router
+    client, store, cid = env
+    first = client.post(f"/alt/api/cases/{cid}/export").json()
+    time.sleep(1.1)  # a new timestamp would have changed the old per-request files
+    again = client.post(f"/alt/api/cases/{cid}/export").json()
+    assert again["hashes"] == first["hashes"] and again["package_id"] == first["package_id"]
+    main = FastAPI()
+    main.include_router(web_router)
+    r = _TC(main).get(f"/api/v1/cases/{cid}/export.csv")
+    assert r.headers["x-sha256"] == first["hashes"]["csv_sha256"]
+    assert r.headers["x-package-id"] == first["package_id"]
+
+
+@pytest.mark.parametrize("verdict", ["not_scam", "unknown"])
+def test_alt_export_of_a_non_scam_case_names_no_suspects(env, verdict):
+    import asyncio
+    client, store, cid = env
+    asyncio.run(store.update_case(cid, verdict=verdict))
+    res = client.post(f"/alt/api/cases/{cid}/export").json()
+    assert res["ncrp"]["suspect_report"] is False
+    assert res["ncrp"]["suspect_upi_ids"] == "" and res["ncrp"]["suspect_mobile_numbers"] == ""
+
+
+def test_alt_export_leaves_out_model_only_identifiers(env):
+    import asyncio
+    client, store, cid = env
+    asyncio.run(store.add_intel(cid, "email", "invented.person@example.com", None, grounded=False))
+    res = client.post(f"/alt/api/cases/{cid}/export").json()
+    assert res["ncrp"]["suspect_emails"] == ""
+    assert res["ncrp"]["suspect_upi_ids"] == "fakeinvest.demo@okaxis"
