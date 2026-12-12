@@ -7,7 +7,7 @@ These are fixed before the parallel tracks start. Code lives in `app/models.py` 
 - One uvicorn worker (`uvicorn app.main:app --workers 1`). In-process state (persona memory, per-case locks, event bus) depends on it.
 - `app.runtime.Runtime` holds `settings`, `store`, `bus`, `cerebras`, `openai`. Code calls `get_runtime()`. Tests install fakes with `set_runtime()`.
 - All timestamps are `datetime.now(timezone.utc).isoformat()` (`app.models.utc_now`). The UI converts them to IST.
-- Inbound text is cut to `MAX_TEXT_CHARS = 4000` before any regex or model call.
+- Detection, extraction and the persona read at most `MAX_TEXT_CHARS = 4000` characters of one message. The case record keeps the whole message up to `MAX_STORED_CHARS = 10000` (`messages.received_chars` holds the length that arrived), and the exported transcript states both limits wherever they applied.
 
 ## Ownership (each track edits only its own folders)
 
@@ -26,7 +26,8 @@ Sub-agents never run git. Each writes `.milestones/NN.txt` (git-ignored) when mi
 ```sql
 cases(id TEXT PK, channel TEXT, external_id TEXT, status TEXT, scam_type TEXT, verdict TEXT,
       summary TEXT, created_at TEXT, updated_at TEXT)          -- status: watching|engaged|closed
-messages(id INTEGER PK, case_id TEXT, role TEXT, text TEXT, ts TEXT)   -- role: scammer|persona
+messages(id INTEGER PK, case_id TEXT, role TEXT, text TEXT, ts TEXT,   -- role: scammer|persona
+         received_chars INTEGER)  -- characters that arrived; more than len(text) means the record is truncated
 intel_items(id INTEGER PK, case_id TEXT, kind TEXT, value TEXT, message_id INTEGER, first_seen TEXT,
             norm TEXT,  -- normalised value for exact network matching (app/networks.py)
             grounded INTEGER,  -- 1: found in the sender message message_id; 0: model suggestion, not evidence

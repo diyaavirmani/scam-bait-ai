@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS cases (
 CREATE INDEX IF NOT EXISTS idx_cases_external ON cases(external_id, status);
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), role TEXT NOT NULL,
-    text TEXT NOT NULL, ts TEXT NOT NULL
+    text TEXT NOT NULL, ts TEXT NOT NULL, received_chars INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_messages_case ON messages(case_id, id);
 CREATE TABLE IF NOT EXISTS intel_items (
@@ -74,6 +74,9 @@ class Store:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN grounded INTEGER NOT NULL DEFAULT 1")
         if "role" not in cols:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN role TEXT NOT NULL DEFAULT 'unspecified'")
+        async with self._db.execute("PRAGMA table_info(messages)") as cur:
+            if "received_chars" not in {r[1] for r in await cur.fetchall()}:
+                await self._db.execute("ALTER TABLE messages ADD COLUMN received_chars INTEGER NOT NULL DEFAULT 0")
         async with self._db.execute("PRAGMA user_version") as cur:
             version = (await cur.fetchone())[0]
         if "norm" not in cols or version < NORM_VERSION:
@@ -150,11 +153,15 @@ class Store:
         return await self._all("SELECT * FROM cases ORDER BY updated_at DESC LIMIT ?", (limit,))
 
     # ---------- messages ----------
-    async def add_message(self, case_id: str, role: str, text: str) -> int:
+    async def add_message(self, case_id: str, role: str, text: str, received_chars: Optional[int] = None) -> int:
+        """Keeps up to MAX_STORED_CHARS of the text. received_chars is the length that arrived (default: len(text));
+        a stored text shorter than it is a truncated record, and exports say so."""
+        from app.models import MAX_STORED_CHARS
         if role not in ("scammer", "persona"):
             raise ValueError("role must be scammer or persona")
-        return await self._write("INSERT INTO messages (case_id, role, text, ts) VALUES (?,?,?,?)",
-                                 (case_id, role, text, utc_now()))
+        received = len(text) if received_chars is None else received_chars
+        return await self._write("INSERT INTO messages (case_id, role, text, ts, received_chars) VALUES (?,?,?,?,?)",
+                                 (case_id, role, text[:MAX_STORED_CHARS], utc_now(), max(received, 0)))
 
     async def list_messages(self, case_id: str) -> list[dict]:
         return await self._all("SELECT * FROM messages WHERE case_id=? ORDER BY id", (case_id,))

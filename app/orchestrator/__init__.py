@@ -13,7 +13,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from app.models import MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind, PersonaTurn, Reply
+from app.models import MAX_STORED_CHARS, MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind, PersonaTurn, Reply
 from app.persona.guard import reply_guard
 from app.persona.language import detect_language
 from app.persona.memory import fact_for, memory, opening_facts
@@ -197,13 +197,22 @@ async def _moderate(st: CaseState, text: str) -> None:
         log.info("moderation skipped: %s", type(e).__name__)
 
 
-async def _remember(st: CaseState, role: str, text: str) -> int:
+async def _remember(st: CaseState, role: str, text: str, received_chars: Optional[int] = None) -> int:
     """Persist first (C-02), then append to persona memory. Memory is loaded before the write so a rebuild from
-    the store never double-counts this message."""
+    the store never double-counts this message. The store keeps the whole message (up to MAX_STORED_CHARS);
+    persona memory, like detection and extraction, reads the first MAX_TEXT_CHARS."""
     await memory.get(st.case_id)
-    mid = await get_runtime().store.add_message(st.case_id, role, text)
-    memory.append(st.case_id, role, text)
+    mid = await get_runtime().store.add_message(st.case_id, role, text, received_chars=received_chars)
+    memory.append(st.case_id, role, text[:MAX_TEXT_CHARS])
     return mid
+
+
+def _inbound(raw: str) -> tuple[str, str, int]:
+    """(stored_text, analysed_text, received_chars). Secrets are masked first; the record keeps the message up to
+    MAX_STORED_CHARS, the models and regexes read MAX_TEXT_CHARS of it (review P0 12: no silent loss)."""
+    raw = raw or ""
+    stored, _masked = redact_secrets(raw[:MAX_STORED_CHARS])
+    return stored, stored[:MAX_TEXT_CHARS], len(raw)
 
 
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
@@ -293,10 +302,10 @@ async def _confirm(st: CaseState, fv: FinalVerdict) -> None:
 # Chat
 # ---------------------------------------------------------------------------------------------------------------
 async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
-    text, _masked = redact_secrets((text or "")[:MAX_TEXT_CHARS])  # OTPs and PINs never reach the store or a model
+    stored, text, received = _inbound(text)  # OTPs and PINs never reach the store or a model
     st = await _state(case_id, channel)
     try:
-        mid = await _remember(st, "scammer", text)
+        mid = await _remember(st, "scammer", stored, received)
     except Exception:
         log.exception("persisting scammer message failed for %s", case_id)
         st.degraded_count += 1
@@ -308,7 +317,10 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     if my_turn == 1:
         for f in opening_facts(text):
             memory.add_key_fact(case_id, f)
-    await _emit(st, "message.received", {"role": "scammer", "text": text, "message_id": mid, "turn": my_turn})
+    received_data = {"role": "scammer", "text": stored, "message_id": mid, "turn": my_turn}
+    if len(stored) > len(text) or received > len(stored):
+        received_data.update(analysed_chars=len(text), stored_chars=len(stored), received_chars=received)
+    await _emit(st, "message.received", received_data)
     _spawn(_moderate(st, text))
     await _extract_and_store(st, text, mid)
 
@@ -530,7 +542,7 @@ async def handle_call_transcript(case_id: str, role: str, text: str, final: bool
     """role: caller | persona. Returns a nudge for GPT-Live (session.instructions.append) or None."""
     if not final:
         return None
-    text, _masked = redact_secrets((text or "").strip()[:MAX_TEXT_CHARS])
+    stored, text, received = _inbound((text or "").strip())
     if not text:
         return None
     st = await _state(case_id, "call")
@@ -538,7 +550,7 @@ async def handle_call_transcript(case_id: str, role: str, text: str, final: bool
         return None
     store_role = "scammer" if role == "caller" else "persona"
     try:
-        mid = await _remember(st, store_role, text)
+        mid = await _remember(st, store_role, stored, received)
     except Exception:
         log.exception("persisting call line failed for %s", case_id)
         mid = None

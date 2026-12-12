@@ -45,9 +45,10 @@ class MemStore:
     async def update_case(self, case_id: str, **fields) -> None:
         self.cases[case_id].update(fields, updated_at=utc_now())
 
-    async def add_message(self, case_id: str, role: str, text: str) -> int:
+    async def add_message(self, case_id: str, role: str, text: str, received_chars: Optional[int] = None) -> int:
         mid = next(self._ids)
-        self.messages.append({"id": mid, "case_id": case_id, "role": role, "text": text, "ts": utc_now()})
+        self.messages.append({"id": mid, "case_id": case_id, "role": role, "text": text, "ts": utc_now(),
+                              "received_chars": len(text) if received_chars is None else received_chars})
         return mid
 
     async def list_messages(self, case_id: str) -> list[dict]:

@@ -61,8 +61,9 @@ class SessionMemory:
         # Rebuild from the store; a store error propagates (fail loudly, never a silent reset).
         rows = await get_runtime().store.list_messages(case_id)
         mem = self._new()
-        for r in rows:
-            mem["history"].append({"role": r["role"], "text": r["text"]})
+        from app.models import MAX_TEXT_CHARS
+        for r in rows:  # the store keeps whole messages; the persona reads what it read live
+            mem["history"].append({"role": r["role"], "text": r["text"][:MAX_TEXT_CHARS]})
         first = next((h["text"] for h in mem["history"] if h["role"] == "scammer"), None)
         if first:
             for f in opening_facts(first):

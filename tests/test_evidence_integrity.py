@@ -298,3 +298,39 @@ async def test_report_for_a_case_that_is_not_a_scam_has_no_suspects(env):
     rep = await REAL_WRITE_REPORT(cid)
     assert "NOT confirmed as a scam" in seen["system"]
     assert rep["suspect_identifiers"] == [] and rep["identifiers_removed"] == 1
+
+
+# ---------- long messages (review P0 12) ----------
+async def test_long_message_is_kept_whole_and_the_analysis_limit_is_stated(env):
+    """The reviewer's experiment: the API accepts 10,000 characters, the orchestrator kept 4,000, and a 4,108
+    character message lost its ending from the "full transcript" without a word."""
+    from app.models import MAX_TEXT_CHARS
+    rt, client, _verdicts, _holder = env
+    ending = "END-MARKER pay to late.tail@okaxis"
+    text = ("Please read this carefully. " * 200)[:4108 - len(ending) - 1] + " " + ending
+    assert len(text) == 4108
+    case = await rt.store.new_case("api", "api:long")
+    await orch.handle_message(case["id"], "api", text)
+    stored = (await rt.store.list_messages(case["id"]))[0]
+    assert stored["text"] == text and stored["received_chars"] == 4108
+    # detection, extraction and the persona still read MAX_TEXT_CHARS: the UPI after it is not extracted ...
+    assert not [i for i in await rt.store.list_intel(case["id"]) if i["kind"] == "upi"]
+    assert all(len(m["text"]) <= MAX_TEXT_CHARS for m in (await memory.get(case["id"]))["history"])
+    # ... and the transcript says so instead of hiding it
+    from app.web.export import build_pack
+    transcript = (await build_pack(case["id"]))["transcript"]
+    assert ending in transcript
+    assert f"4108 characters; detection and extraction read the first {MAX_TEXT_CHARS}" in transcript
+    assert "TRUNCATED" not in transcript
+
+
+async def test_text_beyond_the_record_limit_is_marked_truncated(env):
+    from app.models import MAX_STORED_CHARS
+    rt, _client, _verdicts, _holder = env
+    case = await rt.store.new_case("api", "api:huge")
+    await orch.handle_message(case["id"], "api", "x" * (MAX_STORED_CHARS + 500))
+    stored = (await rt.store.list_messages(case["id"]))[0]
+    assert len(stored["text"]) == MAX_STORED_CHARS and stored["received_chars"] == MAX_STORED_CHARS + 500
+    from app.web.export import build_pack
+    transcript = (await build_pack(case["id"]))["transcript"]
+    assert f"TRUNCATED: {MAX_STORED_CHARS} of {MAX_STORED_CHARS + 500} characters received are stored" in transcript

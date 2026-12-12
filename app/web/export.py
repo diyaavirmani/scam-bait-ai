@@ -126,9 +126,18 @@ def incident_time(messages: list[dict], events: list, case: dict) -> str:
 def transcript_text(case: dict, messages: list[dict], events: list) -> str:
     lines = [f"Transcript of case {case['id']} ({case.get('channel')})"]
     if messages:
+        from app.models import MAX_TEXT_CHARS
         for m in messages:
             who = "Sender" if m.get("role") == "scammer" else "Persona"  # the record never pre-judges the sender
-            lines.append(f"[{to_ist(m.get('ts'))}] {who}: {m.get('text', '')}")
+            body = m.get("text", "") or ""
+            notes = []
+            received = int(m.get("received_chars") or 0)
+            if received > len(body):
+                notes.append(f"TRUNCATED: {len(body)} of {received} characters received are stored")
+            if m.get("role") == "scammer" and len(body) > MAX_TEXT_CHARS:
+                notes.append(f"{len(body)} characters; detection and extraction read the first {MAX_TEXT_CHARS}")
+            suffix = "".join(f" [{n}]" for n in notes)
+            lines.append(f"[{to_ist(m.get('ts'))}] {who}: {body}{suffix}")
     else:
         for e in events:
             if e.type == "transcript.final":
