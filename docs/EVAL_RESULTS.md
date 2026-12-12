@@ -5,7 +5,7 @@ Measured numbers only. Anything that did not run says "not run" and why.
 | Run | Value |
 |---|---|
 | Date | 1 Nov 2026 |
-| Offline arms | started 13:53:39 IST, ended 13:53:39 IST (`.venv/bin/python -B scripts/eval_offline.py`) |
+| Offline arms | started 13:53:39 IST, ended 13:53:39 IST (`.venv/bin/python -B scripts/eval_offline.py`). Re-run 13 Dec 2026 with `--old-repo` pointing at the scambait-old checkout (commit `d2d89a0`): the same numbers. Without `--old-repo` (or `SCAMBAIT_OLD_REPO`) arm a is recorded as skipped and every other arm runs from this repository alone; the summary records the old checkout's path and commit |
 | Git commit | `534ea2d` (local; the evaluated app code is identical to pushed `6467dd1`) |
 | Model IDs called | offline arms: none. Real-API test run later the same day: see section 6 |
 | RPM settings | not configured (`.env` missing); defaults would be `CEREBRAS_RPM_OSS=5`, `CEREBRAS_RPM_QWEN=5` |
@@ -173,6 +173,16 @@ Real calls with the user's keys, local app on commit `ce80fd2` plus the persona 
 | Live SSE during the chat | message.received, persona.reply, scam.detected, intel.extracted, case.summary, metrics.speed, ratelimit.status and network.updated all arrived live |
 | Scammer network | The two test chats sharing the fake UPI formed 1 network of 2 cases |
 | Dashboard in a browser | Not verified; routes return 200, but a headless page dump cannot finish while the live stream is open |
+
+## How the ensemble arms will be scored
+
+When arms c to f run, `scripts/eval_detection.py` scores them with `app/detection/evaluation.py`. An `unknown`
+verdict is an abstention, not a scam: the report gives coverage (share of rows with a scam or not_scam decision),
+precision, recall, F1 and false positive rate on decided rows only (n/a when nothing was decided), the abstention
+count, provider failure rates, the human review workload and the number of legitimate rows the shipped policy
+would bait. Under the earlier convention (unknown counted as scam) a full outage of both detectors on this split
+scored P 0.65, R 1.00, F1 0.79, better than the working prefilter; under the new scoring it is coverage 0 with
+every metric n/a (`tests/test_eval_scoring.py`).
 
 ## What this means
 
