@@ -1,23 +1,25 @@
 import { useMemo, useState } from 'react';
 import { PhoneCall } from 'lucide-react';
-import type { Store } from '../lib/store';
+import { sortedRows, useCaseDetail, type Store } from '../lib/store';
 import { formatTime, lastReport } from '../lib/utils';
 import { Empty, PageHeader, Panel } from '../components/Layout';
 import { IntelCard } from '../components/IntelCard';
-import { DetectionPanel } from './LiveChats';
+import { DetailStatus, DetectionPanel, LoadMore, ModeNote, VerdictBadge } from './LiveChats';
 
 export const Calls = ({ store }: { store: Store }) => {
-  const calls = useMemo(() => Object.values(store.cases).filter((c) => c.case.channel === 'call')
-    .sort((a, b) => b.case.updated_at.localeCompare(a.case.updated_at)), [store.cases]);
+  const calls = useMemo(() => sortedRows(store, (c) => c.channel === 'call'), [store.rows]);
   const [sel, setSel] = useState<string | null>(null);
-  const cd = (sel && store.cases[sel]) || calls[0];
+  const row = (sel && store.rows[sel]) || calls[0];
+  const { cd, state } = useCaseDetail(store, row?.id);
   const statusEv = cd ? [...cd.events].reverse().find((e) => e.type === 'call.status') : undefined;
   const lines = cd ? cd.events.filter((e) => e.type === 'transcript.final') : [];
   const report = cd ? lastReport(cd) : null;
   return (
     <div>
       <PageHeader title="Calls" subtitle="Live Twilio calls answered by the GPT-Live persona." connected={store.connected} />
-      {calls.length === 0 ? <Panel><Empty text="Waiting for the first scam call" /></Panel> : cd && (
+      {calls.length === 0 ? <Panel><Empty text="Waiting for the first call" /></Panel> : row && !cd ? (
+        <DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} />
+      ) : cd && (
         <div className="flex flex-col lg:flex-row gap-6">
           <div className="flex-1 flex flex-col gap-6">
             <div className="bg-gradient-to-br from-charcoal to-black rounded-[32px] p-8 text-white shadow-lg relative overflow-hidden flex flex-col items-center justify-center min-h-[300px]">
@@ -32,14 +34,17 @@ export const Calls = ({ store }: { store: Store }) => {
             <Panel title="Calls">
               <div className="space-y-2">
                 {calls.map((c) => (
-                  <button key={c.case.id} onClick={() => setSel(c.case.id)} className={`w-full text-left p-3 rounded-lg border text-sm ${cd.case.id === c.case.id ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100'}`}>
-                    <span className="font-mono text-xs">{c.case.external_id}</span> <span className="text-xs text-slate-400">{formatTime(c.case.updated_at)}</span>
+                  <button key={c.id} onClick={() => setSel(c.id)} className={`w-full text-left p-3 rounded-lg border text-sm flex items-center gap-2 ${cd.case.id === c.id ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100'}`}>
+                    <span className="font-mono text-xs truncate">{c.external_id}</span> <span className="text-xs text-slate-400">{formatTime(c.updated_at)}</span>
+                    <span className="ml-auto"><VerdictBadge c={c} /></span>
                   </button>
                 ))}
               </div>
+              <LoadMore store={store} />
             </Panel>
           </div>
           <div className="w-full lg:w-[460px] flex flex-col gap-6">
+            <ModeNote c={cd.case} />
             <Panel title="Live Transcript" className="max-h-[520px] overflow-y-auto">
               {lines.length === 0 && !cd.partial.caller && !cd.partial.persona ? <Empty text="Waiting for the caller to speak" /> : (
                 <div className="space-y-2">
@@ -55,7 +60,7 @@ export const Calls = ({ store }: { store: Store }) => {
             </Panel>
             <DetectionPanel cd={cd} />
             <Panel title="Extracted Intel"><IntelCard items={cd.intel} /></Panel>
-            <Panel title="End-of-Call Report">
+            <Panel title="End-of-Call Report" right={report ? <span className="text-xs text-slate-400">model-written</span> : undefined}>
               {report ? (
                 <div className="text-sm text-slate-600 space-y-2">
                   <p className="font-semibold text-slate-800">{report.summary}</p>

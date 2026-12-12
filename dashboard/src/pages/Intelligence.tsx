@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Store } from '../lib/store';
-import { KIND_LABEL, formatTime } from '../lib/utils';
+import { KIND_LABEL, ROLE_LABEL, formatTime, isGrounded } from '../lib/utils';
 import { Empty, PageHeader, Panel } from '../components/Layout';
 import { IntelCard } from '../components/IntelCard';
+import { LoadMore, VerdictBadge } from './LiveChats';
 
 const GROUPS = [
   { title: 'UPI IDs', kinds: ['upi'] }, { title: 'Phone Numbers', kinds: ['phone'] },
@@ -11,13 +12,30 @@ const GROUPS = [
   { title: 'Names and References', kinds: ['name', 'organisation', 'employee_id', 'reference_code', 'amount'] },
 ];
 
+type Scope = 'scam' | 'all';
+
 export const Intelligence = ({ store }: { store: Store }) => {
-  const rows = useMemo(() => Object.values(store.cases).flatMap((c) => c.intel.map((i) => ({ ...i, case_id: c.case.id, scam_type: c.case.scam_type })))
-    .sort((a, b) => (b.first_seen || '').localeCompare(a.first_seen || '')), [store.cases]);
+  const [scope, setScope] = useState<Scope>('scam');
+  const [showModel, setShowModel] = useState(false);
+  const rows = useMemo(() => Object.entries(store.intelByCase)
+    .filter(([id]) => store.rows[id] && (scope === 'all' || store.rows[id].verdict === 'scam'))
+    .flatMap(([id, list]) => list.map((i) => ({ ...i, case_id: id })))
+    .filter((i) => showModel || isGrounded(i))
+    .sort((a, b) => (b.first_seen || '').localeCompare(a.first_seen || '')), [store.intelByCase, store.rows, scope, showModel]);
+  const toggle = 'px-3 py-1.5 rounded-lg border text-xs font-semibold';
   return (
     <div>
-      <PageHeader title="Intelligence" subtitle="Validated identifiers extracted from every scammer message." connected={store.connected} />
-      {rows.length === 0 ? <Panel><Empty /></Panel> : (
+      <PageHeader title="Intelligence"
+        subtitle="Identifiers the sender wrote, with what they were used for. Model-only suggestions are marked and never used as evidence."
+        connected={store.connected} />
+      <div className="flex flex-wrap items-center gap-2 mb-6">
+        <button onClick={() => setScope('scam')} className={`${toggle} ${scope === 'scam' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-slate-200 text-slate-600'}`}>Confirmed scams</button>
+        <button onClick={() => setScope('all')} className={`${toggle} ${scope === 'all' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-slate-200 text-slate-600'}`}>All cases, including legitimate and undecided</button>
+        <label className="ml-2 text-xs text-slate-600 flex items-center gap-1">
+          <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> show model-only suggestions
+        </label>
+      </div>
+      {rows.length === 0 ? <Panel><Empty text="No identifiers for this view yet" /></Panel> : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
             {GROUPS.map((g) => (
@@ -28,16 +46,19 @@ export const Intelligence = ({ store }: { store: Store }) => {
           </div>
           <div className="bg-white rounded-[32px] shadow-soft border border-white/60 overflow-hidden">
             <div className="grid grid-cols-12 gap-4 p-6 border-b border-gray-100 text-xs font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50">
-              <div className="col-span-2">Type</div><div className="col-span-4">Value</div><div className="col-span-2">Source</div>
-              <div className="col-span-2">Case</div><div className="col-span-2">First seen</div>
+              <div className="col-span-2">Type</div><div className="col-span-3">Value</div><div className="col-span-2">Used as</div>
+              <div className="col-span-1">Support</div><div className="col-span-2">Case</div><div className="col-span-2">First seen</div>
             </div>
             <div className="p-2 space-y-1 max-h-[480px] overflow-y-auto">
               {rows.map((r, i) => (
                 <div key={r.case_id + r.kind + r.value + i} className="grid grid-cols-12 gap-4 p-4 items-center rounded-2xl hover:bg-gray-50 text-sm">
                   <div className="col-span-2"><span className="px-3 py-1 bg-gray-100 rounded-lg text-xs font-medium text-gray-600">{KIND_LABEL[r.kind] || r.kind}</span></div>
-                  <div className="col-span-4 font-mono text-charcoal break-all">{r.value}</div>
-                  <div className="col-span-2 text-xs text-gray-500">{r.source || 'n/a'}</div>
-                  <div className="col-span-2 text-xs font-mono text-gray-500">{r.case_id}</div>
+                  <div className="col-span-3 font-mono text-charcoal break-all">{r.value}</div>
+                  <div className="col-span-2 text-xs text-gray-500">{(r.role && ROLE_LABEL[r.role]) || 'not stated'}</div>
+                  <div className="col-span-1 text-xs">{isGrounded(r) ? <span className="text-gray-500">sender message</span> : <span className="text-yellow-800 font-semibold">model only</span>}</div>
+                  <div className="col-span-2 text-xs font-mono text-gray-500 flex flex-col gap-1 items-start">
+                    <span>{r.case_id}</span>{store.rows[r.case_id!] && <VerdictBadge c={store.rows[r.case_id!]} />}
+                  </div>
                   <div className="col-span-2 text-xs text-gray-400">{formatTime(r.first_seen)}</div>
                 </div>
               ))}
@@ -45,6 +66,7 @@ export const Intelligence = ({ store }: { store: Store }) => {
           </div>
         </>
       )}
+      <Panel className="mt-6"><LoadMore store={store} /></Panel>
     </div>
   );
 };

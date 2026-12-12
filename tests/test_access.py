@@ -14,7 +14,8 @@ from app.runtime import Runtime, set_runtime
 from app.store import Store
 
 TOKEN = "s3cret-token"
-PROTECTED = ["/", "/chats", "/cases", "/api/v1/cases", "/api/networks", "/docs", "/openapi.json"]
+PROTECTED = ["/", "/chats", "/cases", "/api/v1/cases", "/api/v1/dashboard", "/api/networks", "/alt/api/cases", "/docs",
+             "/openapi.json"]
 
 
 def basic(password: str, user: str = "reviewer") -> dict:

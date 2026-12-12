@@ -6,7 +6,7 @@ export const NAV = [
   { path: '/chats', label: 'Live Chats', icon: MessagesSquare },
   { path: '/calls', label: 'Calls', icon: PhoneCall },
   { path: '/intel', label: 'Intelligence', icon: ShieldAlert },
-  { path: '/networks', label: 'Scammer Networks', icon: Network },
+  { path: '/networks', label: 'Network Leads', icon: Network },
   { path: '/cases', label: 'Cases and Export', icon: FolderArchive },
   { path: '/system', label: 'System Status', icon: Cpu },
 ];
@@ -16,9 +16,10 @@ interface LayoutProps {
   path: string;
   navigate: (path: string) => void;
   connected: boolean;
+  banner?: React.ReactNode;
 }
 
-export const Layout = ({ children, path, navigate, connected }: LayoutProps) => (
+export const Layout = ({ children, path, navigate, connected, banner }: LayoutProps) => (
   <div className="flex h-screen bg-slate-50 overflow-hidden">
     <aside className="w-64 bg-white border-r border-slate-200 flex flex-col z-10 shadow-sm shrink-0">
       <div className="p-6 border-b border-slate-100 flex items-center gap-3">
@@ -46,7 +47,7 @@ export const Layout = ({ children, path, navigate, connected }: LayoutProps) => 
       </div>
     </aside>
     <main className="flex-1 overflow-y-auto bg-slate-50 relative">
-      <div className="max-w-7xl mx-auto p-8">{children}</div>
+      <div className="max-w-7xl mx-auto p-8">{banner}{children}</div>
     </main>
   </div>
 );
@@ -80,7 +81,13 @@ export const Panel = ({ title, right, children, className = '' }: { title?: stri
   </div>
 );
 
-export const Empty = ({ text = 'Waiting for the first scammer message' }: { text?: string }) => (
+export const Notice = ({ tone, children }: { tone: 'warn' | 'error' | 'info'; children: React.ReactNode }) => {
+  const cls = tone === 'error' ? 'bg-red-50 border-red-200 text-red-800'
+    : tone === 'warn' ? 'bg-yellow-50 border-yellow-200 text-yellow-900' : 'bg-slate-50 border-slate-200 text-slate-600';
+  return <div className={`mb-4 px-4 py-3 rounded-lg border text-sm ${cls}`}>{children}</div>;
+};
+
+export const Empty = ({ text = 'Waiting for the first message' }: { text?: string }) => (
   <div className="flex flex-col items-center justify-center py-10 text-slate-400 gap-2">
     <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center">
       <ShieldAlert className="text-slate-300" />

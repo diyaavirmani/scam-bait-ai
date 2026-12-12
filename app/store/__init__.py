@@ -159,6 +159,76 @@ class Store:
     async def list_cases(self, limit: int = 100) -> list[dict]:
         return await self._all("SELECT * FROM cases ORDER BY updated_at DESC LIMIT ?", (limit,))
 
+    # ---------- dashboard (app/web/summary.py): fixed number of queries, whatever the number of cases ----------
+    async def case_rows(self, limit: int = 100, before: Optional[tuple[str, str]] = None) -> list[dict]:
+        """Newest cases first (updated_at, then id), each with its counts, in one query. before=(updated_at, id) of
+        the last row already shown gives the next page; a case updated in the meantime moves to the first page."""
+        where, params = ("WHERE (c.updated_at, c.id) < (?, ?) ", (*before, limit)) if before else ("", (limit,))
+        return await self._all(
+            "SELECT c.*, "
+            "(SELECT COUNT(*) FROM messages m WHERE m.case_id = c.id AND m.role = 'scammer') AS turns, "
+            "(SELECT COUNT(*) FROM messages m WHERE m.case_id = c.id) AS message_count, "
+            "(SELECT COUNT(*) FROM intel_items i WHERE i.case_id = c.id AND i.grounded = 1) AS intel_count, "
+            "(SELECT MAX(m.ts) FROM messages m WHERE m.case_id = c.id) AS last_message_at "
+            f"FROM cases c {where}ORDER BY c.updated_at DESC, c.id DESC LIMIT ?", params)
+
+    async def dashboard_totals(self, reply_gap_s: float) -> dict:
+        """Counts over every case. sender_replies: sender messages that answered a persona message (one the channel
+        did not reject) in a confirmed scam case that is not a victim report; reply_seconds adds the time from
+        each such persona message to the answer, leaving out gaps over reply_gap_s (counted in long_gaps)."""
+        cases = await self._one(
+            "SELECT COUNT(*) AS cases, COALESCE(SUM(verdict = 'scam'), 0) AS confirmed_scams, "
+            "COALESCE(SUM(verdict = 'not_scam'), 0) AS not_scam, COALESCE(SUM(victim_report = 1), 0) AS victim_reports, "
+            "COALESCE(SUM(status = 'engaged'), 0) AS active_engagements, "
+            "COALESCE(SUM(verdict = 'unknown' AND victim_report = 0 AND EXISTS (SELECT 1 FROM messages m "
+            "WHERE m.case_id = cases.id AND m.role = 'scammer')), 0) AS needs_review FROM cases")
+        intel = await self._one(
+            "SELECT COALESCE(SUM(i.grounded = 1 AND c.verdict = 'scam'), 0) AS identifiers_from_sender, "
+            "COALESCE(SUM(i.grounded = 0), 0) AS model_only_suggestions "
+            "FROM intel_items i JOIN cases c ON c.id = i.case_id")
+        replies = await self._one(
+            "WITH seq AS (SELECT m.role, m.ts, LAG(m.role) OVER w AS prev_role, LAG(m.ts) OVER w AS prev_ts, "
+            "LAG(m.delivery) OVER w AS prev_delivery FROM messages m JOIN cases c ON c.id = m.case_id "
+            "WHERE c.verdict = 'scam' AND c.victim_report = 0 WINDOW w AS (PARTITION BY m.case_id ORDER BY m.id)), "
+            "gaps AS (SELECT (julianday(ts) - julianday(prev_ts)) * 86400.0 AS gap FROM seq "
+            "WHERE role = 'scammer' AND prev_role = 'persona' AND prev_delivery != 'failed') "
+            "SELECT COUNT(*) AS sender_replies, "
+            "COALESCE(SUM(CASE WHEN gap >= 0 AND gap <= ? THEN gap ELSE 0 END), 0) AS reply_seconds, "
+            "COALESCE(SUM(gap > ?), 0) AS long_gaps FROM gaps", (reply_gap_s, reply_gap_s))
+        undelivered = await self._one(
+            "SELECT COUNT(*) AS n FROM messages WHERE role = 'persona' AND delivery IN ('failed', 'unknown')")
+        return {**cases, **intel, **replies, "undelivered_replies": undelivered["n"]}
+
+    async def intel_for_cases(self, case_ids: list[str]) -> list[dict]:
+        """intel_items rows of these cases with the case verdict and the extraction source (regex, persona,
+        call_batch) from the intel.extracted events."""
+        if not case_ids:
+            return []
+        marks = ",".join("?" * len(case_ids))
+        rows = await self._all(
+            f"SELECT i.*, c.verdict FROM intel_items i JOIN cases c ON c.id = i.case_id "
+            f"WHERE i.case_id IN ({marks}) ORDER BY i.id", tuple(case_ids))
+        events = await self._all(
+            f"SELECT case_id, data FROM events WHERE type = 'intel.extracted' AND case_id IN ({marks}) ORDER BY id",
+            tuple(case_ids))
+        src: dict = {}
+        for e in events:
+            d = json.loads(e["data"])
+            src.setdefault((e["case_id"], d.get("kind"), d.get("value")), d.get("source"))
+        return [{**r, "source": src.get((r["case_id"], r["kind"], r["value"]))} for r in rows]
+
+    async def recent_messages(self, limit: int) -> list[dict]:
+        """The newest messages of all cases, oldest first."""
+        rows = await self._all(
+            "SELECT m.id, m.case_id, m.role, m.text, m.ts, m.delivery, m.received_chars, c.channel, c.verdict "
+            "FROM messages m JOIN cases c ON c.id = m.case_id ORDER BY m.id DESC LIMIT ?", (limit,))
+        return rows[::-1]
+
+    async def message_times(self, role: str, since: str, limit: int) -> list[str]:
+        rows = await self._all("SELECT ts FROM messages WHERE role = ? AND ts >= ? ORDER BY id DESC LIMIT ?",
+                               (role, since, limit))
+        return [r["ts"] for r in reversed(rows)]
+
     # ---------- messages ----------
     async def add_message(self, case_id: str, role: str, text: str, received_chars: Optional[int] = None,
                           delivery: str = "") -> int:

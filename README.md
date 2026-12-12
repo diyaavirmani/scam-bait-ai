@@ -20,7 +20,7 @@ Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live p
 | Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
 | Health check | [/health](https://scam-bait-ai-api.onrender.com/health) |
 | API docs (OpenAPI) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
-| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Scammer Networks](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
+| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
 | Live event stream (SSE) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
 | Live run screenshots | [Live working](#live-working) section below |
 | Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
@@ -133,6 +133,13 @@ The dashboard is a React app in `dashboard/` (the original SCAM-BAIT design) bui
 cd dashboard && npm ci && npm run build
 ```
 
+The dashboard opens with one request, `GET /api/v1/dashboard`: totals over every case (computed in SQL), the newest 100 cases with their counts, the identifiers of those cases and the newest messages. "Load more" pages through older cases with a cursor (`before`, `before_id`), and a case's full record (`GET /api/v1/cases/{id}`) is loaded only when a page opens it; a failed load is shown with a retry, never dropped. Each figure has its definition on hover:
+
+- Confirmed scams, with the number that need review (sender messages but no verdict; the persona only gives neutral replies) and the number judged legitimate.
+- Scammer replies to the persona: sender messages that answered a persona message in a confirmed scam case, and the reply time summed, leaving out waits over 10 minutes. This replaces "Scammer Minutes Wasted", which was first-to-last message time and counted the hours a sender was away. It is a lower bound on the sender's time spent, not money or victims saved.
+- Identifiers the scammers wrote (in confirmed scam cases), next to the number of model-only suggestions, which are marked "model only, not evidence" wherever they appear.
+- Active engagements, victim reports and persona replies the channel did not deliver (each reply is marked sending, not delivered or delivery unknown).
+
 ### Environment variables (names only)
 
 | Name | Purpose |
@@ -156,7 +163,7 @@ Cases are linked when they share an identical identifier, so one fraud ring show
 - Every intel item is stored with a normalised value: UPI IDs lowercased and trimmed, phone numbers reduced to their last 10 digits, bank account and card numbers to digits only, links to lowercase host plus path (no query string, so one scam campaign links up across victims). On big shared platforms (Google, Zoom, WhatsApp, Telegram, Microsoft and similar) the query is kept, minus tracking parameters, and a bare host never links.
 - Cases sharing at least one (field, normalised value) are grouped with union-find, so if case A shares a UPI ID with B and B shares a phone with C, all three form one network. Only groups of 2 or more cases count. Generic fields (names, organisations, amounts, IFSC codes) never link cases.
 - `GET /api/networks` returns each network with its case ids, the shared identifiers with how many cases share each and the source message of each, first and last seen times, scam types and `status: "lead"`. Every `intel.extracted` event triggers a recompute, and a changed network is announced live as a `network.updated` SSE event.
-- The Cases page has a Scammer networks panel: one card per network with the case count, shared identifiers masked except the last 4 characters, scam types and links to each case; a card flashes when its network changes.
+- The Network Leads page (`/networks`) shows one card per network, marked as an unreviewed lead, with the case count, shared identifiers masked except the last 4 characters, the case and message each one was written in, scam types and links to each case; a card flashes when its network changes.
 - The CSV export carries the `network_id` of the case, and the PDF has a Scammer networks section with the full shared identifiers.
 
 ## Tests

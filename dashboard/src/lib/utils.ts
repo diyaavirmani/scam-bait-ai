@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import type { CaseData, Ev } from './types';
+import type { Case, CaseData, Ev } from './types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -76,4 +76,33 @@ export function ncrpCategory(scamType: string) {
   if (!scamType || scamType === 'unknown' || scamType === 'not_a_scam') return 'Not classified yet';
   if (scamType === 'sextortion') return 'Online and Social Media Related Crime';
   return 'Online Financial Fraud';
+}
+
+/** What the sender used an identifier for (app/evidence.py ROLE_LABELS). */
+export const ROLE_LABEL: Record<string, string> = {
+  payment_destination: 'payment destination', contact: 'contact', app_download: 'app download',
+  link_to_open: 'link to open', claimed_identity: 'name the sender gave', account_holder: 'account holder',
+  other_person: 'another person', claimed_organisation: 'claimed organisation', requested_amount: 'amount asked for',
+};
+
+/** True when the sender wrote the value in a message; false for a model suggestion with no source (not evidence). */
+export function isGrounded(i: { grounded?: number | boolean }) {
+  return i.grounded === undefined || i.grounded === true || i.grounded === 1;
+}
+
+/** Badge for a case: the verdict, or why there is none. */
+export function caseLabel(c: Case): { text: string; tone: string } {
+  if (c.victim_report) return { text: 'victim report', tone: 'bg-amber-50 text-amber-800 border-amber-200' };
+  if (c.verdict === 'scam') return { text: 'scam', tone: 'bg-red-50 text-red-700 border-red-200' };
+  if (c.verdict === 'not_scam') return { text: 'not scam', tone: 'bg-green-50 text-green-700 border-green-200' };
+  if ((c.turns ?? 0) > 0) return { text: 'needs review', tone: 'bg-yellow-50 text-yellow-800 border-yellow-200' };
+  return { text: 'no verdict', tone: 'bg-slate-50 text-slate-500 border-slate-200' };
+}
+
+/** Note for a persona reply the channel did not confirm (sent, returned and spoken need none). */
+export function deliveryNote(delivery?: string): { text: string; tone: string } | null {
+  if (delivery === 'failed') return { text: 'not delivered', tone: 'bg-red-50 text-red-700 border-red-200' };
+  if (delivery === 'unknown') return { text: 'delivery unknown', tone: 'bg-yellow-50 text-yellow-800 border-yellow-200' };
+  if (delivery === 'pending') return { text: 'sending', tone: 'bg-slate-50 text-slate-500 border-slate-200' };
+  return null;
 }

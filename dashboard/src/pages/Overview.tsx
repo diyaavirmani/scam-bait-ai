@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Store } from '../lib/store';
-import { personaMeta } from '../lib/utils';
+import { isGrounded } from '../lib/utils';
 import { PageHeader, Panel } from '../components/Layout';
 import { StatsHeader } from '../components/StatsHeader';
 import { ScamVolumeChart } from '../components/ScamVolumeChart';
@@ -8,53 +8,37 @@ import { IntelCard } from '../components/IntelCard';
 import { LiveFeed, type FeedMsg } from '../components/LiveFeed';
 
 export const Overview = ({ store }: { store: Store }) => {
-  const all = Object.values(store.cases);
-  const stats = useMemo(() => {
-    const scamCases = all.filter((c) => c.case.verdict === 'scam');
-    let minutes = 0;
-    for (const c of scamCases) {
-      const ts = c.messages.map((m) => new Date(m.ts).getTime()).filter((t) => !isNaN(t));
-      if (ts.length > 1) minutes += (Math.max(...ts) - Math.min(...ts)) / 60000;
-    }
-    return {
-      scams: scamCases.length,
-      minutes: Math.round(minutes),
-      intel: all.reduce((n, c) => n + c.intel.length, 0),
-      active: all.filter((c) => c.case.status === 'engaged').length,
-    };
-  }, [all]);
   const chart = useMemo(() => {
     const now = Date.now();
     const buckets = Array.from({ length: 60 }, (_, i) => {
       const t = new Date(now - (59 - i) * 60000);
       return { name: t.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }), messages: 0 };
     });
-    for (const c of all) for (const m of c.messages) {
-      if (m.role !== 'scammer') continue;
-      const age = Math.floor((now - new Date(m.ts).getTime()) / 60000);
+    for (const ts of store.scammerTimes) {
+      const age = Math.floor((now - new Date(ts).getTime()) / 60000);
       if (age >= 0 && age < 60) buckets[59 - age].messages += 1;
     }
     return buckets;
-  }, [all]);
-  const feed: FeedMsg[] = useMemo(() => {
-    const out: FeedMsg[] = [];
-    for (const c of all) {
-      const meta = personaMeta(c);
-      for (const m of c.messages) out.push({ ...m, meta: meta[m.id] });
-    }
-    return out.sort((a, b) => a.ts.localeCompare(b.ts));
-  }, [all]);
-  const intel = useMemo(() => all.flatMap((c) => c.intel).sort((a, b) => (a.first_seen || '').localeCompare(b.first_seen || '')), [all]);
+  }, [store.scammerTimes]);
+  const feed: FeedMsg[] = useMemo(
+    () => store.feed.map((m) => ({ ...m, verdict: store.rows[m.case_id]?.verdict ?? m.verdict })),
+    [store.feed, store.rows],
+  );
+  // identifiers the sender wrote in confirmed scam cases; model-only suggestions are on the Intelligence page
+  const intel = useMemo(() => Object.entries(store.intelByCase)
+    .filter(([id]) => store.rows[id]?.verdict === 'scam')
+    .flatMap(([, list]) => list.filter(isGrounded))
+    .sort((a, b) => (a.first_seen || '').localeCompare(b.first_seen || '')), [store.intelByCase, store.rows]);
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Dashboard Overview" subtitle="Real-time scam detection and intelligence monitoring." connected={store.connected} />
-      <StatsHeader scams={stats.scams} minutesWasted={stats.minutes} intelItems={stats.intel} activeChats={stats.active} />
+      <PageHeader title="Dashboard Overview" subtitle="Detection, engagement and evidence across every case. Hover a figure for its definition." connected={store.connected} />
+      <StatsHeader snapshot={store.snapshot} />
       <div className="grid grid-cols-12 gap-6">
-        <Panel title="Scam Volume Trends" className="col-span-12 lg:col-span-8">
+        <Panel title="Message Volume" className="col-span-12 lg:col-span-8">
           <ScamVolumeChart data={chart} />
         </Panel>
-        <Panel title="Live Intelligence" className="col-span-12 lg:col-span-4">
+        <Panel title="Latest Identifiers" right={<span className="text-xs text-slate-400">confirmed scams, written by the sender</span>} className="col-span-12 lg:col-span-4">
           <IntelCard items={intel} max={8} />
         </Panel>
         <Panel title="Live Feed" right={<span className="text-xs text-slate-400 font-mono">Real-time</span>} className="col-span-12 h-[420px] flex flex-col">

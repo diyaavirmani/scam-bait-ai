@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Layout, NAV } from './components/Layout';
+import { Layout, NAV, Notice } from './components/Layout';
 import { useStore } from './lib/store';
 import { Overview } from './pages/Overview';
 import { LiveChats } from './pages/LiveChats';
@@ -35,8 +35,24 @@ export default function App() {
     window.history.pushState(null, '', '/cases?case=' + id);
     setPath('/cases');
   };
+  const banner = (
+    <>
+      {store.health && store.health.dashboard_auth === false && (
+        <Notice tone="warn">
+          Demo mode: this dashboard has no access token, so anyone with the link can read it. Use synthetic
+          conversations only. Set DASHBOARD_TOKEN before any real conversation reaches this server.
+        </Notice>
+      )}
+      {store.loadError && (
+        <Notice tone="error">
+          Dashboard data could not be loaded ({store.loadError}). Figures and lists may be incomplete.{' '}
+          <button onClick={store.retry} className="underline font-semibold">Retry</button>
+        </Notice>
+      )}
+    </>
+  );
   return (
-    <Layout path={path} navigate={navigate} connected={store.connected}>
+    <Layout path={path} navigate={navigate} connected={store.connected} banner={banner}>
       {path === '/' && <Overview store={store} />}
       {path === '/chats' && <LiveChats store={store} />}
       {path === '/calls' && <Calls store={store} />}
