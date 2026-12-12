@@ -4,6 +4,7 @@ import type { Ev } from './types';
 export const EVENT_TYPES = [
   'message.received', 'persona.reply', 'scam.detected', 'intel.extracted', 'case.summary', 'transcript.partial',
   'transcript.final', 'call.status', 'metrics.speed', 'ratelimit.status', 'task.retrying', 'network.updated',
+  'message.delivery', 'case.reviewed',
 ];
 
 /** SSE on the same origin. EventSource reconnects by itself and replays with Last-Event-ID. */

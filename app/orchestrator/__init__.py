@@ -11,13 +11,17 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from app.models import MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind, PersonaTurn, Reply
+from app.guidance import guidance, reports_loss
+from app.models import (MAX_STORED_CHARS, MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind,
+                        PersonaTurn, Reply)
 from app.persona.guard import reply_guard
 from app.persona.language import detect_language
 from app.persona.memory import fact_for, memory, opening_facts
 from app.persona.persona import fallback_reply, persona_turn
+from app.persona.safety import redact_secrets
 from app.providers import PRIORITY_LIVE, ProviderError
 from app.runtime import get_runtime
 
@@ -30,6 +34,7 @@ GOODBYE_MIN = 15
 WANTED_INTEL = ("phone", "upi", "bank_account", "url", "name")
 CALL_WRAP_UP_TURNS = 15
 EXTRACT_TIMEOUT_S = 2.0
+CALL_DECISION_WAIT_S = 15.0  # end_call waits this long for in-flight per-utterance decisions before closing
 
 _GOODBYE_RE = re.compile(r"\b(?:bye|goodbye|good\s+bye|alvida|tata|bye\s+bye)\b", re.IGNORECASE)
 
@@ -64,6 +69,9 @@ class CaseState:
     caller_turns: int = 0
     call_ended: bool = False
     last_nudge: str = ""
+    decision_tasks: set = field(default_factory=set)  # in-flight per-utterance Decisions checks (calls)
+    victim_report: bool = False  # the sender said they lost money: official guidance only, never the persona
+    review: str = ""  # latest human review decision (REVIEW_DECISIONS); a human verdict beats the detectors
 
 
 _states: dict[str, CaseState] = {}
@@ -108,11 +116,13 @@ async def _state(case_id: str, channel: str) -> CaseState:
             st.summary = case.get("summary") or ""
             st.confirmed = st.verdict == "scam" or st.status == "engaged"
             st.closed = st.status == "closed"
+            st.victim_report = bool(case.get("victim_report"))
+            st.review = case.get("review_status") or ""
             if case.get("channel") in ("telegram", "api", "call"):
                 st.channel = case["channel"]
         st.scammer_count = await store.count_messages(case_id, "scammer")
         st.last_recheck_at = st.scammer_count
-        st.intel_kinds = {i["kind"] for i in await store.list_intel(case_id)}
+        st.intel_kinds = {i["kind"] for i in await store.list_intel(case_id) if i.get("grounded", 1)}
     except Exception:
         log.exception("case state load failed for %s", case_id)
     return _states.setdefault(case_id, st)
@@ -137,19 +147,42 @@ def _verdict_data(v: FinalVerdict, recheck: bool = False) -> dict:
             "decided_by": v.decided_by, "recheck": recheck}
 
 
-async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: Optional[int]) -> None:
+async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: Optional[int],
+                       text: Optional[str] = None) -> None:
+    """Regex candidates come from message_id (whose text is given). A model candidate (persona, call batch) is
+    evidence only when the sender's own messages contain it (app.evidence); otherwise it is stored as an unverified
+    suggestion with no source message, and it never becomes a key fact, a suspect field or a network link (review
+    P0 3). The role (payment destination, contact, ...) is read from the source message (review P0 4)."""
+    from app.evidence import find_source, infer_role
     store = get_runtime().store
+    senders: Optional[list[dict]] = None
     for c in cands:
+        mid, grounded, source_text = message_id, True, text
+        if c.source != "regex":
+            if senders is None:
+                try:
+                    senders = [m for m in await store.list_messages(st.case_id) if m.get("role") == "scammer"]
+                except Exception:
+                    log.exception("list_messages failed")
+                    senders = []
+            mid = find_source(c.kind, c.value, senders)
+            grounded = mid is not None
+            source_text = next((m["text"] for m in senders if m.get("id") == mid), None)
+        role = infer_role(c.kind, c.value, source_text or "") if grounded else "unspecified"
         try:
-            new = await store.add_intel(st.case_id, c.kind, c.value, message_id)
+            new = await store.add_intel(st.case_id, c.kind, c.value, mid, grounded=grounded, role=role)
         except Exception:
             log.exception("add_intel failed")
             continue
         if new:
-            st.intel_kinds.add(c.kind)
-            memory.add_key_fact(st.case_id, fact_for(c.kind, c.value))
-            await _emit(st, "intel.extracted", {"kind": c.kind, "value": c.value, "message_id": message_id,
-                                                "source": c.source})
+            if grounded:
+                st.intel_kinds.add(c.kind)
+                memory.add_key_fact(st.case_id, fact_for(c.kind, c.value))
+            else:
+                log.info("unverified %s suggestion from %s on %s (not in any sender message)", c.kind, c.source,
+                         st.case_id)
+            await _emit(st, "intel.extracted", {"kind": c.kind, "value": c.value, "message_id": mid,
+                                                "source": c.source, "grounded": grounded, "role": role})
 
 
 async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]) -> None:
@@ -159,7 +192,7 @@ async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]
     except Exception:
         log.exception("extraction failed or timed out")
         return
-    await _store_intel(st, cands, message_id)
+    await _store_intel(st, cands, message_id, text)
 
 
 async def _moderate(st: CaseState, text: str) -> None:
@@ -171,13 +204,26 @@ async def _moderate(st: CaseState, text: str) -> None:
         log.info("moderation skipped: %s", type(e).__name__)
 
 
-async def _remember(st: CaseState, role: str, text: str) -> int:
+async def _remember(st: CaseState, role: str, text: str, received_chars: Optional[int] = None,
+                    delivery: str = "") -> int:
     """Persist first (C-02), then append to persona memory. Memory is loaded before the write so a rebuild from
-    the store never double-counts this message."""
+    the store never double-counts this message. The store keeps the whole message (up to MAX_STORED_CHARS);
+    persona memory, like detection and extraction, reads the first MAX_TEXT_CHARS."""
     await memory.get(st.case_id)
-    mid = await get_runtime().store.add_message(st.case_id, role, text)
-    memory.append(st.case_id, role, text)
+    kw = {"received_chars": received_chars}
+    if delivery:
+        kw["delivery"] = delivery
+    mid = await get_runtime().store.add_message(st.case_id, role, text, **kw)
+    memory.append(st.case_id, role, text[:MAX_TEXT_CHARS])
     return mid
+
+
+def _inbound(raw: str) -> tuple[str, str, int]:
+    """(stored_text, analysed_text, received_chars). Secrets are masked first; the record keeps the message up to
+    MAX_STORED_CHARS, the models and regexes read MAX_TEXT_CHARS of it (review P0 12: no silent loss)."""
+    raw = raw or ""
+    stored, _masked = redact_secrets(raw[:MAX_STORED_CHARS])
+    return stored, stored[:MAX_TEXT_CHARS], len(raw)
 
 
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
@@ -208,7 +254,7 @@ def _schedule_recheck(st: CaseState) -> None:
             fv = await recheck(list(mem["history"][-6:]), st.case_id)
             st.decisions_available = fv.decisions_available
             await _emit(st, "scam.detected", _verdict_data(fv, recheck=True))
-            if fv.verdict == "not_scam" and st.still_scam_false:
+            if fv.verdict == "not_scam" and st.still_scam_false and st.review != "confirmed_scam":
                 st.legit_close = True
         finally:
             st.recheck_running = False
@@ -227,7 +273,7 @@ def _schedule_report(case_id: str) -> None:
     _spawn(run())
 
 
-async def _close(st: CaseState) -> None:
+async def _close(st: CaseState, reason: str = "") -> None:
     if st.closed:
         return
     st.closed = True
@@ -236,30 +282,143 @@ async def _close(st: CaseState) -> None:
         await get_runtime().store.update_case(st.case_id, status="closed")
     except Exception:
         log.exception("close update failed")
-    await _emit(st, "case.summary", {"summary": st.summary, "status": "closed", "final": True, "report": None})
+    data = {"summary": st.summary, "status": "closed", "final": True, "report": None}
+    if reason:
+        data["close_reason"] = reason
+    await _emit(st, "case.summary", data)
     _schedule_report(st.case_id)
 
 
+async def close_quiet_cases(now: Optional[datetime] = None) -> list[tuple[str, str]]:
+    """Close the cases whose sender has gone quiet, so they get their report and stop counting as active.
+
+    A goodbye only closes a case at once from message GOODBYE_MIN on; before that the persona answers it (the sender
+    may come back). Without this sweep a sender who said goodbye earlier, or just stopped writing, left the case
+    engaged for ever with no report. Here a case closes GOODBYE_CLOSE_MINUTES after a goodbye at any message count
+    (close_reason sender_left) and IDLE_CLOSE_HOURS after any other last message (close_reason inactive). A new
+    message after that opens a new case for the same chat. Returns [(case_id, reason)]."""
+    rt = get_runtime()
+    now = now or datetime.now(timezone.utc)
+    goodbye_s = rt.settings.goodbye_close_minutes * 60
+    idle_s = rt.settings.idle_close_hours * 3600
+    cutoff = (now - timedelta(seconds=min(goodbye_s, idle_s))).isoformat()
+    out = []
+    for row in await rt.store.quiet_open_cases(cutoff):
+        try:
+            quiet = (now - datetime.fromisoformat(row["last_ts"])).total_seconds()
+        except ValueError:
+            continue
+        reason = ("sender_left" if is_goodbye(row["last_text"]) and quiet >= goodbye_s
+                  else "inactive" if quiet >= idle_s else "")
+        if not reason:
+            continue
+        st = await _state(row["id"], row["channel"])
+        async with st.lock:
+            if st.closed:
+                continue
+            if await rt.store.count_messages(row["id"], "scammer") != row["n"]:
+                continue  # the sender wrote again while we looked
+            log.info("closing quiet case %s (%s, last sender message %.0f s ago)", row["id"], reason, quiet)
+            await _close(st, reason)
+            out.append((row["id"], reason))
+    return out
+
+
+REVIEW_DECISIONS = ("confirmed_scam", "not_scam", "needs_more_info")
+
+
+async def apply_review(case_id: str, decision: str, note: str = "", reviewer: str = "") -> dict:
+    """A person's decision on a case (review P1: human review workflow). Recorded in the reviews table with the
+    note and reviewer, and applied under the case lock:
+
+    - confirmed_scam: verdict scam; an open case is engaged, so the persona baits from the next message. A later
+      automatic recheck cannot close it as legitimate.
+    - not_scam: verdict not_scam and the case closes (the persona stops); it leaves networks and suspect fields.
+      No detector can turn it back into a scam.
+    - needs_more_info: recorded only; the verdict stays as it is.
+
+    The report is rewritten so it matches the decision, and the evidence package changes version (it includes the
+    review). Returns the stored review row."""
+    if decision not in REVIEW_DECISIONS:
+        raise ValueError("decision must be one of " + ", ".join(REVIEW_DECISIONS))
+    rt = get_runtime()
+    case = await rt.store.get_case(case_id)
+    if case is None:
+        raise KeyError(case_id)
+    st = await _state(case_id, case.get("channel") or "api")
+    async with st.lock:
+        row = await rt.store.add_review(case_id, decision, note, reviewer)
+        st.review = decision
+        fields: dict[str, Any] = {"review_status": decision}
+        if decision == "confirmed_scam":
+            st.verdict, st.confirmed, st.legit_close = "scam", True, False
+            fields["verdict"] = "scam"
+            if not st.closed:
+                st.status = "engaged"
+                fields["status"] = "engaged"
+        elif decision == "not_scam":
+            st.verdict, st.confirmed = "not_scam", False
+            fields["verdict"] = "not_scam"
+        await rt.store.update_case(case_id, **fields)
+        await _emit(st, "case.reviewed", {"decision": decision, "note": note, "reviewer": reviewer,
+                                          "verdict": st.verdict, "status": st.status, "review_id": row["id"]})
+        if decision == "not_scam" and not st.closed:
+            await _close(st, "reviewed_not_scam")  # writes the report
+        elif decision != "needs_more_info" and st.closed:
+            _schedule_report(case_id)  # a closed case's report is rewritten to match; an open one gets it at close
+    return row
+
+
+QUIET_SWEEP_EVERY_S = 300
+
+
+async def quiet_case_sweeper() -> None:
+    """Background loop started with the app (app/main.py)."""
+    while True:
+        try:
+            await close_quiet_cases()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("quiet case sweep failed")
+        await asyncio.sleep(QUIET_SWEEP_EVERY_S)
+
+
 async def _confirm(st: CaseState, fv: FinalVerdict) -> None:
+    """Record a scam verdict. Lifecycle and classification are separate: a verdict that lands after the case
+    closed (a slow Decisions check on a call that already hung up) updates the verdict only, never reopens the
+    case, and writes a new version of the report so it matches the verdict (review P0 9). A person's not_scam
+    review is final: a detector cannot overturn it."""
+    if st.review == "not_scam":
+        log.info("scam verdict ignored on %s: a reviewer marked it not a scam", st.case_id)
+        return
     st.confirmed = True
-    st.status = "engaged"
     st.verdict = "scam"
     if fv.scam_type and fv.scam_type != "unknown":
         st.scam_type = fv.scam_type
+    fields = {"verdict": "scam", "scam_type": st.scam_type}
+    if not st.closed:
+        st.status = "engaged"
+        fields["status"] = "engaged"
     try:
-        await get_runtime().store.update_case(st.case_id, status="engaged", verdict="scam", scam_type=st.scam_type)
+        await get_runtime().store.update_case(st.case_id, **fields)
     except Exception:
         log.exception("update_case failed")
+    if st.closed:
+        log.info("late scam verdict on closed case %s: verdict updated, case stays closed", st.case_id)
+        await _emit(st, "case.summary", {"summary": st.summary, "status": "closed", "final": True, "report": None,
+                                         "late_verdict": "scam"})
+        _schedule_report(st.case_id)
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # Chat
 # ---------------------------------------------------------------------------------------------------------------
 async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
-    text = (text or "")[:MAX_TEXT_CHARS]
+    stored, text, received = _inbound(text)  # OTPs and PINs never reach the store or a model
     st = await _state(case_id, channel)
     try:
-        mid = await _remember(st, "scammer", text)
+        mid = await _remember(st, "scammer", stored, received)
     except Exception:
         log.exception("persisting scammer message failed for %s", case_id)
         st.degraded_count += 1
@@ -271,7 +430,10 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     if my_turn == 1:
         for f in opening_facts(text):
             memory.add_key_fact(case_id, f)
-    await _emit(st, "message.received", {"role": "scammer", "text": text, "message_id": mid, "turn": my_turn})
+    received_data = {"role": "scammer", "text": stored, "message_id": mid, "turn": my_turn}
+    if len(stored) > len(text) or received > len(stored):
+        received_data.update(analysed_chars=len(text), stored_chars=len(stored), received_chars=received)
+    await _emit(st, "message.received", received_data)
     _spawn(_moderate(st, text))
     await _extract_and_store(st, text, mid)
 
@@ -280,11 +442,38 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
             return Reply(case_id=case_id, text="", coalesced=True, closed=st.closed, turn=my_turn,
                          verdict=st.verdict, scam_type=st.scam_type)
         st.answered_upto = st.last_scammer_mid
+        if st.victim_report or reports_loss(text):
+            return await _guidance_turn(st, text)
         if st.closed:
-            out, _ = reply_guard(fallback_reply(text, mode="wrap_up"))
+            out, _ = reply_guard(fallback_reply(text, mode="wrap_up"), detect_language(text))
             return Reply(case_id=case_id, text=out, closed=True, turn=st.scammer_count, verdict=st.verdict,
-                         scam_type=st.scam_type)
+                         scam_type=st.scam_type, mode="wrap_up")
         return await _turn(st, text)
+
+
+async def _guidance_turn(st: CaseState, latest: str) -> Reply:
+    """The sender says they have already lost money (review P0 13). They get the official reporting route at once:
+    1930 and cybercrime.gov.in, and their bank. No detection, no persona, no baiting, now or later in this case.
+    The text is fixed and vetted, so it skips the persona reply guard (which would mask the portal link)."""
+    first = not st.victim_report
+    st.victim_report = True
+    if first:
+        try:
+            await get_runtime().store.update_case(st.case_id, victim_report=1)
+        except Exception:
+            log.exception("update_case failed")
+    language = detect_language(latest)
+    text = guidance(language, first)
+    try:
+        pmid = await _remember(st, "persona", text, delivery="pending")
+    except Exception:
+        log.exception("persisting guidance reply failed for %s", st.case_id)
+        pmid = None
+    await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": "guidance",
+                                      "degraded": False, "language": language})
+    return Reply(case_id=st.case_id, text=text, closed=st.closed, turn=st.scammer_count,
+                 verdict=st.verdict if st.verdict in ("scam", "not_scam", "unknown") else "unknown",
+                 scam_type=st.scam_type, mode="guidance", message_id=pmid)
 
 
 async def _turn(st: CaseState, latest: str) -> Reply:
@@ -320,18 +509,20 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         if final.verdict == "scam":
             await _confirm(st, final)
             mode = "bait"
-        elif final.verdict == "not_scam":
+        else:
             mode = "neutral"
             task = early.pop("task", None)
             if task is not None:  # the final verdict overturned the fast flag: drop the pending bait reply
                 task.cancel()
-            st.verdict = "not_scam"
-            try:
-                await rt.store.update_case(st.case_id, verdict="not_scam")
-            except Exception:
-                log.exception("update_case failed")
-        else:
-            mode = "bait"  # unknown (errors): keep engaging, never treat as safe (D-02)
+            if final.verdict == "not_scam" and st.review != "confirmed_scam":
+                st.verdict = "not_scam"
+                try:
+                    await rt.store.update_case(st.case_id, verdict="not_scam")
+                except Exception:
+                    log.exception("update_case failed")
+            # unknown (no detector answered): needs review. Restricted neutral replies, no baiting and no suspect
+            # attribution; never treated as safe either (D-02): the verdict stays unknown and detection runs
+            # again on the next message (review P0 5).
     elif st.scammer_count - st.last_recheck_at >= RECHECK_EVERY:
         _schedule_recheck(st)
 
@@ -355,12 +546,12 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         raw = fallback_reply(latest, language, mode)
     else:
         raw = turn.reply
-    text, flags = reply_guard(raw)
+    text, flags = reply_guard(raw, language)
     if flags:
         log.info("reply guard flags on %s: %s", st.case_id, flags)
 
     try:
-        pmid = await _remember(st, "persona", text)
+        pmid = await _remember(st, "persona", text, delivery="pending")  # the channel records the outcome
     except Exception:
         log.exception("persisting persona reply failed for %s", st.case_id)
         pmid = None
@@ -391,7 +582,19 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         await _close(st)
     return Reply(case_id=st.case_id, text=text, degraded=degraded, closed=st.closed, turn=st.scammer_count,
                  verdict=st.verdict if st.verdict in ("scam", "not_scam", "unknown") else "unknown",
-                 scam_type=st.scam_type)
+                 scam_type=st.scam_type, mode=mode, message_id=pmid)
+
+
+async def record_delivery(case_id: str, channel: Channel, message_id: int, outcome: str) -> None:
+    """Store what the channel reported for a persona reply (sent, failed, unknown, returned) and announce it.
+    A generated reply is not a delivered reply (review P0 10)."""
+    await get_runtime().store.set_delivery(message_id, outcome)
+    try:
+        from app.events import emit
+        await emit(Event(case_id=case_id, channel=channel, type="message.delivery",
+                         data={"message_id": message_id, "delivery": outcome}))
+    except Exception:
+        log.exception("emit message.delivery failed")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -491,15 +694,15 @@ async def handle_call_transcript(case_id: str, role: str, text: str, final: bool
     """role: caller | persona. Returns a nudge for GPT-Live (session.instructions.append) or None."""
     if not final:
         return None
-    text = (text or "").strip()[:MAX_TEXT_CHARS]
+    stored, text, received = _inbound((text or "").strip())
     if not text:
         return None
     st = await _state(case_id, "call")
     if st.call_ended:
         return None
     store_role = "scammer" if role == "caller" else "persona"
-    try:
-        mid = await _remember(st, store_role, text)
+    try:  # a persona line on a call is the transcript of audio GPT-Live already played
+        mid = await _remember(st, store_role, stored, received, delivery="" if role == "caller" else "spoken")
     except Exception:
         log.exception("persisting call line failed for %s", case_id)
         mid = None
@@ -513,7 +716,9 @@ async def handle_call_transcript(case_id: str, role: str, text: str, final: bool
             for f in opening_facts(text):
                 memory.add_key_fact(case_id, f)
         await _extract_and_store(st, text, mid)
-        _spawn(_call_decisions(st))
+        task = _spawn(_call_decisions(st))
+        st.decision_tasks.add(task)
+        task.add_done_callback(st.decision_tasks.discard)
     _maybe_batch(st)
     return _nudge(st)
 
@@ -537,11 +742,17 @@ def _nudge(st: CaseState) -> Optional[str]:
 
 
 async def end_call(case_id: str) -> None:
-    """Final batch, close the case, schedule the report. Idempotent."""
+    """Wait for in-flight decisions, run the final batch, close the case, schedule the report. Idempotent.
+    A decision still running after CALL_DECISION_WAIT_S lands later through _confirm (verdict only, new report)."""
     st = await _state(case_id, "call")
     if st.call_ended:
         return
     st.call_ended = True
+    pending = [t for t in st.decision_tasks if not t.done()]
+    if pending:
+        done, _ = await asyncio.wait(pending, timeout=CALL_DECISION_WAIT_S)
+        if len(done) < len(pending):
+            log.info("closing call %s with %d decision(s) still running", case_id, len(pending) - len(done))
     task = st.call_batch_task
     if task is not None and not task.done():
         try:

@@ -24,13 +24,24 @@ Current deployment (1 Nov 2026): backend `https://scam-bait-ai-api.onrender.com`
 | `TWILIO_AUTH_TOKEN` | for calls | Verifies `X-Twilio-Signature` |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_PHONE_NUMBER` | optional | Read but not used by any route |
 | `API_KEY` | optional | If set, `POST /api/v1/honeypot` requires it in `x-api-key`; if empty, that route is open |
+| `DASHBOARD_TOKEN` | required for real cases | If set, the dashboard, case and network APIs, SSE stream, exports and API docs need it (HTTP Basic with any user name and this as the password, or `Authorization: Bearer`). Empty leaves them open: demo mode, synthetic data only. `/health` reports `dashboard_auth` |
 | `DEMO_MODE` | optional (default `0`) | `1` blocks eval runs |
 | `CEREBRAS_RPM_OSS`, `CEREBRAS_RPM_QWEN` | optional (default `5`) | Requests per minute per Cerebras model; match your Cerebras limits |
 | `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS` | optional | Defaults in `.env.example` |
+| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | optional | Quiet cases close and get their report this long after a goodbye (default 60) or after any other last sender message (default 24) |
 | `DB_PATH`, `EXPORT_DIR`, `PDF_FONT_PATH` | optional | SQLite file, evidence pack folder, Unicode PDF font |
 | `PYTHON_VERSION` | Render setting | `3.12.14`, the version the app is tested with |
 
-The dashboard has no login (commit `3584840`): anyone with the URL can read cases.
+Without `DASHBOARD_TOKEN` the dashboard has no login (commit `3584840`): anyone with the URL can read cases. That is the hackathon demo setting, and such a deployment must only ever hold synthetic data, such as the demo script's fake values.
+
+## Before any real conversation
+
+The free demo deployment is not fit for real people's messages. For real casework:
+
+- [ ] Set `DASHBOARD_TOKEN` (a long random value) and share it only with the people reviewing cases. Check `/health` shows `"dashboard_auth": true`.
+- [ ] Put the database and evidence on a persistent disk (see Storage below) and keep backups (`scripts/backup_db.py`).
+- [ ] Keep demo and real data apart: a separate service, database and bot for each.
+- [ ] Decide how long cases are kept and delete older ones (`scripts/purge_cases.py`).
 
 ## Storage
 

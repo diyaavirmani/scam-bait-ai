@@ -122,3 +122,17 @@ async def test_coalesced_reply_returned_as_is(monkeypatch):
     client, _, _ = _setup(monkeypatch, reply=reply)
     r = await client.post("/api/v1/honeypot", json=_body(), headers={"x-api-key": KEY})
     assert r.status_code == 200 and r.json()["reply"] == ""
+
+
+@pytest.mark.parametrize("mode,verdict,persona", [
+    ("neutral", "unknown", "polite_responder"),   # review P0 5: unknown is restricted, and the API says so
+    ("bait", "scam", "confused_customer"),
+    ("neutral", "not_scam", "polite_responder"),
+    ("wrap_up", "scam", "confused_customer"),
+    ("", "unknown", "polite_responder"),
+])
+async def test_persona_reports_the_mode_actually_used(monkeypatch, mode, verdict, persona):
+    reply = Reply(case_id="x", text="Okay, thank you.", turn=1, verdict=verdict, mode=mode)
+    client, _, _ = _setup(monkeypatch, reply=reply)
+    j = (await client.post("/api/v1/honeypot", json=_body(), headers={"x-api-key": KEY})).json()
+    assert j["meta"]["persona"] == persona

@@ -65,8 +65,9 @@ async def test_report_written_hashed_and_announced(rt):
     report = await write_case_report(case["id"])
     call = runtime.cerebras.calls[0]
     assert call["model"] == runtime.settings.persona_model and call["priority"] == 2  # background, pinned model
-    path = Path("out/reports") / case["id"] / "report.json"
+    path = Path("out/reports") / case["id"] / "report_v1.json"  # every write is a new version
     ev = (await runtime.store.list_evidence(case["id"]))[0]
+    assert ev["path"] == str(path) and report["version"] == 1
     assert ev["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert (await runtime.store.get_case(case["id"]))["summary"] == REPORT["summary"]
     last = runtime.bus.events[-1]

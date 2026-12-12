@@ -4,7 +4,7 @@ export interface ChartPoint { name: string; messages: number; }
 
 export const ScamVolumeChart = ({ data }: { data: ChartPoint[] }) => (
   <div className="w-full h-full relative min-h-[260px]">
-    <p className="text-xs font-mono text-gray-400 mb-2">SCAMMER MESSAGES PER MINUTE, LAST 60 MINUTES (IST)</p>
+    <p className="text-xs font-mono text-gray-400 mb-2">INCOMING MESSAGES PER MINUTE, ALL CASES, LAST 60 MINUTES (IST)</p>
     <ResponsiveContainer width="100%" height={260}>
       <AreaChart data={data}>
         <defs>

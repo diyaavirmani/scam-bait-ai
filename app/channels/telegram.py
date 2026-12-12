@@ -192,6 +192,8 @@ async def process_update(update: dict[str, Any]) -> None:
             return
         if reply.coalesced or not reply.text.strip():
             return  # another task answers this burst
-        await api.send_message(chat_id, reply.text)
+        outcome = await api.deliver_message(chat_id, reply.text)
+        if reply.message_id:  # the stored persona reply says whether Telegram took it (review P0 10)
+            await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, outcome)
     except Exception:
         log.exception("telegram update processing failed")

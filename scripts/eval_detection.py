@@ -18,6 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from app.config import get_settings  # noqa: E402
 from app.detection.decisions import decisions_verdict  # noqa: E402
 from app.detection.ensemble import combine, load_config  # noqa: E402
+from app.detection.evaluation import markdown_lines, score_ensemble  # noqa: E402
 from app.detection.flag import cerebras_flag  # noqa: E402
 from app.detection.prefilter import prefilter  # noqa: E402
 from app.providers import build_clients  # noqa: E402
@@ -29,16 +30,6 @@ IST = timezone(timedelta(hours=5, minutes=30))
 class NullBus:
     async def emit(self, event):
         return event
-
-
-def prf(pairs):
-    tp = sum(1 for y, p in pairs if y and p)
-    fp = sum(1 for y, p in pairs if not y and p)
-    fn = sum(1 for y, p in pairs if y and not p)
-    precision = tp / (tp + fp) if tp + fp else 0.0
-    recall = tp / (tp + fn) if tp + fn else 0.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return precision, recall, f1, fp
 
 
 async def main() -> int:
@@ -75,18 +66,16 @@ async def main() -> int:
             fh.write(json.dumps(rec) + "\n")
             fh.flush()
             print(f"{i}/{len(rows)}", end="\r", flush=True)
+    # Each detector is scored only on rows it answered; the ensemble only on rows it decided. Unknown verdicts are
+    # abstentions (coverage, review workload), never counted as scam (review P0 6).
     arms = {
         "qwen flag (p>=0.5)": [(r["y_scam"], (r["p_cerebras"] or 0) >= 0.5) for r in scores if r["cerebras_ok"]],
         "Decisions (p>=0.5)": [(r["y_scam"], (r["p_decisions"] or 0) >= 0.5) for r in scores if r["decisions_ok"]],
-        "E2 ensemble (unknown counted as scam)": [(r["y_scam"], r["e2"] != "not_scam") for r in scores],
     }
     lines = [f"# Detection eval: {name}", "",
              f"Run {started:%Y-%m-%d %H:%M} IST to {datetime.now(IST):%H:%M} IST, {len(scores)} rows, "
-             f"config {json.dumps(cfg)}", "", "| Arm | Rows | Precision | Recall | F1 | False positives |",
-             "|---|---|---|---|---|---|"]
-    for arm, pairs in arms.items():
-        p, r, f, fp = prf(pairs)
-        lines.append(f"| {arm} | {len(pairs)} | {p:.2f} | {r:.2f} | {f:.2f} | {fp} |")
+             f"config {json.dumps(cfg)}", ""]
+    lines += markdown_lines(arms, score_ensemble(scores))
     ms = sorted(r["ms"] for r in scores)
     if ms:
         lines.append(f"\nPer-row wall time incl. limiter wait: p50 {ms[len(ms) // 2]} ms, p95 {ms[int(len(ms) * 0.95) - 1]} ms")

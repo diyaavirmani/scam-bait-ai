@@ -1,6 +1,7 @@
 """E2 ensemble: Cerebras decides when confident, Decisions decides the band. Track A, commit 8.
 
-Errors never produce not_scam (D-02): with no detector answer the verdict is "unknown" and the persona stays engaged.
+Errors never produce not_scam (D-02): with no detector answer the verdict is "unknown". The orchestrator then replies
+in restricted neutral mode (no baiting, no suspect attribution) and detects again on the next message.
 The regex prefilter only matters on the fast stage when Cerebras is down, and it can only say scam, never safe.
 """
 from __future__ import annotations

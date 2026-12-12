@@ -20,7 +20,7 @@ Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live p
 | Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
 | Health check | [/health](https://scam-bait-ai-api.onrender.com/health) |
 | API docs (OpenAPI) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
-| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Scammer Networks](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
+| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
 | Live event stream (SSE) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
 | Live run screenshots | [Live working](#live-working) section below |
 | Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
@@ -40,8 +40,8 @@ The backend runs on Render's free plan, so the first request after about 15 idle
 1. **Scammer sends a message.** It arrives as a Telegram chat, a `POST /api/v1/honeypot` request or a live call on the Twilio number. The message is stored before anything else happens.
 2. **Safety check.** A fast regex prefilter, the Cerebras `qwen-3.8-27b` scam flag and OpenAI Decisions judge the opening messages together. Legitimate messages (an OTP, a meeting reminder) are not flagged.
 3. **The LLM takes over.** Once a scam is flagged, the persona "Meena" (Cerebras `gpt-oss-120b` on chats, GPT-Live on calls) plays a confused victim and keeps the scammer talking for 15 to 20 messages, remembering everything said so far.
-4. **Extracting secrets.** Every scammer message is mined for UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs and names, and each item is validated before it is saved.
-5. **Report to authorities.** When the chat or call ends, a case report and a 1 to 2 line summary are written, and the CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) is ready to file.
+4. **Extracting secrets.** Every scammer message is mined for UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs and names, and each item is validated before it is saved. A value a model reports counts as evidence only when a message from the sender contains it; otherwise it is kept apart as an unverified suggestion.
+5. **Report to authorities.** When the chat or call ends, a case report and a 1 to 2 line summary are written, and the CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) is ready to file. The transcript, CSV, PDF and a manifest of their hashes are generated together as one package per version of the case, so every download of an unchanged case returns the same files.
 
 ## Architecture
 
@@ -123,7 +123,7 @@ cp .env.example .env    # fill in values yourself; never commit .env
 ./scripts/run.sh        # one command: creates .venv on first run, then starts one uvicorn worker on 127.0.0.1:8000
 ```
 
-Only `OPENAI_API_KEY` and `CEREBRAS_API_KEY` are required. The dashboard is open, with no login. The app refuses to start if a required setting is missing or a pinned Cerebras model is not served (startup self-test). `GET /health` reports the database, the model self-test and Decisions availability.
+Only `OPENAI_API_KEY` and `CEREBRAS_API_KEY` are required. The dashboard is open, with no login, unless `DASHBOARD_TOKEN` is set; an open dashboard is for synthetic demo data only (see [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md#before-any-real-conversation)). The app refuses to start if a required setting is missing or a pinned Cerebras model is not served (startup self-test). `GET /health` reports the database, the model self-test and Decisions availability.
 
 ### Dashboard
 
@@ -132,6 +132,15 @@ The dashboard is a React app in `dashboard/` (the original SCAM-BAIT design) bui
 ```bash
 cd dashboard && npm ci && npm run build
 ```
+
+The dashboard opens with one request, `GET /api/v1/dashboard`: totals over every case (computed in SQL), the newest 100 cases with their counts, the identifiers of those cases and the newest messages. "Load more" pages through older cases with a cursor (`before`, `before_id`), and a case's full record (`GET /api/v1/cases/{id}`) is loaded only when a page opens it; a failed load is shown with a retry, never dropped. Each figure has its definition on hover:
+
+- Confirmed scams, with the number that need review (sender messages but no verdict; the persona only gives neutral replies) and the number judged legitimate.
+- Scammer replies to the persona: sender messages that answered a persona message in a confirmed scam case, and the reply time summed, leaving out waits over 10 minutes. This replaces "Scammer Minutes Wasted", which was first-to-last message time and counted the hours a sender was away. It is a lower bound on the sender's time spent, not money or victims saved.
+- Identifiers the scammers wrote (in confirmed scam cases), next to the number of model-only suggestions, which are marked "model only, not evidence" wherever they appear.
+- Active engagements, victim reports and persona replies the channel did not deliver (each reply is marked sending, not delivered or delivery unknown).
+
+A person reviews a case on the Cases page (`POST /api/v1/cases/{id}/review`): confirm scam (verdict scam; an open case is engaged and the persona baits from the next message), not a scam (verdict not_scam; the case closes and leaves networks and suspect fields) or needs more information (recorded only). Each decision is stored with the reviewer's name and note, goes into the evidence package (manifest `review_status`, a CSV `human_review` column and a Human review section in the PDF) and wins over later automatic verdicts: no detector turns a reviewed not-scam back into a scam, and a recheck does not close a confirmed scam as legitimate.
 
 ### Environment variables (names only)
 
@@ -145,16 +154,19 @@ cd dashboard && npm ci && npm run build
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram bot and its webhook secret header |
 | `DEMO_MODE` | `1` during the judged demo: blocks eval runs |
 | `API_KEY` | Optional `x-api-key` for `POST /api/v1/honeypot`; empty leaves the route open |
+| `DASHBOARD_TOKEN` | Optional; when set, the dashboard, case APIs, SSE stream and exports need it (HTTP Basic password or Bearer). Needed before any real case data |
 | `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS`, `DB_PATH` | Optional; defaults in `.env.example` |
+| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | Optional (60, 24): a case closes, with its report, this long after the sender's goodbye at any message count, or after any other last message. A later message opens a new case |
 
 ## Scammer networks
 
 Cases are linked when they share an identical identifier, so one fraud ring shows up as one network instead of many separate chats and calls. It is exact matching only, no embeddings or ML:
 
-- Every intel item is stored with a normalised value: UPI IDs lowercased and trimmed, phone numbers reduced to their last 10 digits, bank account and card numbers to digits only, links to lowercase host plus path (no query string).
+- Only cases with a confirmed scam verdict take part. A legitimate or undecided chat is never put in a network, and its export fills no suspect field, whatever identifiers it shares. A network is a lead for review: each shared identifier lists the case and message it came from.
+- Every intel item is stored with a normalised value: UPI IDs lowercased and trimmed, phone numbers reduced to their last 10 digits, bank account and card numbers to digits only, links to lowercase host plus path (no query string, so one scam campaign links up across victims). On big shared platforms (Google, Zoom, WhatsApp, Telegram, Microsoft and similar) the query is kept, minus tracking parameters, and a bare host never links.
 - Cases sharing at least one (field, normalised value) are grouped with union-find, so if case A shares a UPI ID with B and B shares a phone with C, all three form one network. Only groups of 2 or more cases count. Generic fields (names, organisations, amounts, IFSC codes) never link cases.
-- `GET /api/networks` returns each network with its case ids, the shared identifiers and how many cases share each, first and last seen times and scam types. Every `intel.extracted` event triggers a recompute, and a changed network is announced live as a `network.updated` SSE event.
-- The Cases page has a Scammer networks panel: one card per network with the case count, shared identifiers masked except the last 4 characters, scam types and links to each case; a card flashes when its network changes.
+- `GET /api/networks` returns each network with its case ids, the shared identifiers with how many cases share each and the source message of each, first and last seen times, scam types and `status: "lead"`. Every `intel.extracted` event triggers a recompute, and a changed network is announced live as a `network.updated` SSE event.
+- The Network Leads page (`/networks`) shows one card per network, marked as an unreviewed lead, with the case count, shared identifiers masked except the last 4 characters, the case and message each one was written in, scam types and links to each case; a card flashes when its network changes.
 - The CSV export carries the `network_id` of the case, and the PDF has a Scammer networks section with the full shared identifiers.
 
 ## Tests

@@ -45,10 +45,18 @@ class MemStore:
     async def update_case(self, case_id: str, **fields) -> None:
         self.cases[case_id].update(fields, updated_at=utc_now())
 
-    async def add_message(self, case_id: str, role: str, text: str) -> int:
+    async def add_message(self, case_id: str, role: str, text: str, received_chars: Optional[int] = None,
+                          delivery: str = "") -> int:
         mid = next(self._ids)
-        self.messages.append({"id": mid, "case_id": case_id, "role": role, "text": text, "ts": utc_now()})
+        self.messages.append({"id": mid, "case_id": case_id, "role": role, "text": text, "ts": utc_now(),
+                              "received_chars": len(text) if received_chars is None else received_chars,
+                              "delivery": delivery})
         return mid
+
+    async def set_delivery(self, message_id: int, delivery: str) -> None:
+        for m in self.messages:
+            if m["id"] == message_id:
+                m["delivery"] = delivery
 
     async def list_messages(self, case_id: str) -> list[dict]:
         return [dict(m) for m in self.messages if m["case_id"] == case_id]
@@ -56,11 +64,16 @@ class MemStore:
     async def count_messages(self, case_id: str, role: str) -> int:
         return sum(1 for m in self.messages if m["case_id"] == case_id and m["role"] == role)
 
-    async def add_intel(self, case_id: str, kind: str, value: str, message_id: Optional[int]) -> bool:
-        if any(i["case_id"] == case_id and i["kind"] == kind and i["value"] == value for i in self.intel):
-            return False
+    async def add_intel(self, case_id: str, kind: str, value: str, message_id: Optional[int],
+                        grounded: bool = True, role: str = "unspecified") -> bool:
+        for i in self.intel:
+            if i["case_id"] == case_id and i["kind"] == kind and i["value"] == value:
+                if grounded and not i["grounded"]:
+                    i.update(grounded=1, message_id=message_id, role=role)
+                    return True
+                return False
         self.intel.append({"case_id": case_id, "kind": kind, "value": value, "message_id": message_id,
-                           "first_seen": utc_now()})
+                           "first_seen": utc_now(), "grounded": 1 if grounded else 0, "role": role})
         return True
 
     async def list_intel(self, case_id: str) -> list[dict]:

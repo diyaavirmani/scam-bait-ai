@@ -34,7 +34,7 @@ Old code: `diyaavirmani/SCAM-BAIT` at `d2d89a0` (read-only reference). New code:
 | V-09 | low | Every URL comes from `PUBLIC_BASE_URL`, never the Host header | `app/voice/__init__.py` | `test_d_webhook` |
 | A-01 | high | Dashboard renders only API and SSE data, with real empty states | `dashboard/src` (built to `app/web/dist`) | `test_c_web` (no sample values in the dashboard source, no banned characters in the build) |
 | A-02 | high | One typed event schema for text and voice, all event types emitted | `app/models.py` (`Event`), `app/events` | `test_c_events` |
-| A-03 | high | Reopened on purpose for the demo: the dashboard, its API, the SSE stream and the exports are open with no login, so anyone with the URL can read cases. No CORS is enabled. Add a login back before real use | `app/web` | `test_c_web` (open access) |
+| A-03 | high | Reopened on purpose for the demo: the dashboard, its API, the SSE stream and the exports are open with no login, so anyone with the URL can read cases. No CORS is enabled. Add a login back before real use. Since then: `DASHBOARD_TOKEN` closes all of it when set (open stays the demo default, synthetic data only) | `app/web`, `app/web/access.py` | `test_c_web` (open access), `test_access` (token) |
 | A-04 | high | `/health` runs real checks (503 when degraded); a fallback reply sets `status: degraded` and `meta.degraded`; no global 200 handler | `app/main.py`, `app/channels/honeypot.py` | `test_smoke`, `test_b_honeypot` |
 | A-05 | medium | No `temp-key` default: `API_KEY` is optional and, when set, compared with `hmac.compare_digest`; an empty `API_KEY` leaves the honeypot route open (demo setting). The Telegram secret uses the same constant-time check | `app/config.py`, `app/channels` | `test_A05`, `test_b_honeypot` (503 when unset) |
 | A-06 | medium | No full-table JSON parsing; case lists come from SQL | `app/web/api.py`, `app/store` | `test_c_web` |
@@ -45,7 +45,7 @@ Old code: `diyaavirmani/SCAM-BAIT` at `d2d89a0` (read-only reference). New code:
 | ST-01 | medium | Typed models and a typed case state; `scam_type` is stored on the case and returned in the API | `app/models.py`, `app/orchestrator`, `app/store` | `test_a2_orchestrator`, `test_b_honeypot` |
 | CB-01 | medium | The case report is a background job, never on the reply path | `app/report` | `test_report` |
 | CB-02 | medium | Rolling 1 to 2 line summary from every persona turn, plus a final report naming the identifiers | `app/persona/persona.py`, `app/report` | `test_report`, `test_demo_script_flow` |
-| T-01 | medium | Termination counts scammer messages (close at 20, or at 15+ on a goodbye) and uses validated intel only | `app/orchestrator` | `test_a2_orchestrator`, `test_demo_script_flow` |
+| T-01 | medium | Termination counts scammer messages (close at 20, or at 15+ on a goodbye) and uses validated intel only. Since then: a sender who goes quiet no longer leaves the case engaged for ever; a background sweep closes it, with its report, `GOODBYE_CLOSE_MINUTES` after a goodbye at any count or `IDLE_CLOSE_HOURS` after any other last message | `app/orchestrator` | `test_a2_orchestrator`, `test_demo_script_flow`, `test_quiet_cases` |
 | F-01 | low | No canned turn-1 reply and no sleep | `app/orchestrator` | `test_a2_orchestrator` |
 | F-02 | medium | One pooled client per provider; same-model retry; timeouts on every call | `app/providers` | `test_a1_providers` |
 | LOG-01 | medium | Logs go to stdout through a redacting filter (identifiers, digits, secrets) | `app/logs.py` | `test_logs` |

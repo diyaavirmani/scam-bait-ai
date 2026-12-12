@@ -1,14 +1,21 @@
 """Offline (no network, no keys) evaluation arms: old keyword baseline, new regex prefilter, old vs new regex
 extraction on the 28 gold rows, and local step latencies. Writes raw outputs under out/eval/ and out/eval_summary.json.
 
-  .venv/bin/python -B scripts/eval_offline.py
+  .venv/bin/python -B scripts/eval_offline.py [--old-repo PATH]
 The prefilter threshold is chosen on the dev split only; the test split is scored once.
+
+The old keyword baseline needs a checkout of the previous project (scambait-old). It is optional: give its path with
+--old-repo or SCAMBAIT_OLD_REPO; without one the old arms are recorded as "skipped" and every other arm runs from
+this repository alone. The summary records the path and git commit of the old checkout that was used, so a
+baseline number can be traced to the code that produced it.
 """
+import argparse
 import asyncio
 import contextlib
 import importlib.util
 import io
 import json
+import os
 import pathlib
 import re
 import statistics
@@ -29,15 +36,26 @@ from app.models import Event  # noqa: E402
 from app.store import Store  # noqa: E402
 
 IST = timezone(timedelta(hours=5, minutes=30))
-OLD_REPO = pathlib.Path.home() / "Projects/scambait/scambait-old"
 OUT = ROOT / "out/eval"
+OLD_REPO: "pathlib.Path | None" = None  # set by main() from --old-repo or SCAMBAIT_OLD_REPO
 
 
 def load(path):
     return [json.loads(line) for line in open(path, encoding="utf-8")]
 
 
+def old_baseline_info(path: "pathlib.Path | None") -> dict:
+    if path is None:
+        return {"status": "skipped", "reason": "no --old-repo or SCAMBAIT_OLD_REPO given"}
+    if not (path / "app/agents/extraction.py").is_file():
+        return {"status": "skipped", "reason": f"{path} has no app/agents/extraction.py"}
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=path)
+    return {"status": "run", "path": str(path), "git_commit": commit.stdout.strip() or "not a git checkout"}
+
+
 def old_extraction_module():
+    if OLD_REPO is None:
+        return None
     spec = importlib.util.spec_from_file_location("old_extraction", OLD_REPO / "app/agents/extraction.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -78,10 +96,12 @@ def detection():
         out = []
         for r in rows:
             text = r["vars"]["message"]
-            t0 = time.perf_counter()
-            with contextlib.redirect_stdout(io.StringIO()):
-                hits = old.extract_keywords(text)
-            old_ms = (time.perf_counter() - t0) * 1000
+            hits, old_ms = [], None
+            if old is not None:
+                t0 = time.perf_counter()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    hits = old.extract_keywords(text)
+                old_ms = (time.perf_counter() - t0) * 1000
             t0 = time.perf_counter()
             pf = prefilter(text)
             new_ms = (time.perf_counter() - t0) * 1000
@@ -105,8 +125,12 @@ def detection():
         r["old"] = r["old_hits"] >= 2  # kit baseline: min_hits 2
         r["pf"] = r["score"] >= th and r["score"] > 0
     arms = {}
+    if old is None:
+        arms["old"] = {"arm": "a. Old keyword baseline", "status": "skipped (no old checkout given)"}
     for key, name, ms_key in (("old", "a. Old keyword baseline (scambait-old extract_keywords, min_hits 2)", "old_ms"),
                               ("pf", f"b. New regex prefilter (score >= {th}, threshold from dev)", "new_ms")):
+        if key == "old" and old is None:
+            continue
         m = metrics(test_s, key)
         m.update({"arm": name, "lookalike_fp": f"{m['fp']} of 43", "errors_unknown": 0,
                   "p50_ms": round(pct([r[ms_key] for r in test_s], 0.5), 3),
@@ -127,7 +151,7 @@ def detection():
     misses = [r for r in test_s if r["y"] != r["pf"]]
     misses.sort(key=lambda r: (r["score"] if r["y"] else 1 - r["score"]))
     worst = [{"id": r["id"], "gold": "scam" if r["y"] else "legit", "type": r["type"], "lang": r["lang"],
-              "old_baseline": "scam" if r["old"] else "not scam", "prefilter": "scam" if r["pf"] else "not scam",
+              "old_baseline": ("scam" if r["old"] else "not scam") if old is not None else "skipped", "prefilter": "scam" if r["pf"] else "not scam",
               "prefilter_score": r["score"]} for r in misses[:10]]
     with open(OUT / "detection_offline_test.jsonl", "w") as fh:
         for r in test_s:
@@ -168,7 +192,9 @@ def extraction():
     old = old_extraction_module()
     gold = load(ROOT / "testset/extraction_gold.jsonl")
     res = {}
-    for arm in ("old", "new"):
+    if old is None:
+        res["old"] = {"status": "skipped (no old checkout given)"}
+    for arm in (("old", "new") if old is not None else ("new",)):
         per = {f: {"tp": 0, "fp": 0, "fn": 0} for f in FIELDS}
         exact, fps, ms = 0, [], []
         for row in gold:
@@ -244,12 +270,19 @@ async def local_steps():
 
 
 def main():
+    global OLD_REPO
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--old-repo", default=os.getenv("SCAMBAIT_OLD_REPO", ""),
+                    help="checkout of the previous project for the old keyword baseline (optional)")
+    args = ap.parse_args()
+    info = old_baseline_info(pathlib.Path(args.old_repo).expanduser() if args.old_repo else None)
+    OLD_REPO = pathlib.Path(info["path"]) if info["status"] == "run" else None
     OUT.mkdir(parents=True, exist_ok=True)
     started = datetime.now(IST)
     summary = {"run": {"date": f"{started:%Y-%m-%d}", "start_ist": f"{started:%H:%M:%S}",
                        "git_commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                                                     text=True, cwd=ROOT).stdout.strip(),
-                       "network": "none (offline arms only)"},
+                       "network": "none (offline arms only)", "old_baseline": info},
                "detection": detection(), "extraction": extraction(), "local_steps_ms_p50_p95": asyncio.run(local_steps())}
     summary["run"]["end_ist"] = f"{datetime.now(IST):%H:%M:%S}"
     (ROOT / "out/eval_summary.json").write_text(json.dumps(summary, indent=2))

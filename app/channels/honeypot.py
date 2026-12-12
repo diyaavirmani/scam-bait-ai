@@ -41,6 +41,18 @@ def require_api_key(x_api_key: Optional[str] = Header(default=None, alias="x-api
         raise HTTPException(status_code=401, detail="Invalid API key")
 
 
+def persona_label(reply: Reply) -> str:
+    """The persona the reply was actually written in: bait mode is the confused customer, neutral mode (not
+    confirmed, or unknown) the polite responder. Without a mode (coalesced or failed turns) the verdict decides."""
+    if reply.mode == "bait":
+        return "confused_customer"
+    if reply.mode == "neutral":
+        return "polite_responder"
+    if reply.mode == "guidance":
+        return "safety_guidance"  # the sender reported a loss: official reporting guidance, no persona
+    return "confused_customer" if reply.verdict == "scam" else "polite_responder"
+
+
 def build_response(reply: Reply) -> JudgeResponse:
     closed = reply.closed
     scam_type = (reply.scam_type or "unknown").strip()
@@ -50,7 +62,7 @@ def build_response(reply: Reply) -> JudgeResponse:
         meta=ResponseMeta(
             agentState="completed" if closed else "engaging",
             sessionStatus="closed" if closed else "active",
-            persona="confused_customer" if reply.verdict == "scam" else "polite_responder",
+            persona=persona_label(reply),
             turn=reply.turn,
             confidence=CONFIDENCE.get(reply.verdict, "low") if closed else None,
             scamType=scam_type.upper() if scam_type and scam_type.lower() != "unknown" else "UNKNOWN",
@@ -75,4 +87,9 @@ async def honeypot(body: HoneypotRequest):
         return JSONResponse({"status": "error", "error": "internal error"}, status_code=500)
     if reply.degraded:
         log.error("honeypot reply degraded for case %s", reply.case_id)
+    if reply.message_id:  # the reply travels in this HTTP response body
+        try:
+            await orchestrator.record_delivery(reply.case_id, "api", reply.message_id, "returned")
+        except Exception:
+            log.exception("record_delivery failed")
     return build_response(reply)

@@ -8,7 +8,8 @@ from typing import Any, Literal, Optional, Union
 from pydantic import BaseModel, Field
 
 SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-MAX_TEXT_CHARS = 4000  # inbound text is truncated to this before any regex or model call
+MAX_TEXT_CHARS = 4000  # detection, extraction and the persona read at most this much of one message
+MAX_STORED_CHARS = 10000  # the case record keeps the message up to this (the API accepts 10000); longer is marked
 
 
 def utc_now() -> str:
@@ -61,7 +62,8 @@ VerdictLabel = Literal["scam", "not_scam", "unknown"]
 EventType = Literal[
     "message.received", "persona.reply", "scam.detected", "intel.extracted", "case.summary",
     "transcript.partial", "transcript.final", "call.status", "metrics.speed",
-    "ratelimit.status", "task.retrying", "network.updated",
+    "ratelimit.status", "task.retrying", "network.updated", "message.delivery",
+    "case.reviewed",
 ]
 IntelKind = Literal[
     "phone", "upi", "bank_account", "ifsc", "card", "url", "apk", "email", "crypto_wallet",
@@ -125,6 +127,8 @@ class Reply(BaseModel):
     turn: int = 0
     verdict: VerdictLabel = "unknown"
     scam_type: str = "unknown"
+    mode: str = ""  # persona mode actually used: bait | neutral | wrap_up ("" when no persona turn ran)
+    message_id: Optional[int] = None  # the stored persona reply; the channel records its delivery against it
 
 
 class CallMetrics(BaseModel):

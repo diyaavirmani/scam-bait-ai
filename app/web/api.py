@@ -5,6 +5,7 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 
 router = APIRouter()
@@ -57,9 +58,10 @@ async def case_detail(case_id: str) -> dict:
     messages = await store.list_messages(case_id)
     intel = intel_with_source(await store.list_intel(case_id), events)
     evidence = await store.list_evidence(case_id) if hasattr(store, "list_evidence") else []
+    reviews = await store.list_reviews(case_id) if hasattr(store, "list_reviews") else []
     turns = sum(1 for m in messages if m.get("role") == "scammer")
     return {
-        "case": case, "messages": messages, "intel": intel, "evidence": evidence,
+        "case": case, "messages": messages, "intel": intel, "evidence": evidence, "reviews": reviews,
         "events": [e.model_dump() for e in events], "turns": turns, "max_turns": MAX_TURNS,
     }
 
@@ -82,6 +84,24 @@ async def list_cases(channel: Optional[str] = None, limit: int = 100, with_evide
 @router.get("/api/v1/cases/{case_id}")
 async def get_case(case_id: str) -> dict:
     return await case_detail(case_id)
+
+
+class ReviewIn(BaseModel):
+    decision: str = Field(description="confirmed_scam, not_scam or needs_more_info")
+    note: str = Field(default="", max_length=2000)
+    reviewer: str = Field(default="", max_length=80)
+
+
+@router.post("/api/v1/cases/{case_id}/review")
+async def review_case(case_id: str, body: ReviewIn) -> dict:
+    """Record a person's decision on a case and apply it (app.orchestrator.apply_review). Behind DASHBOARD_TOKEN
+    like the rest of the dashboard API."""
+    from app.orchestrator import REVIEW_DECISIONS, apply_review
+    await load_case(case_id)
+    if body.decision not in REVIEW_DECISIONS:
+        raise HTTPException(status_code=422, detail="decision must be one of " + ", ".join(REVIEW_DECISIONS))
+    row = await apply_review(case_id, body.decision, body.note.strip(), body.reviewer.strip())
+    return {"review": row, "case": await _store().get_case(case_id)}
 
 
 @router.get("/api/networks")
