@@ -40,7 +40,7 @@ The backend runs on Render's free plan, so the first request after about 15 idle
 1. **Scammer sends a message.** It arrives as a Telegram chat, a `POST /api/v1/honeypot` request or a live call on the Twilio number. The message is stored before anything else happens.
 2. **Safety check.** A fast regex prefilter, the Cerebras `qwen-3.8-27b` scam flag and OpenAI Decisions judge the opening messages together. Legitimate messages (an OTP, a meeting reminder) are not flagged.
 3. **The LLM takes over.** Once a scam is flagged, the persona "Meena" (Cerebras `gpt-oss-120b` on chats, GPT-Live on calls) plays a confused victim and keeps the scammer talking for 15 to 20 messages, remembering everything said so far.
-4. **Extracting secrets.** Every scammer message is mined for UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs and names, and each item is validated before it is saved.
+4. **Extracting secrets.** Every scammer message is mined for UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs and names, and each item is validated before it is saved. A value a model reports counts as evidence only when a message from the sender contains it; otherwise it is kept apart as an unverified suggestion.
 5. **Report to authorities.** When the chat or call ends, a case report and a 1 to 2 line summary are written, and the CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) is ready to file.
 
 ## Architecture

@@ -69,7 +69,8 @@ class SessionMemory:
                 self._add_fact(mem, f)
         try:
             for item in await get_runtime().store.list_intel(case_id):
-                self._add_fact(mem, fact_for(item["kind"], item["value"]))
+                if item.get("grounded", 1):  # never pin an unverified model suggestion as something they said
+                    self._add_fact(mem, fact_for(item["kind"], item["value"]))
         except Exception:  # intel facts are a nice-to-have on rebuild
             pass
         if any(h["role"] == "persona" for h in mem["history"]):

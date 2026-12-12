@@ -25,6 +25,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_case ON messages(case_id, id);
 CREATE TABLE IF NOT EXISTS intel_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), kind TEXT NOT NULL,
     value TEXT NOT NULL, message_id INTEGER, first_seen TEXT NOT NULL, norm TEXT NOT NULL DEFAULT '',
+    grounded INTEGER NOT NULL DEFAULT 1,
     UNIQUE(case_id, kind, value)
 );
 CREATE TABLE IF NOT EXISTS events (
@@ -69,6 +70,8 @@ class Store:
             cols = {r[1] for r in await cur.fetchall()}
         if "norm" not in cols:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN norm TEXT NOT NULL DEFAULT ''")
+        if "grounded" not in cols:  # rows from before source grounding keep their old meaning (stored as found)
+            await self._db.execute("ALTER TABLE intel_items ADD COLUMN grounded INTEGER NOT NULL DEFAULT 1")
         async with self._db.execute("PRAGMA user_version") as cur:
             version = (await cur.fetchone())[0]
         if "norm" not in cols or version < NORM_VERSION:
@@ -159,14 +162,19 @@ class Store:
         return int(row["n"])
 
     # ---------- intel ----------
-    async def add_intel(self, case_id: str, kind: str, value: str, message_id: Optional[int]) -> bool:
-        """Stores the value as extracted plus its normalised form (field type = kind) for network matching."""
+    async def add_intel(self, case_id: str, kind: str, value: str, message_id: Optional[int],
+                        grounded: bool = True) -> bool:
+        """Stores the value as extracted plus its normalised form (field type = kind) for network matching.
+        grounded: the value was found in a sender message (message_id). A model suggestion with no source message
+        is stored with grounded=0 and upgraded in place when the sender later writes the value. True when a row
+        was added or upgraded."""
         from app.networks import normalise
         async with self._lock:
             cur = await self.db.execute(
-                "INSERT OR IGNORE INTO intel_items (case_id, kind, value, message_id, first_seen, norm) "
-                "VALUES (?,?,?,?,?,?)",
-                (case_id, kind, value, message_id, utc_now(), normalise(kind, value)))
+                "INSERT INTO intel_items (case_id, kind, value, message_id, first_seen, norm, grounded) "
+                "VALUES (?,?,?,?,?,?,?) ON CONFLICT(case_id, kind, value) DO UPDATE SET grounded=1, "
+                "message_id=excluded.message_id WHERE intel_items.grounded=0 AND excluded.grounded=1",
+                (case_id, kind, value, message_id, utc_now(), normalise(kind, value), 1 if grounded else 0))
             await self.db.commit()
             return cur.rowcount == 1
 
@@ -179,7 +187,7 @@ class Store:
         return await self._all(
             "WITH eligible AS (SELECT i.case_id, i.kind, i.norm, i.first_seen, i.message_id, c.scam_type, "
             "c.created_at FROM intel_items i JOIN cases c ON c.id = i.case_id "
-            "WHERE i.norm != '' AND c.verdict = 'scam') "
+            "WHERE i.norm != '' AND i.grounded = 1 AND c.verdict = 'scam') "
             "SELECT * FROM eligible WHERE (kind, norm) IN ("
             "SELECT kind, norm FROM eligible GROUP BY kind, norm HAVING COUNT(DISTINCT case_id) >= 2)")
 

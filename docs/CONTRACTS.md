@@ -29,6 +29,7 @@ cases(id TEXT PK, channel TEXT, external_id TEXT, status TEXT, scam_type TEXT, v
 messages(id INTEGER PK, case_id TEXT, role TEXT, text TEXT, ts TEXT)   -- role: scammer|persona
 intel_items(id INTEGER PK, case_id TEXT, kind TEXT, value TEXT, message_id INTEGER, first_seen TEXT,
             norm TEXT,  -- normalised value for exact network matching (app/networks.py)
+            grounded INTEGER,  -- 1: found in the sender message message_id; 0: model suggestion, not evidence
             UNIQUE(case_id, kind, value))
 events(id INTEGER PK AUTOINCREMENT, ts TEXT, case_id TEXT, channel TEXT, type TEXT, data TEXT)
 evidence(id INTEGER PK, case_id TEXT, kind TEXT, path TEXT, sha256 TEXT, created_at TEXT)  -- kind: csv|pdf|transcript|report
@@ -39,7 +40,7 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 
 ## Store API (`app.store.Store`, all async)
 
-`init, close, ping`; `get_or_create_case(channel, external_id) -> dict` (returns the open case, or creates one); `new_case(channel, external_id)`; `get_case(id)`; `update_case(id, **fields)` (sets `updated_at`); `list_cases(limit)`; `add_message(case_id, role, text) -> id`; `list_messages(case_id)`; `count_messages(case_id, role)`; `add_intel(case_id, kind, value, message_id) -> bool` (False on duplicate); `list_intel(case_id)`; `network_rows()` (intel shared by 2 or more cases); `add_event(Event) -> id`; `events_after(last_id, limit) -> [Event]`; `add_evidence(case_id, kind, path, sha256)`; `list_evidence(case_id)`; `mark_seen(key) -> bool` (False if already seen).
+`init, close, ping`; `get_or_create_case(channel, external_id) -> dict` (returns the open case, or creates one); `new_case(channel, external_id)`; `get_case(id)`; `update_case(id, **fields)` (sets `updated_at`); `list_cases(limit)`; `add_message(case_id, role, text) -> id`; `list_messages(case_id)`; `count_messages(case_id, role)`; `add_intel(case_id, kind, value, message_id, grounded=True) -> bool` (False on duplicate; an ungrounded row is upgraded when the value is later found in a sender message); `list_intel(case_id)`; `network_rows()` (intel shared by 2 or more cases); `add_event(Event) -> id`; `events_after(last_id, limit) -> [Event]`; `add_evidence(case_id, kind, path, sha256)`; `list_evidence(case_id)`; `mark_seen(key) -> bool` (False if already seen).
 
 ## Events (`app.models.Event`, SSE and the `events` table)
 
@@ -50,7 +51,7 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 | `message.received` | `{role: "scammer", text, message_id, turn}` |
 | `persona.reply` | `{text, message_id, turn, mode, degraded, language}` |
 | `scam.detected` | `{stage: "fast"\|"final", p_cerebras, p_decisions, verdict: "scam"\|"not_scam"\|"unknown", scam_type, risk, decisions_available, decided_by, recheck: bool}` (emitted for every detection result, including not_scam) |
-| `intel.extracted` | `{kind, value, message_id, source}` (only new, validated items) |
+| `intel.extracted` | `{kind, value, message_id, source, grounded}` (only new or newly grounded, validated items; `grounded` false means a model suggestion that no sender message contains, with `message_id` null) |
 | `case.summary` | `{summary, status, final: bool, report: object\|null}` |
 | `transcript.partial` | `{call_sid, speaker: "caller"\|"persona", delta}` (not stored) |
 | `transcript.final` | `{call_sid, speaker, text, start_ms, end_ms}` |

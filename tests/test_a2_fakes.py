@@ -56,11 +56,16 @@ class MemStore:
     async def count_messages(self, case_id: str, role: str) -> int:
         return sum(1 for m in self.messages if m["case_id"] == case_id and m["role"] == role)
 
-    async def add_intel(self, case_id: str, kind: str, value: str, message_id: Optional[int]) -> bool:
-        if any(i["case_id"] == case_id and i["kind"] == kind and i["value"] == value for i in self.intel):
-            return False
+    async def add_intel(self, case_id: str, kind: str, value: str, message_id: Optional[int],
+                        grounded: bool = True) -> bool:
+        for i in self.intel:
+            if i["case_id"] == case_id and i["kind"] == kind and i["value"] == value:
+                if grounded and not i["grounded"]:
+                    i.update(grounded=1, message_id=message_id)
+                    return True
+                return False
         self.intel.append({"case_id": case_id, "kind": kind, "value": value, "message_id": message_id,
-                           "first_seen": utc_now()})
+                           "first_seen": utc_now(), "grounded": 1 if grounded else 0})
         return True
 
     async def list_intel(self, case_id: str) -> list[dict]:

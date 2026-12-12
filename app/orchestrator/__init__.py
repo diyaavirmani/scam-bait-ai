@@ -113,7 +113,7 @@ async def _state(case_id: str, channel: str) -> CaseState:
                 st.channel = case["channel"]
         st.scammer_count = await store.count_messages(case_id, "scammer")
         st.last_recheck_at = st.scammer_count
-        st.intel_kinds = {i["kind"] for i in await store.list_intel(case_id)}
+        st.intel_kinds = {i["kind"] for i in await store.list_intel(case_id) if i.get("grounded", 1)}
     except Exception:
         log.exception("case state load failed for %s", case_id)
     return _states.setdefault(case_id, st)
@@ -139,18 +139,37 @@ def _verdict_data(v: FinalVerdict, recheck: bool = False) -> dict:
 
 
 async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: Optional[int]) -> None:
+    """Regex candidates come from message_id itself. A model candidate (persona, call batch) is evidence only when
+    the sender's own messages contain it (app.evidence); otherwise it is stored as an unverified suggestion with no
+    source message, and it never becomes a key fact, a suspect field or a network link (review P0 3)."""
     store = get_runtime().store
+    senders: Optional[list[dict]] = None
     for c in cands:
+        mid, grounded = message_id, True
+        if c.source != "regex":
+            if senders is None:
+                try:
+                    senders = [m for m in await store.list_messages(st.case_id) if m.get("role") == "scammer"]
+                except Exception:
+                    log.exception("list_messages failed")
+                    senders = []
+            from app.evidence import find_source
+            mid = find_source(c.kind, c.value, senders)
+            grounded = mid is not None
         try:
-            new = await store.add_intel(st.case_id, c.kind, c.value, message_id)
+            new = await store.add_intel(st.case_id, c.kind, c.value, mid, grounded=grounded)
         except Exception:
             log.exception("add_intel failed")
             continue
         if new:
-            st.intel_kinds.add(c.kind)
-            memory.add_key_fact(st.case_id, fact_for(c.kind, c.value))
-            await _emit(st, "intel.extracted", {"kind": c.kind, "value": c.value, "message_id": message_id,
-                                                "source": c.source})
+            if grounded:
+                st.intel_kinds.add(c.kind)
+                memory.add_key_fact(st.case_id, fact_for(c.kind, c.value))
+            else:
+                log.info("unverified %s suggestion from %s on %s (not in any sender message)", c.kind, c.source,
+                         st.case_id)
+            await _emit(st, "intel.extracted", {"kind": c.kind, "value": c.value, "message_id": mid,
+                                                "source": c.source, "grounded": grounded})
 
 
 async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]) -> None:

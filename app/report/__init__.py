@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from pathlib import Path
 
 from app.models import Event
@@ -55,8 +56,31 @@ def _input_block(case: dict, messages: list[dict], intel: list[dict]) -> str:
         "case": {"id": case["id"], "channel": case["channel"], "scam_type": case["scam_type"],
                  "verdict": case["verdict"], "rolling_summary": case["summary"]},
         "transcript": [{"role": m["role"], "text": m["text"], "ts": m["ts"]} for m in messages],
-        "validated_identifiers": [{"kind": i["kind"], "value": i["value"]} for i in intel],
+        "validated_identifiers": [{"kind": i["kind"], "value": i["value"]} for i in intel if i.get("grounded", 1)],
     }, ensure_ascii=False)
+
+
+def _key(value: str) -> str:
+    """Comparison key: numbers by their digits (a +91 or leading 0 trunk prefix dropped), text lowercased."""
+    v = (value or "").strip().lower()
+    if re.fullmatch(r"[\d\s+()-]+", v):
+        d = re.sub(r"\D", "", v)
+        if len(d) == 12 and d.startswith("91"):
+            d = d[2:]
+        elif len(d) == 11 and d.startswith("0"):
+            d = d[1:]
+        return d
+    return v
+
+
+def keep_supported(report: dict, intel: list[dict]) -> int:
+    """Drop report identifiers that are not validated identifiers found in the sender's messages. The model is
+    told to use only those; this enforces it. Returns how many were dropped."""
+    allowed = {_key(i["value"]) for i in intel if i.get("grounded", 1)}
+    items = report.get("suspect_identifiers") or []
+    kept = [x for x in items if isinstance(x, dict) and _key(str(x.get("value", ""))) in allowed]
+    report["suspect_identifiers"] = kept
+    return len(items) - len(kept)
 
 
 async def _emit(case: dict, data: dict) -> None:
@@ -96,6 +120,7 @@ async def write_case_report(case_id: str) -> dict:
             report = await rt.openai.responses_json(instructions=INSTRUCTIONS, input=payload,
                                                     schema=REPORT_SCHEMA, schema_name="case_report")
         report["generated_by"] = source
+        report["identifiers_removed"] = keep_supported(report, intel)
         out_dir = Path("out") / "reports" / case_id
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir / "report.json"

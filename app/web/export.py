@@ -41,7 +41,9 @@ SUSPECT_FIELDS = [  # (CSV column, label, intel kinds)
 CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist", "incident_details"]
                + [c for c, _, _ in SUSPECT_FIELDS]
                + ["intel_kind", "intel_value", "intel_source", "intel_first_seen_ist", "intel_source_message",
-                  "network_id"])
+                  "network_id", "intel_support"])
+SUPPORT_SENDER = "sender_message"  # found in the sender's own message (intel_source_message)
+SUPPORT_MODEL = "model_only"  # a model suggestion that no sender message contains: not evidence
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/dejavu/DejaVuSans.ttf",
@@ -165,8 +167,11 @@ async def build_pack(case_id: str) -> dict:
         "incident_datetime_ist": to_ist(incident_time(messages, events, case)),
         "incident_details": incident_details(case, intel, scammer_turns),
     }
-    for col, _, kinds in SUSPECT_FIELDS:
-        ncrp[col] = "; ".join(i["value"] for i in intel if i["kind"] in kinds) if suspect else ""
+    for i in intel:
+        i["support"] = SUPPORT_SENDER if i.get("grounded", 1) else SUPPORT_MODEL
+    for col, _, kinds in SUSPECT_FIELDS:  # only values the sender actually wrote, only for confirmed scams
+        ncrp[col] = "; ".join(i["value"] for i in intel
+                              if i["kind"] in kinds and i["support"] == SUPPORT_SENDER) if suspect else ""
     verdicts = [e for e in events if e.type == "scam.detected"]
     network = None
     if suspect:
@@ -190,7 +195,8 @@ def render_csv(pack: dict) -> bytes:
         tail = ["", "", "", "", ""] if i is None else [i["kind"], i["value"], i.get("source") or "",
                                                          to_ist(i.get("first_seen")), i.get("source_message", "")]
         net_id = pack["network"]["network_id"] if pack.get("network") else ""
-        w.writerow([_csv_cell(v) for v in base + tail + [net_id]])
+        support = "" if i is None else i.get("support", SUPPORT_SENDER)
+        w.writerow([_csv_cell(v) for v in base + tail + [net_id, support]])
     return buf.getvalue().encode("utf-8")
 
 
@@ -265,13 +271,23 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
              for col, label, _ in SUSPECT_FIELDS]
     table(rows, (45, 135))
 
+    found = [i for i in pack["intel"] if i.get("support", SUPPORT_SENDER) == SUPPORT_SENDER]
+    unverified = [i for i in pack["intel"] if i.get("support") == SUPPORT_MODEL]
     heading("Extracted intel" if suspect else "Identifiers seen in the chat (not suspects)")
-    if pack["intel"]:
+    if found:
+        para("Every item below appears in the quoted sender message.")
         table([["Kind", "Value", "Source", "First seen", "Source message"]] +
               [[i["kind"], i["value"], i.get("source") or "", to_ist(i.get("first_seen")), (i.get("source_message") or "")[:300]]
-               for i in pack["intel"]], (24, 45, 20, 33, 58))
+               for i in found], (24, 45, 20, 33, 58))
     else:
         para("No intel items were extracted.")
+    if unverified:
+        heading("Unverified model suggestions (not evidence)")
+        para("A model reported these values, but no message from the sender contains them. They are not listed as "
+             "suspect identifiers and do not link cases. Check the transcript before using any of them.")
+        table([["Kind", "Value", "Reported by", "First seen"]] +
+              [[i["kind"], i["value"], i.get("source") or "", to_ist(i.get("first_seen"))] for i in unverified],
+              (30, 70, 35, 45))
 
     heading("Scammer networks")
     net = pack.get("network")
