@@ -1,4 +1,5 @@
 """Track C, commit 19: CSV and PDF evidence export with SHA-256 recorded in the evidence table."""
+import asyncio
 import csv
 import hashlib
 import io
@@ -88,7 +89,8 @@ async def test_pdf_export_hashes_match_evidence(env):
     assert ev["pdf"]["sha256"] == r.headers["x-sha256"] == _sha(r.content) == _sha(Path(ev["pdf"]["path"]).read_bytes())
     assert r.headers["x-csv-sha256"] == ev["csv"]["sha256"] == _sha(Path(ev["csv"]["path"]).read_bytes())
     assert r.headers["x-transcript-sha256"] == ev["transcript"]["sha256"]
-    assert Path(ev["pdf"]["path"]).parent.name == cid
+    pdf_path = Path(ev["pdf"]["path"])
+    assert pdf_path.parent.parent.name == cid and pdf_path.parent.name == r.headers["x-package-id"]
 
 
 async def test_pdf_without_unicode_font_transliterates(env, monkeypatch):
@@ -122,3 +124,47 @@ async def test_export_open_without_cookie_or_header(env):
     client.cookies.clear()
     for ext in ("csv", "pdf"):
         assert (await client.get(f"/api/v1/cases/{cid}/export.{ext}")).status_code == 200
+
+
+async def test_csv_then_pdf_come_from_one_package(env):
+    """Review P0 11, the reviewer's experiment: download the CSV, then the PDF of the unchanged case. The PDF used to
+    build a second CSV with a new timestamp and cite that one's hash, not the downloaded CSV's."""
+    rt, client = env
+    cid, _ = await _case(rt)
+    first_csv = await client.get(f"/api/v1/cases/{cid}/export.csv")
+    await asyncio.sleep(1.1)  # a later second: the old code stamped a new CSV into the PDF here
+    pdf = await client.get(f"/api/v1/cases/{cid}/export.pdf")
+    again_csv = await client.get(f"/api/v1/cases/{cid}/export.csv")
+    assert pdf.headers["x-csv-sha256"] == first_csv.headers["x-sha256"] == _sha(first_csv.content)
+    assert again_csv.content == first_csv.content  # same bytes, same generation time, same hash
+    assert first_csv.headers["x-package-id"] == pdf.headers["x-package-id"] == again_csv.headers["x-package-id"]
+    assert pdf.headers["x-transcript-sha256"] == first_csv.headers["x-transcript-sha256"]
+    manifest = (await client.get(f"/api/v1/cases/{cid}/evidence-package")).json()
+    assert manifest["package_id"] == pdf.headers["x-package-id"] and manifest["review_status"] == "unreviewed"
+    assert manifest["files"]["csv"]["sha256"] == _sha(first_csv.content)
+    assert manifest["files"]["pdf"]["sha256"] == _sha(pdf.content)
+    assert "path" not in manifest["files"]["csv"]
+    ev = await rt.store.list_evidence(cid)
+    assert sorted(e["kind"] for e in ev) == ["csv", "pdf", "transcript"]  # one row per file of the one package
+
+
+async def test_a_changed_case_gets_a_new_package(env):
+    rt, client = env
+    cid, _ = await _case(rt)
+    a = await client.get(f"/api/v1/cases/{cid}/export.csv")
+    await rt.store.add_message(cid, "scammer", "One more thing: send it today.")
+    b = await client.get(f"/api/v1/cases/{cid}/export.csv")
+    assert a.headers["x-package-id"] != b.headers["x-package-id"] and a.content != b.content
+    pdf = await client.get(f"/api/v1/cases/{cid}/export.pdf")
+    assert pdf.headers["x-csv-sha256"] == _sha(b.content)
+
+
+async def test_a_tampered_package_file_is_rebuilt(env):
+    rt, client = env
+    cid, _ = await _case(rt)
+    a = await client.get(f"/api/v1/cases/{cid}/export.csv")
+    path = next(e["path"] for e in await rt.store.list_evidence(cid) if e["kind"] == "csv")
+    Path(path).write_bytes(b"tampered")
+    b = await client.get(f"/api/v1/cases/{cid}/export.csv")
+    assert b.headers["x-sha256"] == _sha(b.content) and b.content != b"tampered"
+    assert b.headers["x-package-id"] == a.headers["x-package-id"]  # same content version, files written again

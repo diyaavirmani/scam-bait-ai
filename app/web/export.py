@@ -1,9 +1,15 @@
-"""Evidence pack export: GET /api/v1/cases/{id}/export.csv and /export.pdf. Track C, commit 19.
+"""Evidence pack export: GET /api/v1/cases/{id}/export.csv, /export.pdf and /evidence-package. Track C, commit 19.
 
 The CSV has one row per intel item plus the NCRP / 1930 fields. The PDF holds the case facts, the NCRP
 field table, the intel table, the summary and report, the verdict history, the full transcript, the
-generated time (IST) and the SHA-256 of the CSV and of the transcript. Every file is written under
-out/exports/<case_id>/ (EXPORT_DIR overrides out/exports) and recorded with store.add_evidence.
+generated time (IST) and the SHA-256 of the CSV and of the transcript.
+
+One immutable package per version of the case (review P0 11): the transcript, CSV, PDF and a manifest.json with
+every file hash are written together once, under out/exports/<case_id>/<package_id>/ (EXPORT_DIR overrides
+out/exports), and each file is recorded once with store.add_evidence. The package id is a hash of the case content
+(messages, intel, verdicts, report, network), so while the case does not change every download of the CSV or the
+PDF comes from the same package and the PDF names the hash of the very CSV that was downloaded. A new message, a new
+identifier or a new verdict makes a new package.
 """
 from __future__ import annotations
 
@@ -357,9 +363,13 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     para(pack["transcript"])
 
     heading("Integrity")
+    if pack.get("package_id"):
+        para(f"Evidence package {pack['package_id']}: this PDF, the CSV and the transcript were generated together "
+             "from one snapshot of the case. Every download of this package returns the same files.")
     para(f"SHA-256 of the CSV export: {csv_sha}")
     para(f"SHA-256 of the transcript text (UTF-8): {transcript_sha}")
-    para(f"Generated {pack['generated_at']}. The SHA-256 of this PDF is recorded in the case evidence log.")
+    para(f"Generated {pack['generated_at']}. The SHA-256 of this PDF is recorded in the package manifest and the "
+         "case evidence log.")
     return bytes(pdf.output())
 
 
@@ -370,28 +380,88 @@ def _p(v) -> str:
         return "n/a"
 
 
-async def _write(case_id: str, kind: str, name: str, data: bytes) -> dict:
-    from app.runtime import get_runtime
-    folder = export_root() / case_id
-    folder.mkdir(parents=True, exist_ok=True)
+MANIFEST = "manifest.json"
+_case_locks: dict[str, asyncio.Lock] = {}
+
+
+def content_fingerprint(pack: dict) -> str:
+    """SHA-256 of everything the evidence says, and nothing about when it was generated."""
+    c = pack["case"]
+    body = {
+        "case": {k: c.get(k) for k in ("id", "channel", "external_id", "status", "scam_type", "verdict", "summary",
+                                       "created_at")},
+        "messages": [{k: m.get(k) for k in ("id", "role", "text", "ts", "received_chars", "delivery")}
+                     for m in pack["messages"]],
+        "intel": [{k: i.get(k) for k in ("kind", "value", "message_id", "first_seen", "grounded", "role", "source")}
+                  for i in pack["intel"]],
+        "verdicts": [e.id for e in pack["verdicts"]],
+        "report": pack.get("report"),
+        "network": pack.get("network"),
+        "transcript_events": [e.id for e in pack["events"] if e.type == "transcript.final"],
+    }
+    return sha256_bytes(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8"))
+
+
+def _write_file(folder: Path, name: str, data: bytes) -> dict:
     path = folder / name
-    path.write_bytes(data)
-    digest = sha256_bytes(data)
-    await get_runtime().store.add_evidence(case_id, kind, str(path), digest)
-    return {"kind": kind, "path": str(path), "sha256": digest}
+    tmp = folder / (name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)  # never a half-written file under the final name
+    return {"name": name, "path": str(path), "sha256": sha256_bytes(data), "bytes": len(data)}
+
+
+def _read_package(folder: Path) -> Optional[dict]:
+    try:
+        manifest = json.loads((folder / MANIFEST).read_text("utf-8"))
+        for f in manifest["files"].values():  # a package with a missing or changed file is rebuilt
+            if sha256_bytes(Path(f["path"]).read_bytes()) != f["sha256"]:
+                return None
+        return manifest
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+async def evidence_package(case_id: str) -> dict:
+    """The manifest of the case's current package, building it (all files at once) if this version is new."""
+    from app.runtime import get_runtime
+    lock = _case_locks.setdefault(case_id, asyncio.Lock())
+    async with lock:
+        pack = await build_pack(case_id)
+        fingerprint = content_fingerprint(pack)
+        package_id = "pkg_" + fingerprint[:16]
+        folder = export_root() / case_id / package_id
+        manifest = _read_package(folder)
+        if manifest is not None:
+            return manifest
+        folder.mkdir(parents=True, exist_ok=True)
+        base = f"{case_id}_{pack['stamp']}"
+        transcript = _write_file(folder, base + "_transcript.txt", pack["transcript"].encode("utf-8"))
+        csv_file = _write_file(folder, base + ".csv", render_csv(pack))
+        pack["package_id"] = package_id
+        pdf_bytes = await asyncio.to_thread(render_pdf, pack, csv_file["sha256"], transcript["sha256"])
+        pdf_file = _write_file(folder, base + ".pdf", pdf_bytes)
+        manifest = {
+            "package_id": package_id, "case_id": case_id, "content_sha256": fingerprint,
+            "generated_at_ist": pack["generated_at"], "verdict": pack["case"].get("verdict") or "unknown",
+            "suspect_report": pack["suspect"], "review_status": "unreviewed",
+            "files": {"transcript": transcript, "csv": csv_file, "pdf": pdf_file},
+        }
+        _write_file(folder, MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
+        store = get_runtime().store
+        for kind in ("transcript", "csv", "pdf"):
+            await store.add_evidence(case_id, kind, manifest["files"][kind]["path"], manifest["files"][kind]["sha256"])
+        return manifest
 
 
 async def export_case(case_id: str, with_pdf: bool) -> dict:
-    pack = await build_pack(case_id)
-    base = f"{case_id}_{pack['stamp']}"
-    tr = await _write(case_id, "transcript", base + "_transcript.txt", pack["transcript"].encode("utf-8"))
-    csv_bytes = render_csv(pack)
-    out = {"transcript": tr, "csv": await _write(case_id, "csv", base + ".csv", csv_bytes), "csv_bytes": csv_bytes}
+    """Files of the current package: the same bytes and hashes on every download until the case changes."""
+    m = await evidence_package(case_id)
+    files = m["files"]
+    out = {"package_id": m["package_id"], "transcript": files["transcript"], "csv": files["csv"],
+           "csv_bytes": Path(files["csv"]["path"]).read_bytes(), "name": files["csv"]["name"].removesuffix(".csv")}
     if with_pdf:
-        pdf_bytes = await asyncio.to_thread(render_pdf, pack, out["csv"]["sha256"], tr["sha256"])  # off the event loop
-        out["pdf"] = await _write(case_id, "pdf", base + ".pdf", pdf_bytes)
-        out["pdf_bytes"] = pdf_bytes
-    out["name"] = base
+        out["pdf"] = files["pdf"]
+        out["pdf_bytes"] = Path(files["pdf"]["path"]).read_bytes()
     return out
 
 
@@ -406,11 +476,21 @@ def _download(data: bytes, media: str, filename: str, digest: str, extra: dict) 
 async def export_csv(case_id: str) -> Response:
     out = await export_case(case_id, with_pdf=False)
     return _download(out["csv_bytes"], "text/csv; charset=utf-8", out["name"] + ".csv", out["csv"]["sha256"],
-                     {"X-Transcript-SHA256": out["transcript"]["sha256"]})
+                     {"X-Transcript-SHA256": out["transcript"]["sha256"], "X-Package-Id": out["package_id"]})
 
 
 @router.get("/api/v1/cases/{case_id}/export.pdf")
 async def export_pdf(case_id: str) -> Response:
     out = await export_case(case_id, with_pdf=True)
     return _download(out["pdf_bytes"], "application/pdf", out["name"] + ".pdf", out["pdf"]["sha256"],
-                     {"X-CSV-SHA256": out["csv"]["sha256"], "X-Transcript-SHA256": out["transcript"]["sha256"]})
+                     {"X-CSV-SHA256": out["csv"]["sha256"], "X-Transcript-SHA256": out["transcript"]["sha256"],
+                      "X-Package-Id": out["package_id"]})
+
+
+@router.get("/api/v1/cases/{case_id}/evidence-package")
+async def evidence_package_manifest(case_id: str) -> dict:
+    """The manifest of the current evidence package: package id, content hash, generation time, verdict, review
+    status and the name and SHA-256 of the transcript, CSV and PDF (paths are server-side and left out)."""
+    m = await evidence_package(case_id)
+    return {**m, "files": {k: {"name": f["name"], "sha256": f["sha256"], "bytes": f["bytes"]}
+                           for k, f in m["files"].items()}}
