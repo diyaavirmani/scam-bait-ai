@@ -14,7 +14,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
     id TEXT PRIMARY KEY, channel TEXT NOT NULL, external_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'watching',
     scam_type TEXT NOT NULL DEFAULT 'unknown', verdict TEXT NOT NULL DEFAULT 'unknown', summary TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, victim_report INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_cases_external ON cases(external_id, status);
 CREATE TABLE IF NOT EXISTS messages (
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS evidence (
 CREATE TABLE IF NOT EXISTS seen_keys (key TEXT PRIMARY KEY, ts TEXT NOT NULL);
 """
 
-CASE_FIELDS = {"channel", "external_id", "status", "scam_type", "verdict", "summary"}
+CASE_FIELDS = {"channel", "external_id", "status", "scam_type", "verdict", "summary", "victim_report"}
 NORM_VERSION = 2  # 2: links on shared platforms keep their query; bare shared hosts never link
 
 
@@ -75,6 +75,9 @@ class Store:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN grounded INTEGER NOT NULL DEFAULT 1")
         if "role" not in cols:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN role TEXT NOT NULL DEFAULT 'unspecified'")
+        async with self._db.execute("PRAGMA table_info(cases)") as cur:
+            if "victim_report" not in {r[1] for r in await cur.fetchall()}:
+                await self._db.execute("ALTER TABLE cases ADD COLUMN victim_report INTEGER NOT NULL DEFAULT 0")
         async with self._db.execute("PRAGMA table_info(messages)") as cur:
             mcols = {r[1] for r in await cur.fetchall()}
         if "received_chars" not in mcols:

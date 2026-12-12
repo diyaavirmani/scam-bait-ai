@@ -48,6 +48,8 @@ def persona_label(reply: Reply) -> str:
         return "confused_customer"
     if reply.mode == "neutral":
         return "polite_responder"
+    if reply.mode == "guidance":
+        return "safety_guidance"  # the sender reported a loss: official reporting guidance, no persona
     return "confused_customer" if reply.verdict == "scam" else "polite_responder"
 
 

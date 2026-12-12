@@ -13,7 +13,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from app.models import MAX_STORED_CHARS, MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind, PersonaTurn, Reply
+from app.guidance import guidance, reports_loss
+from app.models import (MAX_STORED_CHARS, MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind,
+                        PersonaTurn, Reply)
 from app.persona.guard import reply_guard
 from app.persona.language import detect_language
 from app.persona.memory import fact_for, memory, opening_facts
@@ -67,6 +69,7 @@ class CaseState:
     call_ended: bool = False
     last_nudge: str = ""
     decision_tasks: set = field(default_factory=set)  # in-flight per-utterance Decisions checks (calls)
+    victim_report: bool = False  # the sender said they lost money: official guidance only, never the persona
 
 
 _states: dict[str, CaseState] = {}
@@ -111,6 +114,7 @@ async def _state(case_id: str, channel: str) -> CaseState:
             st.summary = case.get("summary") or ""
             st.confirmed = st.verdict == "scam" or st.status == "engaged"
             st.closed = st.status == "closed"
+            st.victim_report = bool(case.get("victim_report"))
             if case.get("channel") in ("telegram", "api", "call"):
                 st.channel = case["channel"]
         st.scammer_count = await store.count_messages(case_id, "scammer")
@@ -333,11 +337,38 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
             return Reply(case_id=case_id, text="", coalesced=True, closed=st.closed, turn=my_turn,
                          verdict=st.verdict, scam_type=st.scam_type)
         st.answered_upto = st.last_scammer_mid
+        if st.victim_report or reports_loss(text):
+            return await _guidance_turn(st, text)
         if st.closed:
             out, _ = reply_guard(fallback_reply(text, mode="wrap_up"), detect_language(text))
             return Reply(case_id=case_id, text=out, closed=True, turn=st.scammer_count, verdict=st.verdict,
                          scam_type=st.scam_type, mode="wrap_up")
         return await _turn(st, text)
+
+
+async def _guidance_turn(st: CaseState, latest: str) -> Reply:
+    """The sender says they have already lost money (review P0 13). They get the official reporting route at once:
+    1930 and cybercrime.gov.in, and their bank. No detection, no persona, no baiting, now or later in this case.
+    The text is fixed and vetted, so it skips the persona reply guard (which would mask the portal link)."""
+    first = not st.victim_report
+    st.victim_report = True
+    if first:
+        try:
+            await get_runtime().store.update_case(st.case_id, victim_report=1)
+        except Exception:
+            log.exception("update_case failed")
+    language = detect_language(latest)
+    text = guidance(language, first)
+    try:
+        pmid = await _remember(st, "persona", text, delivery="pending")
+    except Exception:
+        log.exception("persisting guidance reply failed for %s", st.case_id)
+        pmid = None
+    await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": "guidance",
+                                      "degraded": False, "language": language})
+    return Reply(case_id=st.case_id, text=text, closed=st.closed, turn=st.scammer_count,
+                 verdict=st.verdict if st.verdict in ("scam", "not_scam", "unknown") else "unknown",
+                 scam_type=st.scam_type, mode="guidance", message_id=pmid)
 
 
 async def _turn(st: CaseState, latest: str) -> Reply:

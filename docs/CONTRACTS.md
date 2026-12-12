@@ -25,7 +25,8 @@ Sub-agents never run git. Each writes `.milestones/NN.txt` (git-ignored) when mi
 
 ```sql
 cases(id TEXT PK, channel TEXT, external_id TEXT, status TEXT, scam_type TEXT, verdict TEXT,
-      summary TEXT, created_at TEXT, updated_at TEXT)          -- status: watching|engaged|closed
+      summary TEXT, created_at TEXT, updated_at TEXT,          -- status: watching|engaged|closed
+      victim_report INTEGER)                                   -- 1: the sender reported a loss; guidance only
 messages(id INTEGER PK, case_id TEXT, role TEXT, text TEXT, ts TEXT,   -- role: scammer|persona
          received_chars INTEGER,  -- characters that arrived; more than len(text) means the record is truncated
          delivery TEXT)  -- persona replies: pending, then sent | failed | unknown (Telegram), returned (API); spoken (call)
@@ -79,7 +80,8 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 - `persona_turn(case_id, history, key_facts, language, mode, missing_intel) -> PersonaTurn{reply, intel[], summary, still_scam, confidence}` uses `PERSONA_MODEL` only, with `reasoning_effort: "low"` and `prompt_cache_key = case_id`.
 - `reply_guard(text) -> (text, flags)`. `detect_language(text)` uses the Unicode script.
 - `extract(text) -> [IntelCandidate]` and `validate([...]) -> [IntelCandidate]`. Extraction runs on scammer text only, one message at a time.
-- `orchestrator.handle_message(case_id, channel, text) -> Reply{case_id, text, degraded, closed, coalesced, turn, verdict, scam_type, mode}`. `mode` is the persona mode actually used (`bait`, `neutral`, `wrap_up`); `POST /api/v1/honeypot` reports `meta.persona` from it.
+- `orchestrator.handle_message(case_id, channel, text) -> Reply{case_id, text, degraded, closed, coalesced, turn, verdict, scam_type, mode}`. `mode` is the persona mode actually used (`bait`, `neutral`, `wrap_up`, or `guidance` when the sender reported a loss); `POST /api/v1/honeypot` reports `meta.persona` from it (`safety_guidance` for `guidance`).
+- A sender who says they have already lost money (`app.guidance.reports_loss`, English, Hinglish, Hindi) gets the official route at once: 1930, cybercrime.gov.in and their bank. The case is marked `victim_report` and from then on gets only that guidance: no detection, no persona, no baiting.
 - `orchestrator.handle_call_transcript(case_id, role, text, final) -> str | None` handles calls (`role` is `caller` or `persona`): Decisions per caller utterance and qwen batches every `CALL_BATCH_SECONDS`. It returns a nudge for `session.instructions.append`, or None. `orchestrator.end_call(case_id)` runs the final batch, closes the case and schedules the report (idempotent). The voice track emits the `transcript.*` and `call.status` events itself.
 - `detection.ensemble.detect_opening(window, case_id, on_fast=None) -> FinalVerdict` runs the prefilter, then `asyncio.gather(cerebras_flag, decisions_verdict)`, and calls `on_fast` (stage fast) as soon as the Cerebras flag returns. `detection.ensemble.recheck(window, case_id) -> FinalVerdict` is the background Decisions re-check.
 - A case closes at 20 scammer messages, or at 15 or more when the scammer says goodbye, or when `still_scam` is false and Decisions agrees. Closing schedules `report.write_case_report(case_id)` in the background.
