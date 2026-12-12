@@ -197,12 +197,16 @@ async def _moderate(st: CaseState, text: str) -> None:
         log.info("moderation skipped: %s", type(e).__name__)
 
 
-async def _remember(st: CaseState, role: str, text: str, received_chars: Optional[int] = None) -> int:
+async def _remember(st: CaseState, role: str, text: str, received_chars: Optional[int] = None,
+                    delivery: str = "") -> int:
     """Persist first (C-02), then append to persona memory. Memory is loaded before the write so a rebuild from
     the store never double-counts this message. The store keeps the whole message (up to MAX_STORED_CHARS);
     persona memory, like detection and extraction, reads the first MAX_TEXT_CHARS."""
     await memory.get(st.case_id)
-    mid = await get_runtime().store.add_message(st.case_id, role, text, received_chars=received_chars)
+    kw = {"received_chars": received_chars}
+    if delivery:
+        kw["delivery"] = delivery
+    mid = await get_runtime().store.add_message(st.case_id, role, text, **kw)
     memory.append(st.case_id, role, text[:MAX_TEXT_CHARS])
     return mid
 
@@ -411,7 +415,7 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         log.info("reply guard flags on %s: %s", st.case_id, flags)
 
     try:
-        pmid = await _remember(st, "persona", text)
+        pmid = await _remember(st, "persona", text, delivery="pending")  # the channel records the outcome
     except Exception:
         log.exception("persisting persona reply failed for %s", st.case_id)
         pmid = None
@@ -442,7 +446,19 @@ async def _turn(st: CaseState, latest: str) -> Reply:
         await _close(st)
     return Reply(case_id=st.case_id, text=text, degraded=degraded, closed=st.closed, turn=st.scammer_count,
                  verdict=st.verdict if st.verdict in ("scam", "not_scam", "unknown") else "unknown",
-                 scam_type=st.scam_type, mode=mode)
+                 scam_type=st.scam_type, mode=mode, message_id=pmid)
+
+
+async def record_delivery(case_id: str, channel: Channel, message_id: int, outcome: str) -> None:
+    """Store what the channel reported for a persona reply (sent, failed, unknown, returned) and announce it.
+    A generated reply is not a delivered reply (review P0 10)."""
+    await get_runtime().store.set_delivery(message_id, outcome)
+    try:
+        from app.events import emit
+        await emit(Event(case_id=case_id, channel=channel, type="message.delivery",
+                         data={"message_id": message_id, "delivery": outcome}))
+    except Exception:
+        log.exception("emit message.delivery failed")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -549,8 +565,8 @@ async def handle_call_transcript(case_id: str, role: str, text: str, final: bool
     if st.call_ended:
         return None
     store_role = "scammer" if role == "caller" else "persona"
-    try:
-        mid = await _remember(st, store_role, stored, received)
+    try:  # a persona line on a call is the transcript of audio GPT-Live already played
+        mid = await _remember(st, store_role, stored, received, delivery="" if role == "caller" else "spoken")
     except Exception:
         log.exception("persisting call line failed for %s", case_id)
         mid = None

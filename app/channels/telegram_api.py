@@ -27,16 +27,18 @@ class TelegramAPI:
     def configured(self) -> bool:
         return bool(self._token)
 
-    async def call(self, method: str, payload: dict[str, Any]) -> Optional[dict]:
-        """POST one Bot API method. Returns the parsed JSON body, or None on any error (logged, never raised)."""
+    async def post(self, method: str, payload: dict[str, Any]) -> tuple[str, Optional[dict]]:
+        """POST one Bot API method. Returns (outcome, body), never raises:
+        "sent" (HTTP 200 and ok true), "failed" (Telegram answered with an error, or no token: not delivered),
+        "unknown" (network error or timeout: the request may or may not have reached Telegram)."""
         if not self._token:
             log.error("telegram %s skipped: TELEGRAM_BOT_TOKEN is not set", method)
-            return None
+            return "failed", None
         try:
             resp = await self._client.post(f"{API_BASE}/bot{self._token}/{method}", json=payload)
         except Exception as exc:  # network error; str(exc) may contain the URL, so log the type only
             log.warning("telegram %s failed: %s", method, type(exc).__name__)
-            return None
+            return "unknown", None
         try:
             body = resp.json()
         except ValueError:
@@ -44,12 +46,22 @@ class TelegramAPI:
         if resp.status_code != 200 or not isinstance(body, dict) or not body.get("ok"):
             desc = body.get("description", "") if isinstance(body, dict) else ""
             log.warning("telegram %s status=%s %s", method, resp.status_code, str(desc)[:200])
-            return body if isinstance(body, dict) else None
+            return "failed", body if isinstance(body, dict) else None
         log.debug("telegram %s status=%s", method, resp.status_code)
+        return "sent", body
+
+    async def call(self, method: str, payload: dict[str, Any]) -> Optional[dict]:
+        """POST one Bot API method. Returns the parsed JSON body, or None on any error (logged, never raised)."""
+        _outcome, body = await self.post(method, payload)
         return body
 
     async def send_message(self, chat_id: int | str, text: str) -> Optional[dict]:
         return await self.call("sendMessage", {"chat_id": chat_id, "text": text[:MAX_MESSAGE_CHARS]})
+
+    async def deliver_message(self, chat_id: int | str, text: str) -> str:
+        """sendMessage, returning the delivery outcome: sent, failed or unknown (see post)."""
+        outcome, _body = await self.post("sendMessage", {"chat_id": chat_id, "text": text[:MAX_MESSAGE_CHARS]})
+        return outcome
 
     async def send_chat_action(self, chat_id: int | str, action: str = "typing") -> Optional[dict]:
         return await self.call("sendChatAction", {"chat_id": chat_id, "action": action})

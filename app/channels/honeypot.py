@@ -85,4 +85,9 @@ async def honeypot(body: HoneypotRequest):
         return JSONResponse({"status": "error", "error": "internal error"}, status_code=500)
     if reply.degraded:
         log.error("honeypot reply degraded for case %s", reply.case_id)
+    if reply.message_id:  # the reply travels in this HTTP response body
+        try:
+            await orchestrator.record_delivery(reply.case_id, "api", reply.message_id, "returned")
+        except Exception:
+            log.exception("record_delivery failed")
     return build_response(reply)

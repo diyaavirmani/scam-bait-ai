@@ -42,6 +42,11 @@ CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist
                + [c for c, _, _ in SUSPECT_FIELDS]
                + ["intel_kind", "intel_value", "intel_source", "intel_first_seen_ist", "intel_source_message",
                   "network_id", "intel_support", "intel_role"])
+DELIVERY_NOTES = {  # persona replies the channel did not confirm (sent, returned and spoken need no note)
+    "failed": "NOT DELIVERED: the channel rejected this reply",
+    "unknown": "delivery unknown: no answer from the channel",
+    "pending": "delivery not confirmed",
+}
 SUPPORT_SENDER = "sender_message"  # found in the sender's own message (intel_source_message)
 SUPPORT_MODEL = "model_only"  # a model suggestion that no sender message contains: not evidence
 FONT_CANDIDATES = [
@@ -136,6 +141,9 @@ def transcript_text(case: dict, messages: list[dict], events: list) -> str:
                 notes.append(f"TRUNCATED: {len(body)} of {received} characters received are stored")
             if m.get("role") == "scammer" and len(body) > MAX_TEXT_CHARS:
                 notes.append(f"{len(body)} characters; detection and extraction read the first {MAX_TEXT_CHARS}")
+            delivery = m.get("delivery") or ""
+            if m.get("role") == "persona" and delivery in DELIVERY_NOTES:
+                notes.append(DELIVERY_NOTES[delivery])
             suffix = "".join(f" [{n}]" for n in notes)
             lines.append(f"[{to_ist(m.get('ts'))}] {who}: {body}{suffix}")
     else:

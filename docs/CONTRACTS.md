@@ -27,7 +27,8 @@ Sub-agents never run git. Each writes `.milestones/NN.txt` (git-ignored) when mi
 cases(id TEXT PK, channel TEXT, external_id TEXT, status TEXT, scam_type TEXT, verdict TEXT,
       summary TEXT, created_at TEXT, updated_at TEXT)          -- status: watching|engaged|closed
 messages(id INTEGER PK, case_id TEXT, role TEXT, text TEXT, ts TEXT,   -- role: scammer|persona
-         received_chars INTEGER)  -- characters that arrived; more than len(text) means the record is truncated
+         received_chars INTEGER,  -- characters that arrived; more than len(text) means the record is truncated
+         delivery TEXT)  -- persona replies: pending, then sent | failed | unknown (Telegram), returned (API); spoken (call)
 intel_items(id INTEGER PK, case_id TEXT, kind TEXT, value TEXT, message_id INTEGER, first_seen TEXT,
             norm TEXT,  -- normalised value for exact network matching (app/networks.py)
             grounded INTEGER,  -- 1: found in the sender message message_id; 0: model suggestion, not evidence
@@ -61,6 +62,7 @@ seen_keys(key TEXT PK, ts TEXT)   -- idempotency (Telegram update_id, Twilio Cal
 | `metrics.speed` | `{step, provider, model, ms, queued_ms, retries, tokens_per_s, prompt_tokens, completion_tokens, cached_tokens}` |
 | `ratelimit.status` | `{model, rpm_used, rpm_limit, waiting}` (not stored) |
 | `task.retrying` | `{step, model, retry_in_ms, reason}` |
+| `message.delivery` | `{message_id, delivery}` (what the channel reported for a stored persona reply: `sent`, `failed`, `unknown`, `returned`) |
 | `network.updated` | `{network_id, case_ids, shared: [{field, value, case_count}]}` (emitted by the bus after an `intel.extracted` changes a scammer network) |
 
 ## Providers

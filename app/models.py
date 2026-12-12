@@ -62,7 +62,7 @@ VerdictLabel = Literal["scam", "not_scam", "unknown"]
 EventType = Literal[
     "message.received", "persona.reply", "scam.detected", "intel.extracted", "case.summary",
     "transcript.partial", "transcript.final", "call.status", "metrics.speed",
-    "ratelimit.status", "task.retrying", "network.updated",
+    "ratelimit.status", "task.retrying", "network.updated", "message.delivery",
 ]
 IntelKind = Literal[
     "phone", "upi", "bank_account", "ifsc", "card", "url", "apk", "email", "crypto_wallet",
@@ -127,6 +127,7 @@ class Reply(BaseModel):
     verdict: VerdictLabel = "unknown"
     scam_type: str = "unknown"
     mode: str = ""  # persona mode actually used: bait | neutral | wrap_up ("" when no persona turn ran)
+    message_id: Optional[int] = None  # the stored persona reply; the channel records its delivery against it
 
 
 class CallMetrics(BaseModel):

@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS cases (
 CREATE INDEX IF NOT EXISTS idx_cases_external ON cases(external_id, status);
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), role TEXT NOT NULL,
-    text TEXT NOT NULL, ts TEXT NOT NULL, received_chars INTEGER NOT NULL DEFAULT 0
+    text TEXT NOT NULL, ts TEXT NOT NULL, received_chars INTEGER NOT NULL DEFAULT 0,
+    delivery TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_messages_case ON messages(case_id, id);
 CREATE TABLE IF NOT EXISTS intel_items (
@@ -75,8 +76,11 @@ class Store:
         if "role" not in cols:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN role TEXT NOT NULL DEFAULT 'unspecified'")
         async with self._db.execute("PRAGMA table_info(messages)") as cur:
-            if "received_chars" not in {r[1] for r in await cur.fetchall()}:
-                await self._db.execute("ALTER TABLE messages ADD COLUMN received_chars INTEGER NOT NULL DEFAULT 0")
+            mcols = {r[1] for r in await cur.fetchall()}
+        if "received_chars" not in mcols:
+            await self._db.execute("ALTER TABLE messages ADD COLUMN received_chars INTEGER NOT NULL DEFAULT 0")
+        if "delivery" not in mcols:
+            await self._db.execute("ALTER TABLE messages ADD COLUMN delivery TEXT NOT NULL DEFAULT ''")
         async with self._db.execute("PRAGMA user_version") as cur:
             version = (await cur.fetchone())[0]
         if "norm" not in cols or version < NORM_VERSION:
@@ -153,15 +157,21 @@ class Store:
         return await self._all("SELECT * FROM cases ORDER BY updated_at DESC LIMIT ?", (limit,))
 
     # ---------- messages ----------
-    async def add_message(self, case_id: str, role: str, text: str, received_chars: Optional[int] = None) -> int:
+    async def add_message(self, case_id: str, role: str, text: str, received_chars: Optional[int] = None,
+                          delivery: str = "") -> int:
         """Keeps up to MAX_STORED_CHARS of the text. received_chars is the length that arrived (default: len(text));
-        a stored text shorter than it is a truncated record, and exports say so."""
+        a stored text shorter than it is a truncated record, and exports say so. delivery (persona replies):
+        pending until the channel reports sent, failed, unknown or returned; spoken for call audio."""
         from app.models import MAX_STORED_CHARS
         if role not in ("scammer", "persona"):
             raise ValueError("role must be scammer or persona")
         received = len(text) if received_chars is None else received_chars
-        return await self._write("INSERT INTO messages (case_id, role, text, ts, received_chars) VALUES (?,?,?,?,?)",
-                                 (case_id, role, text[:MAX_STORED_CHARS], utc_now(), max(received, 0)))
+        return await self._write(
+            "INSERT INTO messages (case_id, role, text, ts, received_chars, delivery) VALUES (?,?,?,?,?,?)",
+            (case_id, role, text[:MAX_STORED_CHARS], utc_now(), max(received, 0), delivery))
+
+    async def set_delivery(self, message_id: int, delivery: str) -> None:
+        await self._write("UPDATE messages SET delivery=? WHERE id=?", (delivery, message_id))
 
     async def list_messages(self, case_id: str) -> list[dict]:
         return await self._all("SELECT * FROM messages WHERE case_id=? ORDER BY id", (case_id,))
