@@ -20,6 +20,17 @@ SMS, Telegram and interactive playground use their application ASGI endpoints th
 
 The provider profile uses the archive prefilter on all inbound text to date, joined with newlines. A score of 0.30 or more selects the fixture's positive pair (0.95, 0.93). Lower scores select ambiguous (0.52, 0.54). Both V4 runs used identical per-turn profiles. No gold labels enter model selection. In parity only, the first 24 trials retain their original Phase 6 turns and profiles, including disagreement and outage controls. The other 36 are independent of V4 and use the prefilter.
 
+## Additional voice bridge check
+
+Run the release comparison on the same 60 scenarios through the caller transcript adapter. From `evals/intent` with the same paths as above, run
+
+```sh
+"$PYTHON" -B replay.py "$ARCHIVE" parity.jsonl "$OUT/bridge.jsonl" --parity --release --bridge --workers 4
+"$PYTHON" -B parity_score.py "$OUT/bridge.jsonl" "$OUT/bridge-report.json"
+```
+
+This option splits each caller turn into deltas and resends each event with the same ID. The real CallBridge caption path, secret masking, utterance timer and outbox submission run without audio sockets. The test sets the simulated pause to zero, drains each closed line synchronously and checks exactly one orchestrator submission per turn. The frozen comparison still uses its original entry point by default. The [adapter results](results/168ef8f-bridge-report.json) are a repeated measurement on the same scenarios. Voice timing here includes the word timer and cannot be compared with model latency.
+
 ## Scoring
 
 - The eight-way prediction is the committed participant intent after the last planned turn. Also reported are last substantive purpose, turn labels, transition endpoints and source support. Unanswered positions count as misses. Unclear is a scored class. Empty precision denominators are null and contribute zero to eight-class macro averages. Baseline intent is unavailable.

@@ -16,11 +16,11 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run_part(archive, rows, part, release=False):
+def run_part(archive, rows, part, release=False, bridge=False):
     with tempfile.TemporaryDirectory(prefix="adapter-") as tmp:
         folder = Path(tmp).resolve()
         job, out = folder/"job.json", folder/"result.jsonl"
-        job.write_text(json.dumps(dict(rows=rows, out=str(out), release=release)))
+        job.write_text(json.dumps(dict(rows=rows, out=str(out), release=release, bridge=bridge)))
         proc = subprocess.run(
             [sys.executable, "-B", "-m", "pytest", "-c", str(archive/"pyproject.toml"), "-xq",
              "-p", "no:cacheprovider", "--disable-warnings", "--tb=short", str(HERE/"adapter_replay.py")],
@@ -44,9 +44,13 @@ def main():
     p.add_argument("--parity",action="store_true")
     p.add_argument("--release",action="store_true",
                    help="Compare release fields and explicitly finish each open parity case after the last turn")
+    p.add_argument("--bridge", action="store_true",
+                   help="Include CallBridge transcript grouping and deduplication in the release parity run")
     p.add_argument("--needs-more-info-events",type=Path,
                    help="Replay review_requested operations as the archive's needs_more_info reviewer decision")
     args = p.parse_args()
+    if args.bridge and not args.release:
+        p.error("--bridge requires --release")
     if args.release and (not args.parity or sha(args.inputs) != sha(HERE/"parity.jsonl")):
         p.error("--release requires --parity and the frozen parity.jsonl")
     source = [json.loads(t) for t in args.inputs.read_text().splitlines()]
@@ -74,7 +78,7 @@ def main():
     workers = max(1,min(args.workers,len(rows)))
     archive = args.archive.resolve()
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        jobs = [pool.submit(run_part, archive, rows[i::workers], i, args.release) for i in range(workers)]
+        jobs = [pool.submit(run_part, archive, rows[i::workers], i, args.release, args.bridge) for i in range(workers)]
         chunks = [j.result() for j in jobs]
     results = [chunks[i%workers][i//workers] for i in range(len(rows))]
     args.output.parent.mkdir(parents=True,exist_ok=True)
@@ -83,6 +87,9 @@ def main():
                 workers=workers, parity=args.parity, conversations=len(source), replays=len(results),
                 hashes={str(f):sha(archive/f) for f in ["app/detection/prefilter.py","tests/test_phase6_parity.py",
                                                        "tests/test_v3_orch_support.py"]})
+    if args.bridge:
+        meta["voice_adapter"] = "CallBridge"
+        meta["hashes"]["app/voice/bridge.py"] = sha(archive/"app/voice/bridge.py")
     if args.release:
         meta.update(release=True, runner={f:sha(HERE/f) for f in ("adapter_replay.py","replay.py")})
         if (archive/"READY").is_file():

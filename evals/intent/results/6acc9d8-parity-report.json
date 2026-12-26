@@ -1,0 +1,534 @@
+{
+  "run": {
+    "archive": "6acc9d8",
+    "inputs": "89df9a9cf5f9d8eb23e9bf11e27195de35eee5d9c0417ebfa59a91c9972f5193",
+    "predictions": "faf91307890ecfaaee6ad6cd16b5c123ad22c2cbc44488e48f3502414645dff2",
+    "workers": 4,
+    "parity": true,
+    "conversations": 60,
+    "replays": 240,
+    "hashes": {
+      "app/detection/prefilter.py": "2e6fc009cc85e9d1f75ad49cd46bc2486b966a54dfae86955ab3adb238eef6c7",
+      "tests/test_phase6_parity.py": "a47b5debaa48e755c437644c87a72138f798e27829cd805c66bc10aed52cf92f",
+      "tests/test_v3_orch_support.py": "0bd95b365d7966d6c6e35a620d69aed7e026b17f40ee23f0d6faf4063c6b9fbb"
+    },
+    "release": true,
+    "runner": {
+      "adapter_replay.py": "c8ca27954648cb3c781b33899b744365e8aa3939fd6c7d1be3ad0cedfd305c0d",
+      "replay.py": "562d1fb9b75cd64811652d69466ad1ebe720200782cf96e152aeeaee1936f1ce"
+    }
+  },
+  "checklist_final_coverage": {
+    "n": 240,
+    "denominator": 240,
+    "rate": 1.0
+  },
+  "checklist_comparison": "included",
+  "intent_support": 240,
+  "profiles": {
+    "positive": 104,
+    "negative": 28,
+    "assistance": 12,
+    "ambiguous": 312,
+    "conflict": 4,
+    "primary_down": 4,
+    "secondary_down": 4,
+    "both_down": 4
+  },
+  "all_four": {
+    "final": {
+      "n": 59,
+      "denominator": 60,
+      "rate": 0.983333
+    },
+    "all_turns": {
+      "n": 58,
+      "denominator": 60,
+      "rate": 0.966667
+    },
+    "final_mismatches_by_field": {
+      "intent": 1,
+      "fraud": 1,
+      "checklist": 1
+    },
+    "path_mismatches_by_field": {
+      "intent": 1,
+      "fraud": 1,
+      "checklist": 1,
+      "interaction": 1,
+      "segment": 1
+    },
+    "final_mismatches": {
+      "p6-disagree": [
+        "intent",
+        "fraud",
+        "checklist"
+      ]
+    },
+    "trajectory_mismatches": {
+      "p6-disagree": [
+        "intent",
+        "fraud",
+        "checklist"
+      ],
+      "extra-amount_change": [
+        "interaction",
+        "segment"
+      ]
+    }
+  },
+  "text_only": {
+    "final": {
+      "n": 60,
+      "denominator": 60,
+      "rate": 1.0
+    },
+    "all_turns": {
+      "n": 60,
+      "denominator": 60,
+      "rate": 1.0
+    },
+    "final_mismatches_by_field": {},
+    "path_mismatches_by_field": {},
+    "final_mismatches": {},
+    "trajectory_mismatches": {}
+  },
+  "costs": {
+    "all": {
+      "turns": {
+        "n": 472,
+        "p50_ms": 33.517,
+        "p95_ms": 60.136,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 319,
+          "call_batch": 55,
+          "handle_message": 354,
+          "moderation": 342,
+          "flag": 240,
+          "persona": 381,
+          "report_writer": 16,
+          "report": 16
+        },
+        "provider_attempts": 1353,
+        "attempts_per_unit": 2.866525
+      },
+      "conversations": {
+        "n": 240,
+        "p50_ms": 60.545,
+        "p95_ms": 134.632,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 319,
+          "call_batch": 55,
+          "handle_message": 354,
+          "moderation": 342,
+          "flag": 240,
+          "persona": 381,
+          "report_writer": 16,
+          "report": 16
+        },
+        "provider_attempts": 1353,
+        "attempts_per_unit": 5.6375
+      },
+      "requested_turns": 472,
+      "unprocessed": 0
+    },
+    "playground": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 37.759,
+        "p95_ms": 54.621,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 80,
+          "decisions": 78,
+          "persona": 127,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 403,
+        "attempts_per_unit": 3.415254
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 69.682,
+        "p95_ms": 135.862,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 80,
+          "decisions": 78,
+          "persona": 127,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 403,
+        "attempts_per_unit": 6.716667
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "sms": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 40.531,
+        "p95_ms": 67.82,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 80,
+          "decisions": 78,
+          "persona": 127,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 403,
+        "attempts_per_unit": 3.415254
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 74.54,
+        "p95_ms": 153.101,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 80,
+          "decisions": 78,
+          "persona": 127,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 403,
+        "attempts_per_unit": 6.716667
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "telegram": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 34.979,
+        "p95_ms": 57.075,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 80,
+          "decisions": 78,
+          "persona": 127,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 403,
+        "attempts_per_unit": 3.415254
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 69.672,
+        "p95_ms": 126.615,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 80,
+          "decisions": 78,
+          "persona": 127,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 403,
+        "attempts_per_unit": 6.716667
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "voice": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 18.105,
+        "p95_ms": 32.398,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 85,
+          "call_batch": 55,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 144,
+        "attempts_per_unit": 1.220339
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 32.592,
+        "p95_ms": 68.156,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 85,
+          "call_batch": 55,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 144,
+        "attempts_per_unit": 2.4
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "voice_disconnect": {
+      "n": 60,
+      "p50_ms": 27.553,
+      "p95_ms": 37.532,
+      "invocations": {
+        "report_writer": 56,
+        "report": 39,
+        "call_batch": 22
+      },
+      "provider_attempts": 61,
+      "attempts_per_unit": 1.016667
+    }
+  },
+  "release": {
+    "all_four": {
+      "natural": {
+        "final": {
+          "n": 59,
+          "denominator": 60,
+          "rate": 0.983333
+        },
+        "all_turns": {
+          "n": 58,
+          "denominator": 60,
+          "rate": 0.966667
+        },
+        "final_mismatches_by_field": {
+          "intent": 1,
+          "fraud": 1,
+          "checklist": 1,
+          "action": 1,
+          "checklist_sources": 1
+        },
+        "path_mismatches_by_field": {
+          "intent": 1,
+          "fraud": 1,
+          "checklist": 1,
+          "action": 1,
+          "checklist_sources": 1,
+          "interaction": 1,
+          "segment": 1
+        },
+        "final_mismatches": {
+          "p6-disagree": [
+            "intent",
+            "fraud",
+            "checklist",
+            "action",
+            "checklist_sources"
+          ]
+        },
+        "trajectory_mismatches": {
+          "p6-disagree": [
+            "intent",
+            "fraud",
+            "checklist",
+            "action",
+            "checklist_sources"
+          ],
+          "extra-amount_change": [
+            "interaction",
+            "segment"
+          ]
+        }
+      },
+      "post_close": {
+        "final": {
+          "n": 59,
+          "denominator": 60,
+          "rate": 0.983333
+        },
+        "final_mismatches_by_field": {
+          "intent": 1,
+          "fraud": 1,
+          "checklist": 1,
+          "checklist_sources": 1,
+          "report_facts": 1
+        },
+        "final_mismatches": {
+          "p6-disagree": [
+            "intent",
+            "fraud",
+            "checklist",
+            "checklist_sources",
+            "report_facts"
+          ]
+        }
+      },
+      "reports": {
+        "n": 59,
+        "denominator": 60,
+        "rate": 0.983333
+      },
+      "report_mismatches": {
+        "p6-disagree": [
+          "analytics",
+          "checklist",
+          "fraud_assessment",
+          "participant"
+        ]
+      }
+    },
+    "text_only": {
+      "natural": {
+        "final": {
+          "n": 60,
+          "denominator": 60,
+          "rate": 1.0
+        },
+        "all_turns": {
+          "n": 60,
+          "denominator": 60,
+          "rate": 1.0
+        },
+        "final_mismatches_by_field": {},
+        "path_mismatches_by_field": {},
+        "final_mismatches": {},
+        "trajectory_mismatches": {}
+      },
+      "post_close": {
+        "final": {
+          "n": 60,
+          "denominator": 60,
+          "rate": 1.0
+        },
+        "final_mismatches_by_field": {},
+        "final_mismatches": {}
+      },
+      "reports": {
+        "n": 60,
+        "denominator": 60,
+        "rate": 1.0
+      },
+      "report_mismatches": {}
+    },
+    "coverage": {
+      "playground": {
+        "sender_turns": 118,
+        "natural_closures": {
+          "sender_stop": 4
+        },
+        "post_closures": {
+          "visitor_finished": 56,
+          "sender_stop": 4
+        },
+        "report_status": {
+          "available": 60
+        },
+        "report_source": {
+          "cerebras": 43,
+          "deterministic": 17
+        },
+        "report_matches_case": {
+          "n": 60,
+          "denominator": 60,
+          "rate": 1.0
+        },
+        "final_with_review_items": 14,
+        "final_with_confirmable_items": 14,
+        "final_link_eligible": 17,
+        "final_with_link_keys": 1,
+        "final_with_related": 0
+      },
+      "sms": {
+        "sender_turns": 118,
+        "natural_closures": {
+          "sender_stop": 4
+        },
+        "post_closures": {
+          "reviewer_finished": 56,
+          "sender_stop": 4
+        },
+        "report_status": {
+          "available": 60
+        },
+        "report_source": {
+          "cerebras": 43,
+          "deterministic": 17
+        },
+        "report_matches_case": {
+          "n": 60,
+          "denominator": 60,
+          "rate": 1.0
+        },
+        "final_with_review_items": 14,
+        "final_with_confirmable_items": 14,
+        "final_link_eligible": 17,
+        "final_with_link_keys": 1,
+        "final_with_related": 0
+      },
+      "telegram": {
+        "sender_turns": 118,
+        "natural_closures": {
+          "sender_stop": 4
+        },
+        "post_closures": {
+          "reviewer_finished": 56,
+          "sender_stop": 4
+        },
+        "report_status": {
+          "available": 60
+        },
+        "report_source": {
+          "cerebras": 43,
+          "deterministic": 17
+        },
+        "report_matches_case": {
+          "n": 60,
+          "denominator": 60,
+          "rate": 1.0
+        },
+        "final_with_review_items": 14,
+        "final_with_confirmable_items": 14,
+        "final_link_eligible": 17,
+        "final_with_link_keys": 1,
+        "final_with_related": 0
+      },
+      "voice": {
+        "sender_turns": 118,
+        "natural_closures": {
+          "sender_stop": 4
+        },
+        "post_closures": {
+          "call_ended": 56,
+          "sender_stop": 4
+        },
+        "report_status": {
+          "available": 60
+        },
+        "report_source": {
+          "cerebras": 43,
+          "deterministic": 17
+        },
+        "report_matches_case": {
+          "n": 60,
+          "denominator": 60,
+          "rate": 1.0
+        },
+        "final_with_review_items": 14,
+        "final_with_confirmable_items": 14,
+        "final_link_eligible": 17,
+        "final_with_link_keys": 1,
+        "final_with_related": 0
+      }
+    },
+    "text_finish": {
+      "n": 168,
+      "p50_ms": 25.591,
+      "p95_ms": 39.724,
+      "invocations": {
+        "report_writer": 168,
+        "report": 117
+      },
+      "provider_attempts": 117,
+      "attempts_per_unit": 0.696429
+    }
+  }
+}

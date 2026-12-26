@@ -126,13 +126,35 @@ async def release_fields(store, detail, state, *, finished=False):
                 and report["review_status"] == (case["review_status"] or "unreviewed"))
 
 
+async def bridge_turn(bridge, text, i):
+    """Exercise the real caption grouper, masking and outbox with no media sockets."""
+    start = (i - 1) * 1000
+    split = max(1, len(text) // 2)
+    for j, part in enumerate((text[:split], text[split:])):
+        event = dict(delta=part, event_id=f"segment-{i}-{j}", start_ms=start, end_ms=start + 500)
+        await bridge._on_transcript("caller", event)
+        await bridge._on_transcript("caller", event)  # retransmitted event, same ID
+    assert bridge.lines_submitted == i - 1
+    await bridge._timers["caller"]
+    assert len(bridge._outbox) == 1
+    await bridge._submit(bridge._outbox.popleft())
+    assert bridge.lines_failed == 0 and bridge.lines_submitted == i
+    if "word" in bridge._timers:
+        await bridge._timers["word"]
+
+
 async def perform(harness, row):
     channel = row["channel"]
     voice = channel == "voice"
     db_channel = "call" if voice else channel
+    bridge = None
     if voice:
         cid = (await harness.rt.store.new_case("call", "call:fixture"))["id"]
-        context = SecretContext()
+        if job.get("bridge"):
+            from app.voice.bridge import CallBridge
+            bridge = CallBridge(None, "stream", "call", cid, harness.rt.settings, pause_s=0)
+        else:
+            context = SecretContext()
     elif channel == "playground":
         await harness.open_playground(mode="interactive")
     steps, previous, replies = [], Counter(), 0
@@ -146,9 +168,13 @@ async def perform(harness, row):
         assert harness.profile in SCORES
         started = time.perf_counter_ns()
         if voice:
-            safe = context.redact(text, started_at=i-1, closed_at=i-.5)
-            await orch.handle_call_transcript(cid, "caller", safe, True,
-                                              start_ms=(i-1)*1000, end_ms=i*1000-500)
+            if bridge:
+                await bridge_turn(bridge, text, i)
+                assert harness.calls[cid]["handle_call_transcript"] == i
+            else:
+                safe = context.redact(text, started_at=i-1, closed_at=i-.5)
+                await orch.handle_call_transcript(cid, "caller", safe, True,
+                                                  start_ms=(i-1)*1000, end_ms=i*1000-500)
             await drain()
         else:
             await harness.send(channel, i, text)

@@ -1,0 +1,132 @@
+{
+  "after": "168ef8f",
+  "before": {
+    "v6": "5d6bfab",
+    "v7": "5d6bfab",
+    "v8": "6acc9d8"
+  },
+  "focused_fixtures": {
+    "passed": 4,
+    "tests": [
+      "test_disputed_recovery_followup_keeps_review_until_an_explicit_correction",
+      "test_separate_gift_reference_does_not_attribute_a_conditional_directive",
+      "test_reviewer_correction_changes_revision_but_timing_and_replays_do_not",
+      "test_possible_account_compromise_is_not_a_reported_financial_loss"
+    ],
+    "total": 4
+  },
+  "notes": [
+    "Scores exclude revision metadata and V6 timing. Traces exclude V7 response duration.",
+    "The previous score runs verified trace equality with the retained 8fc4366 traces. Those fields supply the trace comparison here.",
+    "Trace equality applies only to fields retained by the original offline replay scripts.",
+    "Supplemental sender-turn checks use the same inputs and the V7/V8 message history convention. They compare intent observations, termination phrases and extracted kind/value pairs between builds.",
+    "These inputs have no automatic ending labels. Explicit finish requests and recovery are evaluated separately."
+  ],
+  "score_comparison": {
+    "v6": {
+      "changed_sections": [],
+      "equal": true
+    },
+    "v6.controls": {
+      "changed_sections": [],
+      "equal": true
+    },
+    "v7.channels": {
+      "changed_sections": [],
+      "equal": true
+    },
+    "v7.operator": {
+      "changed_sections": [],
+      "equal": true
+    },
+    "v8": {
+      "changed_sections": [],
+      "equal": true
+    },
+    "v8.supplemental": {
+      "changed_sections": [],
+      "equal": true
+    }
+  },
+  "sender_turn_diagnostic": {
+    "v6": {
+      "cases": 240,
+      "cases_with_changed_observations": 1,
+      "extraction_changed": 0,
+      "intent_changed": 1,
+      "intent_shifts": {
+        "suspected_fraud_attempt -> reporting_fraud": 1
+      },
+      "observations_changed": 1,
+      "reason_changed": 1,
+      "reported_changed": 1,
+      "risk_changed": 0,
+      "termination_after": 0,
+      "termination_before": 0,
+      "termination_changed": 0,
+      "transaction_changed": 0,
+      "turns": 347
+    },
+    "v7": {
+      "cases": 200,
+      "cases_with_changed_observations": 1,
+      "extraction_changed": 0,
+      "intent_changed": 1,
+      "intent_shifts": {
+        "unclear -> verifying_legitimacy": 1
+      },
+      "observations_changed": 1,
+      "reason_changed": 1,
+      "reported_changed": 0,
+      "risk_changed": 0,
+      "termination_after": 0,
+      "termination_before": 0,
+      "termination_changed": 0,
+      "transaction_changed": 0,
+      "turns": 575
+    },
+    "v8": {
+      "cases": 200,
+      "cases_with_changed_observations": 0,
+      "extraction_changed": 0,
+      "intent_changed": 0,
+      "intent_shifts": {},
+      "observations_changed": 0,
+      "reason_changed": 0,
+      "reported_changed": 0,
+      "risk_changed": 0,
+      "termination_after": 0,
+      "termination_before": 0,
+      "termination_changed": 0,
+      "transaction_changed": 0,
+      "turns": 645
+    }
+  },
+  "trace_comparison": {
+    "v6": {
+      "changed_section_count": 0,
+      "equal": true
+    },
+    "v7.channels": {
+      "changed_attempts": 3,
+      "changed_cases": 1,
+      "changed_fields": "checklist only",
+      "changed_section_count": 1,
+      "equal": false,
+      "from_action": "await_more_context",
+      "to_action": "provide_verification_guidance"
+    },
+    "v7.operator": {
+      "changed_section_count": 0,
+      "equal": true
+    },
+    "v8.recovery": {
+      "changed_section_count": 0,
+      "equal": true
+    },
+    "v8.replay": {
+      "changed_section_count": 0,
+      "equal": true
+    }
+  }
+}
