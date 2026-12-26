@@ -1,0 +1,78 @@
+{
+  "version": "independent-2.0",
+  "checksum": "ddf5d78b5d5ac3d809fea29f683b655fa7926395bb46eb2eba6a25451918e447",
+  "n": 120,
+  "turns": 260,
+  "distributions": {
+    "channel": {
+      "telegram": 38,
+      "call": 43,
+      "api": 39
+    },
+    "language": {
+      "en": 58,
+      "hx": 33,
+      "hi": 29
+    },
+    "family": {
+      "quoted": 6,
+      "staff_to_bot": 5,
+      "commercial": 5,
+      "sparse": 12,
+      "bot_to_impersonator": 5,
+      "coercive": 5,
+      "genuine_support": 4,
+      "uncertain_incident": 6,
+      "finish": 5,
+      "fulfilment": 5,
+      "clarification": 6,
+      "rental": 5,
+      "incident": 6,
+      "relatives": 6,
+      "receipts": 5,
+      "reservations": 5,
+      "job": 5,
+      "investment": 5,
+      "routine_fees": 4,
+      "loan": 5,
+      "colleagues": 5,
+      "bot_to_support": 5
+    },
+    "interaction": {
+      "human": 73,
+      "mixed": 15,
+      "automated": 20,
+      "unknown": 12
+    },
+    "intent": {
+      "assistance": 30,
+      "legitimate": 48,
+      "ambiguous": 12,
+      "scam": 30
+    },
+    "completion": {
+      "open": 72,
+      "disconnect": 43,
+      "finish": 5
+    }
+  },
+  "overlap": {
+    "reference_strings": 8509,
+    "internal": {
+      "exact": [],
+      "near": []
+    },
+    "internal_turns": {
+      "exact": [],
+      "near": []
+    },
+    "external": {
+      "exact": [],
+      "near": []
+    },
+    "external_turns": {
+      "exact": [],
+      "near": []
+    }
+  }
+}

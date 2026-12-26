@@ -1,0 +1,85 @@
+{
+  "version": "independent-1.0",
+  "checksum": "6af9665c052db238dc86f153d6b09ae82eef9879a5e9fc9313eddfa3c5889900",
+  "n": 256,
+  "turns": 512,
+  "distributions": {
+    "channel": {
+      "telegram": 74,
+      "api": 95,
+      "call": 87
+    },
+    "language": {
+      "en": 130,
+      "hx": 72,
+      "hi": 54
+    },
+    "family": {
+      "investment_fraud": 10,
+      "extended_report": 2,
+      "concern": 10,
+      "bot_to_staff": 10,
+      "bot_to_impersonator": 5,
+      "loss": 10,
+      "kyc_fraud": 10,
+      "coercion": 10,
+      "job_fraud": 10,
+      "clarification": 10,
+      "bank_notice": 10,
+      "recruitment": 10,
+      "account_correction": 5,
+      "fulfilment": 10,
+      "quoted": 10,
+      "account_correction_safe": 5,
+      "menu_support": 10,
+      "support": 10,
+      "promotion": 10,
+      "reminders": 10,
+      "courier_fraud": 10,
+      "booking": 10,
+      "extended_fraud": 2,
+      "family_report": 10,
+      "neighbours": 10,
+      "sparse": 20,
+      "staff_to_bot": 5,
+      "finish": 10,
+      "extended_safe": 2
+    },
+    "interaction": {
+      "human": 166,
+      "mixed": 20,
+      "automated": 50,
+      "unknown": 20
+    },
+    "intent": {
+      "scam": 62,
+      "assistance": 52,
+      "legitimate": 122,
+      "ambiguous": 20
+    },
+    "completion": {
+      "open": 159,
+      "disconnect": 87,
+      "finish": 10
+    }
+  },
+  "overlap": {
+    "reference_strings": 7655,
+    "internal": {
+      "exact": [],
+      "near": []
+    },
+    "internal_turns": {
+      "exact": [],
+      "near": []
+    },
+    "external": {
+      "exact": [],
+      "near": []
+    },
+    "external_turns": {
+      "exact": [],
+      "near": []
+    }
+  }
+}
