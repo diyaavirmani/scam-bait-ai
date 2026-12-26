@@ -1,0 +1,109 @@
+{
+  "finalization": {
+    "closed": 10,
+    "current": 10,
+    "duplicates": 2,
+    "duplicates_matched": 2,
+    "matched": 9,
+    "preserved_references": 10,
+    "preserved_sources": 10,
+    "total": 10,
+    "totals_match": 9
+  },
+  "notes": [
+    "Previously seen V8 regression. Original scorer mode phase11 denotes the API version.",
+    "Product totals compare the original initial report analytics.totals directly with the sealed labels.",
+    "The unchanged original scorer treats finalization totals as unavailable.",
+    "Separate finalization replay used a store containing all ten final targets, their original sender messages and seeded open state. It generated each initial report and replayed twelve final and duplicate requests in order.",
+    "Reference checks compare the same pre/post active kind, value and message ID tuples plus saved source spans. Recovery uses the original isolated fixture with an additional observer for totals and references.",
+    "The supplemental checks do not change any original scores."
+  ],
+  "product_initial_totals": {
+    "all": {
+      "cases": 200,
+      "exact": 198,
+      "false_nonempty": 0,
+      "missing_nonempty": 1,
+      "present": 200
+    },
+    "corrected": {
+      "cases": 20,
+      "exact": 19,
+      "false_nonempty": 0,
+      "missing_nonempty": 1,
+      "present": 20
+    },
+    "empty": {
+      "cases": 122,
+      "exact": 122,
+      "false_nonempty": 0,
+      "missing_nonempty": 0,
+      "present": 122
+    },
+    "failed": {
+      "cases": 20,
+      "exact": 20,
+      "false_nonempty": 0,
+      "missing_nonempty": 0,
+      "present": 20
+    },
+    "multicurrency": {
+      "cases": 10,
+      "exact": 9,
+      "false_nonempty": 0,
+      "missing_nonempty": 0,
+      "present": 10
+    },
+    "negated": {
+      "cases": 20,
+      "exact": 20,
+      "false_nonempty": 0,
+      "missing_nonempty": 0,
+      "present": 20
+    },
+    "nonempty": {
+      "cases": 78,
+      "exact": 76,
+      "false_nonempty": 0,
+      "missing_nonempty": 1,
+      "present": 78
+    },
+    "paid": {
+      "cases": 25,
+      "exact": 25,
+      "false_nonempty": 0,
+      "missing_nonempty": 0,
+      "present": 25
+    },
+    "repeated": {
+      "cases": 20,
+      "exact": 19,
+      "false_nonempty": 0,
+      "missing_nonempty": 1,
+      "present": 20
+    },
+    "requested": {
+      "cases": 40,
+      "exact": 38,
+      "false_nonempty": 0,
+      "missing_nonempty": 1,
+      "present": 40
+    },
+    "reward": {
+      "cases": 15,
+      "exact": 15,
+      "false_nonempty": 0,
+      "missing_nonempty": 0,
+      "present": 15
+    }
+  },
+  "recovery_finalization": {
+    "exercised": 5,
+    "immediate_match": 4,
+    "recovered_match": 4,
+    "specified": 8,
+    "strict": 4,
+    "unsupported": 3
+  },
+  "revision": "8fc436662930099dd32044d641ffbb9b0c667402"
+}

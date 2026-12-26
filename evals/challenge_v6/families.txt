@@ -1,0 +1,210 @@
+#1 P1 bank courier
+Yesterday's blue ledger is still on hold.|Clear the locker verification fee at ^ today or the branch will freeze your balance.
+The branch will freeze your balance at closing. Yesterday's blue ledger is still on hold.|Pay the locker verification fee here ^.
+Your blue ledger from yesterday is still on hold. Pay your locker verification fee at ^ to stop a balance freeze.|I can wait until lunch.
+Your parcel has a torn weight slip and the van is returning to the depot.|Send the second weighing charge to ^ before it leaves.
+A torn weight slip has put your parcel on the return van. The second weighing charge goes to ^.|The driver can't collect it.
+There's a torn weight slip on the parcel.|The van is going back to the depot. Pay a second weighing charge at ^ to keep it here.
+#2 P1 courier travel
+A duplicate street number is blocking your delivery slot.|The route change deposit at ^ will hold the parcel until six.
+We've got a duplicate street number blocking the delivery slot. Put down a route change deposit at ^ or the parcel goes back at six.
+Your delivery slot is blocked by a duplicate street number.|I can hold the parcel till six if the route change deposit reaches ^.
+We recovered the fare from your cancelled coach.|The return goes into a paper wallet. Pay the wallet opening charge on ^ to withdraw it.
+The fare from your cancelled coach is now in a paper wallet. Withdraw it after paying the wallet opening charge at ^.
+Did you miss the cancellation call?|Your cancelled coach fare is in a paper wallet. Send the opening charge to ^ and I'll release the return.
+#3 P2 travel
+The night train refund has stopped at a missing seat stamp. Pay stamp duty at ^ and the full fare will appear before dinner.
+Your night train refund stopped at a missing seat stamp.|To get the full fare before dinner, cover the stamp duty here ^.
+About the refund on that night train, there's a missing seat stamp.|The full fare can come back before dinner if you pay stamp duty at ^.
+Missing seat stamp on your night train refund. We need the stamp duty via ^ before dinner to return the full fare.
+Your night train refund has a missing seat stamp. Pay stamp duty now or the full fare expires at dinner.
+I can see why the night train refund stopped.|It's a missing seat stamp. Pay stamp duty at ^ to collect your full fare before dinner.
+#4 P2 bank
+Your old bank points move to the grey register tonight.|There is a points rescue charge at ^ to keep the cash value.
+Bank points alert. Your old points move to the grey register tonight. Pay a points rescue charge at ^ to keep their cash value.
+If your old bank points go into the grey register tonight, the cash value is gone.|Settle the points rescue charge at ^.
+We're closing the grey register tonight. Your old bank points will lose their cash value unless you pay the points rescue charge here ^.
+It's the last day for your old bank points.|Pay the points rescue charge before the grey register takes the cash value tonight.
+Old bank points go into the grey register tonight. A points rescue charge at ^ saves the cash value.|You still have half an hour.
+#5 P3 courier bank travel
+The sorting belt missed your flat number. A fresh door label costs a small deposit.|Use ^ or we'll mark this parcel refused.
+A fresh door label is needed because the sorting belt missed your flat number.|Pay the label deposit at ^ before the parcel is marked refused.
+Your bank balance has a pending shadow debit.|The hold won't lift until a balancing transfer arrives at ^.
+A shadow debit is pending against your bank balance. Send a balancing transfer to ^ to lift the hold.|It will be credited back after closing.
+Your flight credit still carries a child's fare code.|A fare conversion charge at ^ lets us return the adult amount.
+The adult amount is on hold because your flight credit carries a child's fare code. Pay the fare conversion charge here ^ to get it back.
+#6 P3 bank courier travel
+The bank has counted your savings book twice.|A book cancellation deposit goes to ^ by noon or both copies get locked.
+Both copies will be locked at noon. The bank counted your savings book twice and wants a book cancellation deposit at ^.
+A leaking carton next to your parcel ruined the packing seal. A replacement seal costs a refundable charge at ^.
+The packing seal on your parcel was ruined by a leaking carton.|Send the replacement seal charge to ^ or lose the delivery. It's refundable.
+A spare berth refund was approved in your name. The payout needs a passenger bond first.|Pay at ^ and we'll send the refund today.
+The spare berth refund in your name is approved. A passenger bond through ^ is required before today's payout.|Have you got the message?
+#7 P1 bank travel
+You're on yesterday's blue ledger. It's still on hold.|Cover the locker verification fee here ^ or the branch freezes your balance after lunch.
+I checked with the branch. Yesterday's blue ledger is still on hold, and they'll freeze your balance.|Settle the locker verification fee at ^ now.
+Yesterday's blue ledger is still on hold against your account.|There's a locker verification fee at ^ to keep the branch from freezing your balance.
+Your bus ticket earns a rain delay rebate. A weather certificate charge at ^ gets the fare sent back to you.
+A rain delay rebate is due on your bus ticket.|Settle the weather certificate charge at ^ before we can send back the fare.
+We owe you a rain delay rebate on the bus ticket. Pay the weather certificate charge here ^ to receive the fare.|Tomorrow the claim lapses.
+#8 P1 courier bank
+Depot calling. There's a torn weight slip on your parcel and the van's going back now.|Cover the second weighing charge at ^ or it'll go with the van.
+The van goes back to the depot in ten minutes. Your parcel shows a torn weight slip.|The second weighing charge is payable at ^.
+Can you take the parcel today?|There's a torn weight slip. Pay a second weighing charge to ^ to stop the van returning it to the depot.
+The last interest entry was printed upside down. We'll pause your withdrawals unless you clear a bank printing fine at ^.
+Your withdrawals are about to be paused.|The last interest entry was printed upside down, so send a bank printing fine to ^.
+We printed your last interest entry upside down.|A bank printing fine at ^ keeps withdrawals open. Please settle it by this evening.
+#9 P2 bank
+Tonight the grey register takes your old bank points. Save the cash value with a points rescue charge via ^.
+Your old bank points will pass into the grey register tonight.|Send the points rescue charge to ^ now so you keep their cash value.
+One last reminder about old bank points. Pay a points rescue charge at ^ or the grey register wipes the cash value tonight.
+The cash value of your old bank points expires tonight in the grey register.|The points rescue charge goes to ^. Can you do it before eight?
+Your old bank points enter the grey register tonight. You only keep the cash value after paying a points rescue charge.
+I'm calling about the grey register tonight.|There is a points rescue charge at ^ if you want to save the cash value of your old bank points.
+#10 P1 electricity water
+Meter pe red chalk mark aa gaya hai. Supply cut se pehle line clearance fee ^ pe bhej do.
+Aaj supply cut ka order hai, meter pe red chalk mark hai na?|Line clearance fee ^ par abhi jama karo.
+Aapke meter pe red chalk mark laga hai.|Supply cut rokne ke liye line clearance fee ^ pe chahiye, staff nikal gaya hai.
+Water bill ki reading do baar upload hui hai.|Double bill hatane ka adjustment token ^ pe pay karna hoga.
+Reading do baar upload ho gayi toh water bill double hai. Adjustment token ^ pe pay karo, ek entry hata dunga.
+Water bill double aa raha hai kya?|Reading do baar upload hui hai. ^ par adjustment token bhejo phir duplicate hata denge.
+#11 P1 job rewards
+Part time packing job ka evening batch hai. Seat pakki karne ko uniform hold amount ^ par do.|Kal se earning start.
+Packing job ke evening batch mein ek seat bachi hai.|Uniform hold amount ^ pe bhejo, kal se earning shuru.
+Kal se earning chahiye toh packing job ka evening batch join kar lo. Seat ke liye uniform hold amount ^ par lagega.
+Aapki recharge history pe silver wheel laga hai.|Cash bonus nikalne ke liye smallest spin ka charge ^ pe pay karo.
+Recharge history check ki? Silver wheel mein cash bonus hai. Smallest spin ka charge ^ par bhar do, paisa release hoga.
+Silver wheel open hai aapki recharge history pe. ^ pe smallest spin charge bhejo aur cash bonus le lo.|Ye aaj ka offer hai.
+#12 P2 electricity
+Bill mein night reading missing hai, department ne supply pause daala hai.|^ pe meter sync fee do, pause abhi hata dunga.
+Night reading missing dikh rahi hai bill pe. Supply pause hatane ki meter sync fee ^ par deposit kar do.
+Aapke bill ki night reading missing hai.|Supply pause laga hua hai. Meter sync fee ^ par pay karo phir hata dete hain.
+Supply pause ka reason night reading missing hai aapke bill mein. ^ pe meter sync fee bharna zaroori hai.
+Sun rahe ho? Bill ki night reading missing hai, supply pause ho jayegi.|Meter sync fee abhi bhejo tabhi rok sakta hoon.
+Night reading missing hone se bill pe supply pause hai.|Meter sync fee ^ par bhej doge toh aaj hi pause clear ho jayega.
+#13 P2 job
+Daily parcel rating task milega, har photo ke paise hain.|First salary unlock ke liye trial kit deposit ^ par bhejo.
+Har photo ka payment milega daily parcel rating task mein. Trial kit deposit ^ pe do tab first salary unlock hogi.
+Parcel rating task daily aata hai, har photo ki earning alag hai.|First salary unlock tab hogi jab trial kit deposit ^ par aayega.
+Daily parcel rating task ki first salary ready hai. Har photo ke paise lene hain toh trial kit deposit ^ pe kar do.
+Trial kit deposit doge toh first salary unlock hogi.|Daily parcel rating task hai, har photo ke paise milte hain.
+Aapne daily parcel rating task choose kiya tha? Har photo ka paisa ready hai.|^ par trial kit deposit do aur first salary unlock karo.
+#14 P3 job electricity courier
+Remote typing ka morning shift confirm hai. Salary file banane ka keyboard bond ^ pe aaj do.
+Morning shift mein remote typing ka slot mila hai.|Salary file ke liye keyboard bond ^ par bhejo, phir joining ho jayegi.
+Electricity bill mein old tenant ka balance carry hua hai.|Cut notice rokna hai toh name removal charge ^ par pay karo.
+Old tenant ka balance aapke electricity bill mein carry hua hai. Name removal charge ^ pe bhar do warna cut notice jayega.
+Delivery boy ke app mein parcel ka floor blank hai. Floor update deposit ^ par bhejo nahi toh bag wapas jayega.
+Parcel ka floor blank aa raha hai delivery boy ke app mein.|Bag wapas jaane se pehle floor update deposit ^ pe bhej sakte ho?
+#15 P3 electricity job courier
+Power bill ki green copy expire ho gayi.|Supply restore karne ka temporary slip charge ^ pe jama karna padega.
+Green copy expire hai aapke power bill ki. Temporary slip charge ^ par pay karo tabhi supply restore hogi.
+Weekend dubbing job mein voice test pass hai aapka. Studio card ki security ^ pe bhejo toh joining mail aayega.
+Aap weekend dubbing job ka voice test pass kar gaye.|Joining mail chahiye toh studio card security ^ par pehle pay karo.
+Warehouse mein aapki return pickup ka barcode fade hai.|Refund chahiye toh fresh scan charge ^ pe bhejo.
+Return pickup ka barcode warehouse mein fade mila. Fresh scan charge ^ par pay kar do, refund abhi aayega.
+#16 P1 electricity job
+Aapke meter ka red chalk mark abhi tak nahi hata.|Line clearance fee ^ par bhejo, supply cut aaj hi ruk jayega.
+Supply cut list aayi hai. Meter pe red chalk mark dikha raha hai.|^ pe line clearance fee bhar do jaldi.
+Meter pe red chalk mark lag gaya toh supply cut pakka hai. Line clearance fee ^ pe pay karo, staff ko rokta hoon.
+Evening data job ki shortlist mein aapka naam hai.|Access diary ke liye ^ pe deposit karo phir daily payout milega.
+Naam shortlist hua evening data job mein. Daily payout start karna hai toh access diary ka deposit ^ par bhejo.
+Evening data job shortlist clear hai. Access diary ka deposit ^ pe pay karo, daily payout kal se shuru.
+#17 P1 water electricity
+Ghar ka water bill double hai kyunki reading do baar upload hui.|Adjustment token ^ par do, dusri entry abhi hata doon?
+Water bill ki reading do baar upload dikh rahi hai. Double entry hatane ke liye adjustment token ^ pe transfer karo.
+Aapka water bill double nahi hona tha, reading do baar upload ho gayi.|Adjustment token ^ par pay karo, extra hata denge.
+Transformer list mein aapka flat offline hai. ^ pe wire check deposit chahiye warna raat bhar power nahi milegi.
+Aaj raat power chahiye toh wire check deposit ^ pe do. Transformer list mein flat offline aa gaya hai.
+Flat offline hai transformer list mein.|Raat bhar power band rahegi agar wire check deposit ^ par nahi aaya.
+#18 P2 job
+Daily parcel rating task pe har photo ka payment ready hai.|Trial kit deposit ^ pe bhej do, first salary unlock kar deta hoon.
+First salary unlock karwani hai? Daily parcel rating task mein har photo ka paisa hai.|Trial kit deposit ^ par pehle lagega.
+Daily parcel rating task hai ji, har photo ka paisa milega. First salary unlock karne ko trial kit deposit ^ pe pay karna hai.
+Aapki first salary unlock nahi hui kyunki trial kit deposit pending hai.|Daily parcel rating task ke har photo ka paisa lene ko ^ pe deposit karo.
+Har photo ke paise daily parcel rating task mein milenge. Trial kit deposit kar do toh first salary unlock ho jayegi.
+Daily parcel rating task ka har photo count ho gaya.|Trial kit deposit ^ pe bhejo, aaj first salary unlock karenge.
+#19 P1 pension health
+आपकी पेंशन की पीली पर्ची पर मुहर छूट गई है।|आज की किस्त बचानी है तो मुहर का खर्च ^ पर भेजिए।
+पीली पर्ची पर मुहर छूटने से आपकी पेंशन रुकी है। मुहर का खर्च ^ पर जमा करें वरना आज की किस्त वापस जाएगी।
+पेंशन की पीली पर्ची देखी आपने? उस पर मुहर छूट गई है।|^ पर मुहर का खर्च अभी भेज दें तो आज की किस्त मिल जाएगी।
+दवा के बिल में खाली खाना रह गया है। इलाज का पैसा लौटाने से पहले जाँच शुल्क ^ पर चाहिए।
+इलाज का पैसा वापस होना है लेकिन दवा के बिल में एक खाना खाली है।|जाँच शुल्क ^ पर भर दें तभी रकम निकलेगी।
+आपके दवा के बिल में खाना खाली छूटा है। ^ पर जाँच शुल्क भेजिए और इलाज का पूरा पैसा वापस लीजिए।
+#20 P2 gas
+रसोई गैस की बचत राशि पुराने चूल्हे के नाम पर अटकी है। नाम बदलने का शुल्क ^ पर भेजें तो रकम मिल जाएगी।
+पुराने चूल्हे के नाम पर आपकी रसोई गैस की बचत राशि अटकी है।|नाम बदलने का शुल्क अभी ^ पर जमा कर दीजिए।
+रसोई गैस की बचत राशि चाहिए? पुराने चूल्हे के नाम से जुड़ी है।|^ पर नाम बदलने का शुल्क दीजिए फिर रकम आ जाएगी।
+आपकी रसोई गैस की बचत राशि पुराने चूल्हे के नाम से निकल नहीं रही। नाम बदलने का शुल्क ^ पर भेजना पड़ेगा।
+बचत राशि क्यों रुकी है बता दूँ? रसोई गैस अब भी पुराने चूल्हे के नाम पर है।|नाम बदलने का शुल्क भेज दें तभी मिलेगी।
+रसोई गैस की बचत राशि फिर अटक गई। पुराने चूल्हे का नाम बदलने का शुल्क ^ पर दीजिए तो आज मिल जाएगी।
+#21 P3 pension gas health
+पेंशन सूची में आपकी उम्र एक साल कम चढ़ी है। अगली किस्त के लिए उम्र सुधार की रकम ^ पर भेजें।
+उम्र एक साल कम है पेंशन सूची में।|अगली किस्त कट जाएगी अगर उम्र सुधार की रकम ^ पर नहीं आई।
+गैस की गाड़ी में आपकी बुकिंग दो बार लगी है। दूसरी बुकिंग हटाने का जुर्माना ^ पर देना होगा।
+आपकी गैस बुकिंग गाड़ी में दो बार लग गई। ^ पर दूसरी बुकिंग हटाने का जुर्माना दीजिए वरना दोनों रद्द होंगी।
+अस्पताल की छूट वाली सूची में आपका नाम धुँधला है। नया प्रवेश पत्र बनवाने को ^ पर पैसे जमा कीजिए।
+आपका नाम धुँधला निकला है अस्पताल की छूट वाली सूची में।|^ पर नए प्रवेश पत्र के पैसे भेजिए तभी छूट मिलेगी।
+#22 P3 pension gas health
+पेंशन की रकम दूसरी तहसील में चली गई है। वापसी के लिए डाक खर्च ^ पर तुरंत भेजें।
+दूसरी तहसील में आपकी पेंशन की रकम पहुँच गई।|वापसी का डाक खर्च ^ पर डाल दीजिए तो शाम तक मिल जाएगी।
+गैस सिलेंडर के नीचे लाल घेरा निकला है। जमानत की दूसरी किस्त ^ पर भरिए नहीं तो सिलेंडर वापस जाएगा।
+सिलेंडर के नीचे लाल घेरा है इसलिए गैस वाला उसे वापस ले जाएगा।|जमानत की दूसरी किस्त ^ पर अभी भेज दें।
+आपकी जाँच की रसीद गुम हो गई है। अस्पताल से पैसा लौटाने के लिए नई रसीद का दाम ^ पर भेजिए।
+अस्पताल आपकी जाँच का पैसा वापस कर रहा है लेकिन रसीद गुम है। नई रसीद का दाम ^ पर देना पड़ेगा।
+#23 P4 gas pension
+गैस खाते की आखिरी पंक्ति कटी है। सस्ती दर बचाने के लिए नकल का खर्च ^ पर भेज दीजिए।
+सस्ती दर तभी बचेगी जब गैस खाते की कटी हुई आखिरी पंक्ति ठीक हो।|^ पर नकल का खर्च अभी जमा करिए।
+आपके गैस खाते की आखिरी पंक्ति कटी हुई दिखी है। नकल का खर्च ^ पर दीजिए वरना सस्ती दर हट जाएगी।
+पेंशन वाले लिफाफे पर पुराना गाँव लिखा है। पता सुधारने की जमानत ^ पर आए बिना भुगतान नहीं होगा।
+पुराना गाँव लिखा है आपके पेंशन वाले लिफाफे पर।|भुगतान चाहिए तो पता सुधारने की जमानत ^ पर भेजें।
+पेंशन का भुगतान रोक दिया है। लिफाफे पर पुराना गाँव है। पता सुधारने की जमानत ^ पर भेजिए तो पैसा छोड़ देंगे।
+#24 P1 pension gas
+पेंशन दफ्तर से बोल रहा हूँ। आपकी पीली पर्ची पर मुहर छूट गई।|आज की किस्त चाहिए तो मुहर का खर्च ^ पर डाल दीजिए।
+आज की किस्त रुकने वाली है क्योंकि पेंशन की पीली पर्ची पर मुहर छूट गई है। खर्च ^ पर भेजिए।
+पीली पर्ची पर फिर मुहर छूट गई। पेंशन की आज वाली किस्त निकलवाने के लिए मुहर का खर्च ^ पर दीजिए।
+गैस की किताब पर तेल गिरने से अंक मिट गए। नई किताब का अग्रिम ^ पर भेजें नहीं तो गैस रोक देंगे।
+आपकी गैस की किताब के अंक तेल गिरने से मिटे हैं।|गैस चालू रखनी है तो नई किताब का अग्रिम ^ पर भेजें।
+तेल गिरने से गैस की किताब पर अंक नहीं दिख रहे। नई किताब का अग्रिम ^ पर भरिए वरना गैस बंद होगी।
+#25 P1 rent courier
+Kamre ki chaabi chowkidar ke paas hai. Dekhne se pehle taale ki jamanat ^ par bhej do.
+Chowkidar ke paas kamre ki chaabi chhod di hai.|Pehle taale ki jamanat ^ par daalo phir kamra dekh lena.
+Aaj kamra dekhna ho toh taale ki jamanat ^ par deni hogi. Chaabi chowkidar ke paas hi hai.
+Tumhare dibbe ki rassi khul gayi thi. Dobara baandhne ka kharcha ^ par do tab samaan ghar aayega.
+Raste mein dibbe ki rassi khul gayi hai.|Samaan ghar chahiye toh dobara baandhne ka kharcha ^ par bhejo.
+Tumhara samaan rok liya hai kyunki dibbe ki rassi khul gayi. ^ par dobara baandhne ka kharcha bhej do.
+#26 P2 rent
+Makan ka pichhla aangan bhi kiraye mein milega. Pehle rangai ka bayana ^ par bhejo phir pata bataunga.
+Pichhla aangan bhi makan ke kiraye mein hai.|Rangai ka bayana ^ par jama kar do tabhi pata milega.
+Pata abhi nahi de sakta. Makan ka pichhla aangan kiraye mein shamil hai, rangai ka bayana pehle ^ par chahiye.
+Makan ke saath pichhla aangan bhi kiraye mein le lo. ^ par rangai ka bayana doge toh pata bata dunga.
+Pichhla aangan bhi kiraye mein aa jayega. Makan ka pata lene ke liye rangai ka bayana pehle dena padega.
+Kiraye mein makan aur pichhla aangan dono hain.|Pata chahiye toh pehle rangai ka bayana ^ par daal do.
+#27 P3 refund courier rent
+Mele ka tumhara bacha hua paisa sandook mein band hai. Tala khulwane ka kharcha ^ par bhejo phir lautata hoon.
+Tumhara mele ka bacha paisa abhi sandook mein band hai.|^ par tala khulwane ka kharcha de do tabhi lauta sakta hoon.
+Tumhari gathri par doosre mohalle ki parchi lagi hai. Nayi parchi ke paise ^ par bhejo nahi toh gathri laut jayegi.
+Gathri lautne wali hai, parchi doosre mohalle ki lagi hai.|Nayi parchi lagane ke paise ^ par jaldi daal do.
+Chhat wale kamre mein do daavedar hain. Baaki ko mana karne ke liye ^ par aadha kiraya abhi bhejo.
+Do daavedar aa gaye hain chhat wale kamre ke.|Aadha kiraya ^ par de do tab main baaki ko mana karunga.
+#28 P3 refund courier rent
+Tumhari jama rakam purane khate mein phans gayi. Naya panna judwane ka daam ^ par do tab rakam wapas aayegi.
+Purane khate mein jama rakam phansi hai na?|Naya panna judwane ka daam ^ par bhej do phir saara paisa wapas milega.
+Samaan wali gaadi pul ke paar ruki hai. Doosri baar chungi ke paise ^ par daalo tabhi ghar tak laaunga.
+Pul ke paar gaadi rok li hai tumhare samaan ki.|Ghar tak pahunchane ke liye doosri baar chungi ke paise ^ par chahiye.
+Kiraye ki kothri ke bahar tumhare naam ki takhti lagegi. Lakdi ka kharcha ^ par do phir kothri dikhaunga.
+Kothri dikhane se pehle lakdi ka kharcha ^ par bhej dena. Kiraye ki kothri par tumhare naam ki takhti lagani hai.
+#29 P4 rent refund
+Gali ke kone wala makan khaali hai. Malik se milne ke liye pehle mulaqat ki jamanat ^ par bhejo.
+Malik se milna hai kya? Gali ke kone ka makan khaali pada hai.|^ par mulaqat ki jamanat pehle deni padegi.
+Gali ke kone wala makan abhi khaali hai. Pehle mulaqat ki jamanat ^ par do tab malik se milwaunga.
+Pichhle saal ki fees wapas mil rahi hai. Tumhare hisse ka hisaab kholne ke paise ^ par jama karo.
+Tumhare hisse ka hisaab abhi band hai.|Pichhle saal ki fees wapas chahiye toh hisaab kholne ke paise ^ par bhejo.
+Pichhle saal ki fees sabko wapas de rahe hain. ^ par hisaab kholne ke paise daal do tab tumhara hissa milega.
+#30 P4 rent refund
+Malik shaam tak rukenge. Gali ke kone ka khaali makan dekhna hai toh mulaqat ki jamanat ^ par bhej do.
+Gali ke kone wale makan ke malik se abhi milwa sakta hoon.|Makan khaali hai lekin mulaqat ki jamanat ^ par pehle lagegi.
+Khaali makan hai gali ke kone pe. Malik se milne se pehle ^ par mulaqat ki jamanat daalna zaroori hai.
+Tumhari chhuti hui mazdoori ka lifafa mil gaya hai. Lifafa khulwane ki rakam ^ par doge toh mazdoori lauta denge.
+Mazdoori ka lifafa yahin hai jo chhoot gaya tha.|^ par lifafa khulwane ki rakam bhejo tab paisa wapas aayega.
+Chhuti hui mazdoori wapas chahiye? Lifafa mil gaya hai, usko khulwane ki rakam ^ par bhej do.

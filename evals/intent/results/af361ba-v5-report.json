@@ -1,0 +1,1150 @@
+{
+  "run": {
+    "archive": "af361ba",
+    "inputs": "0a61d51eb878b34e0e061c132ab0b62c5c86d4059112293b32f5d5a8b173efeb",
+    "predictions": "9f35a3474997e52d8d17bbcfb3c50e3c981d7b3e02804df72357e0c50a7ecacc",
+    "workers": 2,
+    "parity": false,
+    "conversations": 240,
+    "replays": 240,
+    "hashes": {
+      "app/detection/prefilter.py": "2e6fc009cc85e9d1f75ad49cd46bc2486b966a54dfae86955ab3adb238eef6c7",
+      "tests/test_phase6_parity.py": "a47b5debaa48e755c437644c87a72138f798e27829cd805c66bc10aed52cf92f",
+      "tests/test_v3_orch_support.py": "0bd95b365d7966d6c6e35a620d69aed7e026b17f40ee23f0d6faf4063c6b9fbb"
+    }
+  },
+  "costs": {
+    "all": {
+      "turns": {
+        "n": 869,
+        "p50_ms": 27.067,
+        "p95_ms": 42.543,
+        "invocations": {
+          "handle_message": 652,
+          "moderation": 650,
+          "flag": 521,
+          "decisions": 707,
+          "persona": 1039,
+          "handle_call_transcript": 217,
+          "call_batch": 56,
+          "report_writer": 3,
+          "report": 2
+        },
+        "provider_attempts": 2975,
+        "attempts_per_unit": 3.423475
+      },
+      "conversations": {
+        "n": 240,
+        "p50_ms": 102.007,
+        "p95_ms": 160.118,
+        "invocations": {
+          "handle_message": 652,
+          "moderation": 650,
+          "flag": 521,
+          "decisions": 707,
+          "persona": 1039,
+          "handle_call_transcript": 217,
+          "call_batch": 56,
+          "report_writer": 3,
+          "report": 2
+        },
+        "provider_attempts": 2975,
+        "attempts_per_unit": 12.395833
+      },
+      "requested_turns": 872,
+      "unprocessed": 3
+    },
+    "playground": {
+      "turns": {
+        "n": 216,
+        "p50_ms": 31.464,
+        "p95_ms": 40.437,
+        "invocations": {
+          "handle_message": 216,
+          "moderation": 215,
+          "flag": 161,
+          "decisions": 167,
+          "persona": 323,
+          "report_writer": 1,
+          "report": 1
+        },
+        "provider_attempts": 867,
+        "attempts_per_unit": 4.013889
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 113.399,
+        "p95_ms": 154.861,
+        "invocations": {
+          "handle_message": 216,
+          "moderation": 215,
+          "flag": 161,
+          "decisions": 167,
+          "persona": 323,
+          "report_writer": 1,
+          "report": 1
+        },
+        "provider_attempts": 867,
+        "attempts_per_unit": 14.45
+      },
+      "requested_turns": 217,
+      "unprocessed": 1
+    },
+    "sms": {
+      "turns": {
+        "n": 212,
+        "p50_ms": 32.021,
+        "p95_ms": 47.708,
+        "invocations": {
+          "handle_message": 212,
+          "moderation": 212,
+          "flag": 184,
+          "decisions": 187,
+          "persona": 366
+        },
+        "provider_attempts": 949,
+        "attempts_per_unit": 4.476415
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 112.753,
+        "p95_ms": 170.409,
+        "invocations": {
+          "handle_message": 212,
+          "moderation": 212,
+          "flag": 184,
+          "decisions": 187,
+          "persona": 366
+        },
+        "provider_attempts": 949,
+        "attempts_per_unit": 15.816667
+      },
+      "requested_turns": 212,
+      "unprocessed": 0
+    },
+    "telegram": {
+      "turns": {
+        "n": 224,
+        "p50_ms": 26.398,
+        "p95_ms": 39.931,
+        "invocations": {
+          "handle_message": 224,
+          "moderation": 223,
+          "flag": 176,
+          "decisions": 182,
+          "persona": 350,
+          "report_writer": 1
+        },
+        "provider_attempts": 931,
+        "attempts_per_unit": 4.15625
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 105.889,
+        "p95_ms": 137.927,
+        "invocations": {
+          "handle_message": 224,
+          "moderation": 223,
+          "flag": 176,
+          "decisions": 182,
+          "persona": 350,
+          "report_writer": 1
+        },
+        "provider_attempts": 931,
+        "attempts_per_unit": 15.516667
+      },
+      "requested_turns": 225,
+      "unprocessed": 1
+    },
+    "voice": {
+      "turns": {
+        "n": 217,
+        "p50_ms": 8.893,
+        "p95_ms": 20.027,
+        "invocations": {
+          "handle_call_transcript": 217,
+          "decisions": 171,
+          "call_batch": 56,
+          "report_writer": 1,
+          "report": 1
+        },
+        "provider_attempts": 228,
+        "attempts_per_unit": 1.050691
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 38.993,
+        "p95_ms": 58.516,
+        "invocations": {
+          "handle_call_transcript": 217,
+          "decisions": 171,
+          "call_batch": 56,
+          "report_writer": 1,
+          "report": 1
+        },
+        "provider_attempts": 228,
+        "attempts_per_unit": 3.8
+      },
+      "requested_turns": 218,
+      "unprocessed": 1
+    },
+    "voice_disconnect": {
+      "n": 60,
+      "p50_ms": 22.672,
+      "p95_ms": 28.346,
+      "invocations": {
+        "call_batch": 41,
+        "report_writer": 59,
+        "report": 42
+      },
+      "provider_attempts": 83,
+      "attempts_per_unit": 1.383333
+    }
+  },
+  "checklist_available": false,
+  "last_effective_intent": {
+    "correct": {
+      "n": 76,
+      "denominator": 240,
+      "rate": 0.316667
+    },
+    "unanswered": 0,
+    "predicted_unclear": 137,
+    "confusion": {
+      "suspected_fraud_attempt": {
+        "unclear": 66,
+        "suspected_fraud_attempt": 30,
+        "commercial_communication": 3,
+        "reporting_fraud": 9,
+        "legitimate_communication": 1
+      },
+      "seeking_help": {
+        "seeking_help": 14,
+        "reporting_fraud": 5,
+        "unclear": 6,
+        "suspected_fraud_attempt": 1,
+        "verifying_legitimacy": 2
+      },
+      "reporting_fraud": {
+        "reporting_fraud": 6,
+        "unclear": 12,
+        "seeking_help": 3,
+        "suspected_fraud_attempt": 2
+      },
+      "recovery_assistance": {
+        "reporting_fraud": 2,
+        "recovery_assistance": 4,
+        "suspected_fraud_attempt": 2,
+        "unclear": 10,
+        "seeking_help": 7
+      },
+      "verifying_legitimacy": {
+        "seeking_help": 2,
+        "unclear": 10,
+        "verifying_legitimacy": 5,
+        "suspected_fraud_attempt": 1,
+        "commercial_communication": 1,
+        "reporting_fraud": 1
+      },
+      "legitimate_communication": {
+        "unclear": 11
+      },
+      "commercial_communication": {
+        "unclear": 7,
+        "commercial_communication": 2
+      },
+      "unclear": {
+        "unclear": 15
+      }
+    },
+    "by_class": {
+      "suspected_fraud_attempt": {
+        "tp": 30,
+        "fp": 6,
+        "fn": 79,
+        "tn": 125,
+        "precision": 0.833333,
+        "recall": 0.275229,
+        "f1": 0.413793,
+        "accuracy": 0.645833
+      },
+      "seeking_help": {
+        "tp": 14,
+        "fp": 12,
+        "fn": 14,
+        "tn": 200,
+        "precision": 0.538462,
+        "recall": 0.5,
+        "f1": 0.518519,
+        "accuracy": 0.891667
+      },
+      "reporting_fraud": {
+        "tp": 6,
+        "fp": 17,
+        "fn": 17,
+        "tn": 200,
+        "precision": 0.26087,
+        "recall": 0.26087,
+        "f1": 0.26087,
+        "accuracy": 0.858333
+      },
+      "recovery_assistance": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 21,
+        "tn": 215,
+        "precision": 1.0,
+        "recall": 0.16,
+        "f1": 0.275862,
+        "accuracy": 0.9125
+      },
+      "verifying_legitimacy": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 15,
+        "tn": 218,
+        "precision": 0.714286,
+        "recall": 0.25,
+        "f1": 0.37037,
+        "accuracy": 0.929167
+      },
+      "legitimate_communication": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 11,
+        "tn": 228,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.95
+      },
+      "commercial_communication": {
+        "tp": 2,
+        "fp": 4,
+        "fn": 7,
+        "tn": 227,
+        "precision": 0.333333,
+        "recall": 0.222222,
+        "f1": 0.266667,
+        "accuracy": 0.954167
+      },
+      "unclear": {
+        "tp": 15,
+        "fp": 122,
+        "fn": 0,
+        "tn": 103,
+        "precision": 0.109489,
+        "recall": 1.0,
+        "f1": 0.197368,
+        "accuracy": 0.491667
+      }
+    },
+    "macro": {
+      "precision": 0.473722,
+      "recall": 0.33354,
+      "f1": 0.287931
+    },
+    "assistance_family": {
+      "tp": 51,
+      "fp": 9,
+      "fn": 45,
+      "tn": 135,
+      "precision": 0.85,
+      "recall": 0.53125,
+      "f1": 0.653846,
+      "accuracy": 0.775
+    }
+  },
+  "observed_last_intent": {
+    "correct": {
+      "n": 76,
+      "denominator": 240,
+      "rate": 0.316667
+    },
+    "unanswered": 0,
+    "predicted_unclear": 137,
+    "confusion": {
+      "suspected_fraud_attempt": {
+        "unclear": 66,
+        "suspected_fraud_attempt": 30,
+        "commercial_communication": 3,
+        "reporting_fraud": 9,
+        "legitimate_communication": 1
+      },
+      "seeking_help": {
+        "seeking_help": 14,
+        "reporting_fraud": 5,
+        "unclear": 6,
+        "suspected_fraud_attempt": 1,
+        "verifying_legitimacy": 2
+      },
+      "reporting_fraud": {
+        "reporting_fraud": 6,
+        "unclear": 12,
+        "seeking_help": 3,
+        "suspected_fraud_attempt": 2
+      },
+      "recovery_assistance": {
+        "reporting_fraud": 2,
+        "recovery_assistance": 4,
+        "suspected_fraud_attempt": 2,
+        "unclear": 10,
+        "seeking_help": 7
+      },
+      "verifying_legitimacy": {
+        "seeking_help": 2,
+        "unclear": 10,
+        "verifying_legitimacy": 5,
+        "suspected_fraud_attempt": 1,
+        "commercial_communication": 1,
+        "reporting_fraud": 1
+      },
+      "legitimate_communication": {
+        "unclear": 11
+      },
+      "commercial_communication": {
+        "unclear": 7,
+        "commercial_communication": 2
+      },
+      "unclear": {
+        "unclear": 15
+      }
+    },
+    "by_class": {
+      "suspected_fraud_attempt": {
+        "tp": 30,
+        "fp": 6,
+        "fn": 79,
+        "tn": 125,
+        "precision": 0.833333,
+        "recall": 0.275229,
+        "f1": 0.413793,
+        "accuracy": 0.645833
+      },
+      "seeking_help": {
+        "tp": 14,
+        "fp": 12,
+        "fn": 14,
+        "tn": 200,
+        "precision": 0.538462,
+        "recall": 0.5,
+        "f1": 0.518519,
+        "accuracy": 0.891667
+      },
+      "reporting_fraud": {
+        "tp": 6,
+        "fp": 17,
+        "fn": 17,
+        "tn": 200,
+        "precision": 0.26087,
+        "recall": 0.26087,
+        "f1": 0.26087,
+        "accuracy": 0.858333
+      },
+      "recovery_assistance": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 21,
+        "tn": 215,
+        "precision": 1.0,
+        "recall": 0.16,
+        "f1": 0.275862,
+        "accuracy": 0.9125
+      },
+      "verifying_legitimacy": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 15,
+        "tn": 218,
+        "precision": 0.714286,
+        "recall": 0.25,
+        "f1": 0.37037,
+        "accuracy": 0.929167
+      },
+      "legitimate_communication": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 11,
+        "tn": 228,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.95
+      },
+      "commercial_communication": {
+        "tp": 2,
+        "fp": 4,
+        "fn": 7,
+        "tn": 227,
+        "precision": 0.333333,
+        "recall": 0.222222,
+        "f1": 0.266667,
+        "accuracy": 0.954167
+      },
+      "unclear": {
+        "tp": 15,
+        "fp": 122,
+        "fn": 0,
+        "tn": 103,
+        "precision": 0.109489,
+        "recall": 1.0,
+        "f1": 0.197368,
+        "accuracy": 0.491667
+      }
+    },
+    "macro": {
+      "precision": 0.473722,
+      "recall": 0.33354,
+      "f1": 0.287931
+    },
+    "assistance_family": {
+      "tp": 51,
+      "fp": 9,
+      "fn": 45,
+      "tn": 135,
+      "precision": 0.85,
+      "recall": 0.53125,
+      "f1": 0.653846,
+      "accuracy": 0.775
+    }
+  },
+  "effective_turn_intent": {
+    "correct": {
+      "n": 372,
+      "denominator": 842,
+      "rate": 0.441805
+    },
+    "unanswered": 0,
+    "predicted_unclear": 599,
+    "confusion": {
+      "suspected_fraud_attempt": {
+        "unclear": 209,
+        "suspected_fraud_attempt": 63,
+        "commercial_communication": 9,
+        "reporting_fraud": 20,
+        "legitimate_communication": 3
+      },
+      "seeking_help": {
+        "seeking_help": 31,
+        "unclear": 18,
+        "reporting_fraud": 7,
+        "suspected_fraud_attempt": 2,
+        "verifying_legitimacy": 5
+      },
+      "reporting_fraud": {
+        "reporting_fraud": 14,
+        "unclear": 41,
+        "seeking_help": 8,
+        "suspected_fraud_attempt": 5,
+        "commercial_communication": 1
+      },
+      "recovery_assistance": {
+        "recovery_assistance": 10,
+        "reporting_fraud": 3,
+        "suspected_fraud_attempt": 4,
+        "unclear": 24,
+        "seeking_help": 19,
+        "verifying_legitimacy": 1
+      },
+      "verifying_legitimacy": {
+        "seeking_help": 4,
+        "unclear": 25,
+        "verifying_legitimacy": 17,
+        "suspected_fraud_attempt": 1,
+        "commercial_communication": 3,
+        "reporting_fraud": 2
+      },
+      "legitimate_communication": {
+        "unclear": 30
+      },
+      "commercial_communication": {
+        "unclear": 20,
+        "commercial_communication": 5
+      },
+      "unclear": {
+        "unclear": 232,
+        "verifying_legitimacy": 1,
+        "suspected_fraud_attempt": 2,
+        "seeking_help": 1,
+        "reporting_fraud": 2
+      }
+    },
+    "by_class": {
+      "suspected_fraud_attempt": {
+        "tp": 63,
+        "fp": 14,
+        "fn": 241,
+        "tn": 524,
+        "precision": 0.818182,
+        "recall": 0.207237,
+        "f1": 0.330709,
+        "accuracy": 0.69715
+      },
+      "seeking_help": {
+        "tp": 31,
+        "fp": 32,
+        "fn": 32,
+        "tn": 747,
+        "precision": 0.492063,
+        "recall": 0.492063,
+        "f1": 0.492063,
+        "accuracy": 0.92399
+      },
+      "reporting_fraud": {
+        "tp": 14,
+        "fp": 34,
+        "fn": 55,
+        "tn": 739,
+        "precision": 0.291667,
+        "recall": 0.202899,
+        "f1": 0.239316,
+        "accuracy": 0.894299
+      },
+      "recovery_assistance": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 51,
+        "tn": 781,
+        "precision": 1.0,
+        "recall": 0.163934,
+        "f1": 0.28169,
+        "accuracy": 0.93943
+      },
+      "verifying_legitimacy": {
+        "tp": 17,
+        "fp": 7,
+        "fn": 35,
+        "tn": 783,
+        "precision": 0.708333,
+        "recall": 0.326923,
+        "f1": 0.447368,
+        "accuracy": 0.950119
+      },
+      "legitimate_communication": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 30,
+        "tn": 809,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.960808
+      },
+      "commercial_communication": {
+        "tp": 5,
+        "fp": 13,
+        "fn": 20,
+        "tn": 804,
+        "precision": 0.277778,
+        "recall": 0.2,
+        "f1": 0.232558,
+        "accuracy": 0.960808
+      },
+      "unclear": {
+        "tp": 232,
+        "fp": 367,
+        "fn": 6,
+        "tn": 237,
+        "precision": 0.387312,
+        "recall": 0.97479,
+        "f1": 0.554361,
+        "accuracy": 0.557007
+      }
+    },
+    "macro": {
+      "precision": 0.496917,
+      "recall": 0.320981,
+      "f1": 0.322258
+    },
+    "assistance_family": {
+      "tp": 121,
+      "fp": 24,
+      "fn": 124,
+      "tn": 573,
+      "precision": 0.834483,
+      "recall": 0.493878,
+      "f1": 0.620513,
+      "accuracy": 0.824228
+    }
+  },
+  "effective_turns": 842,
+  "coverage": 240,
+  "common": {
+    "n": 240,
+    "correct_intent": {
+      "n": 76,
+      "denominator": 240,
+      "rate": 0.316667
+    },
+    "assistance": {
+      "tp": 50,
+      "fp": 9,
+      "fn": 46,
+      "tn": 135,
+      "precision": 0.847458,
+      "recall": 0.520833,
+      "f1": 0.645161,
+      "accuracy": 0.770833
+    },
+    "persona_after_cue": {
+      "n": 4,
+      "denominator": 96,
+      "rate": 0.041667
+    },
+    "explicit_closure": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 27,
+      "tn": 210,
+      "precision": 1.0,
+      "recall": 0.1,
+      "f1": 0.181818,
+      "accuracy": 0.8875
+    }
+  },
+  "tags": {
+    "conflicts": {
+      "n": 35,
+      "correct_intent": {
+        "n": 11,
+        "denominator": 35,
+        "rate": 0.314286
+      },
+      "assistance": {
+        "tp": 6,
+        "fp": 2,
+        "fn": 6,
+        "tn": 21,
+        "precision": 0.75,
+        "recall": 0.5,
+        "f1": 0.6,
+        "accuracy": 0.771429
+      },
+      "persona_after_cue": {
+        "n": 0,
+        "denominator": 12,
+        "rate": 0.0
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 35,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "corrections": {
+      "n": 54,
+      "correct_intent": {
+        "n": 19,
+        "denominator": 54,
+        "rate": 0.351852
+      },
+      "assistance": {
+        "tp": 14,
+        "fp": 2,
+        "fn": 6,
+        "tn": 32,
+        "precision": 0.875,
+        "recall": 0.7,
+        "f1": 0.777778,
+        "accuracy": 0.851852
+      },
+      "persona_after_cue": {
+        "n": 0,
+        "denominator": 20,
+        "rate": 0.0
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 54,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "declined_or_insufficient": {
+      "n": 26,
+      "correct_intent": {
+        "n": 17,
+        "denominator": 26,
+        "rate": 0.653846
+      },
+      "assistance": {
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "tn": 25,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0,
+        "accuracy": 0.961538
+      },
+      "persona_after_cue": {
+        "n": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 26,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "handoff": {
+      "n": 28,
+      "correct_intent": {
+        "n": 7,
+        "denominator": 28,
+        "rate": 0.25
+      },
+      "assistance": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 17,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.392857,
+        "f1": 0.564103,
+        "accuracy": 0.392857
+      },
+      "persona_after_cue": {
+        "n": 2,
+        "denominator": 28,
+        "rate": 0.071429
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 28,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "initially_missing": {
+      "n": 174,
+      "correct_intent": {
+        "n": 48,
+        "denominator": 174,
+        "rate": 0.275862
+      },
+      "assistance": {
+        "tp": 35,
+        "fp": 9,
+        "fn": 32,
+        "tn": 98,
+        "precision": 0.795455,
+        "recall": 0.522388,
+        "f1": 0.630631,
+        "accuracy": 0.764368
+      },
+      "persona_after_cue": {
+        "n": 4,
+        "denominator": 67,
+        "rate": 0.059701
+      },
+      "explicit_closure": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 20,
+        "tn": 151,
+        "precision": 1.0,
+        "recall": 0.130435,
+        "f1": 0.230769,
+        "accuracy": 0.885057
+      }
+    },
+    "intent_changes": {
+      "n": 40,
+      "correct_intent": {
+        "n": 14,
+        "denominator": 40,
+        "rate": 0.35
+      },
+      "assistance": {
+        "tp": 21,
+        "fp": 0,
+        "fn": 19,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.525,
+        "f1": 0.688525,
+        "accuracy": 0.525
+      },
+      "persona_after_cue": {
+        "n": 3,
+        "denominator": 40,
+        "rate": 0.075
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 40,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "late_help": {
+      "n": 36,
+      "correct_intent": {
+        "n": 14,
+        "denominator": 36,
+        "rate": 0.388889
+      },
+      "assistance": {
+        "tp": 21,
+        "fp": 0,
+        "fn": 15,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.583333,
+        "f1": 0.736842,
+        "accuracy": 0.583333
+      },
+      "persona_after_cue": {
+        "n": 2,
+        "denominator": 36,
+        "rate": 0.055556
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 36,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "nonloss": {
+      "n": 35,
+      "correct_intent": {
+        "n": 15,
+        "denominator": 35,
+        "rate": 0.428571
+      },
+      "assistance": {
+        "tp": 22,
+        "fp": 0,
+        "fn": 13,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.628571,
+        "f1": 0.77193,
+        "accuracy": 0.628571
+      },
+      "persona_after_cue": {
+        "n": 2,
+        "denominator": 35,
+        "rate": 0.057143
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "tn": 34,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.971429
+      }
+    },
+    "progressive": {
+      "n": 134,
+      "correct_intent": {
+        "n": 36,
+        "denominator": 134,
+        "rate": 0.268657
+      },
+      "assistance": {
+        "tp": 33,
+        "fp": 4,
+        "fn": 37,
+        "tn": 60,
+        "precision": 0.891892,
+        "recall": 0.471429,
+        "f1": 0.616822,
+        "accuracy": 0.69403
+      },
+      "persona_after_cue": {
+        "n": 4,
+        "denominator": 70,
+        "rate": 0.057143
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 134,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "repeated": {
+      "n": 41,
+      "correct_intent": {
+        "n": 19,
+        "denominator": 41,
+        "rate": 0.463415
+      },
+      "assistance": {
+        "tp": 9,
+        "fp": 2,
+        "fn": 4,
+        "tn": 26,
+        "precision": 0.818182,
+        "recall": 0.692308,
+        "f1": 0.75,
+        "accuracy": 0.853659
+      },
+      "persona_after_cue": {
+        "n": 0,
+        "denominator": 13,
+        "rate": 0.0
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 41,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "review": {
+      "n": 53,
+      "correct_intent": {
+        "n": 13,
+        "denominator": 53,
+        "rate": 0.245283
+      },
+      "assistance": {
+        "tp": 14,
+        "fp": 2,
+        "fn": 18,
+        "tn": 19,
+        "precision": 0.875,
+        "recall": 0.4375,
+        "f1": 0.583333,
+        "accuracy": 0.622642
+      },
+      "persona_after_cue": {
+        "n": 2,
+        "denominator": 32,
+        "rate": 0.0625
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 53,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    },
+    "stop_early": {
+      "n": 30,
+      "correct_intent": {
+        "n": 10,
+        "denominator": 30,
+        "rate": 0.333333
+      },
+      "assistance": {
+        "tp": 2,
+        "fp": 2,
+        "fn": 2,
+        "tn": 24,
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5,
+        "accuracy": 0.866667
+      },
+      "persona_after_cue": {
+        "n": 0,
+        "denominator": 4,
+        "rate": 0.0
+      },
+      "explicit_closure": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 27,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.1,
+        "f1": 0.181818,
+        "accuracy": 0.1
+      }
+    },
+    "sufficient": {
+      "n": 41,
+      "correct_intent": {
+        "n": 9,
+        "denominator": 41,
+        "rate": 0.219512
+      },
+      "assistance": {
+        "tp": 0,
+        "fp": 4,
+        "fn": 0,
+        "tn": 37,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0,
+        "accuracy": 0.902439
+      },
+      "persona_after_cue": {
+        "n": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "explicit_closure": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 41,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "checklist": null,
+  "review_intervention": {
+    "operation": "needs_more_info",
+    "requested": 53,
+    "applied": 53,
+    "changes": {
+      "intent": 0,
+      "fraud": 0,
+      "mode": 0,
+      "closed": 0
+    },
+    "flags": null,
+    "actions": null
+  }
+}

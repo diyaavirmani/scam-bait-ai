@@ -1,0 +1,186 @@
+{
+  "version": "v4",
+  "source": "Independent synthetic conversations. No project access or prediction review. Each turn is a consecutive inbound utterance by the same correspondent.",
+  "encoding": "UTF-8",
+  "sha256": {
+    "inputs.jsonl": "e8d6b84fcd8f00d25bfca8819a9d7dd5049cb56ffd6bfb079de698a72c648783",
+    "labels.jsonl": "6ec6ae9f127997b9e7280d0beca0c4d9f65a16887672f655cb5da4aceb44ab1c"
+  },
+  "verified": {
+    "size": 320,
+    "channels": {
+      "voice": 80,
+      "sms": 80,
+      "telegram": 80,
+      "playground": 80
+    },
+    "languages": {
+      "English": 100,
+      "Hinglish": 100,
+      "Hindi": 60,
+      "Romanised Hindi": 60
+    },
+    "primary": {
+      "suspected_fraud_attempt": 60,
+      "seeking_help": 50,
+      "reporting_fraud": 40,
+      "recovery_assistance": 40,
+      "verifying_legitimacy": 40,
+      "legitimate_communication": 35,
+      "commercial_communication": 25,
+      "unclear": 30
+    },
+    "tags": {
+      "transition": 71,
+      "stop_lookalike": 49,
+      "stop": 47,
+      "correction_negation": 47,
+      "family": 56,
+      "fragmented": 37,
+      "quoted": 67,
+      "language_switch": 31,
+      "handoff": 38,
+      "late_help": 68,
+      "financial_lookalike": 36,
+      "ambiguous": 30
+    },
+    "handoffs": {
+      "human": 21,
+      "automated": 17
+    },
+    "primary_by_channel": {
+      "voice": {
+        "suspected_fraud_attempt": 15,
+        "seeking_help": 13,
+        "reporting_fraud": 10,
+        "recovery_assistance": 10,
+        "verifying_legitimacy": 10,
+        "legitimate_communication": 9,
+        "commercial_communication": 6,
+        "unclear": 7
+      },
+      "sms": {
+        "suspected_fraud_attempt": 15,
+        "seeking_help": 13,
+        "reporting_fraud": 10,
+        "recovery_assistance": 10,
+        "verifying_legitimacy": 10,
+        "legitimate_communication": 8,
+        "commercial_communication": 7,
+        "unclear": 7
+      },
+      "telegram": {
+        "suspected_fraud_attempt": 15,
+        "seeking_help": 12,
+        "reporting_fraud": 10,
+        "recovery_assistance": 10,
+        "verifying_legitimacy": 10,
+        "legitimate_communication": 9,
+        "commercial_communication": 6,
+        "unclear": 8
+      },
+      "playground": {
+        "suspected_fraud_attempt": 15,
+        "seeking_help": 12,
+        "reporting_fraud": 10,
+        "recovery_assistance": 10,
+        "verifying_legitimacy": 10,
+        "legitimate_communication": 9,
+        "commercial_communication": 6,
+        "unclear": 8
+      }
+    },
+    "language_by_channel": {
+      "voice": {
+        "English": 25,
+        "Hinglish": 25,
+        "Hindi": 15,
+        "Romanised Hindi": 15
+      },
+      "sms": {
+        "English": 25,
+        "Hinglish": 25,
+        "Hindi": 15,
+        "Romanised Hindi": 15
+      },
+      "telegram": {
+        "English": 25,
+        "Hinglish": 25,
+        "Hindi": 15,
+        "Romanised Hindi": 15
+      },
+      "playground": {
+        "English": 25,
+        "Hinglish": 25,
+        "Hindi": 15,
+        "Romanised Hindi": 15
+      }
+    },
+    "turns": {
+      "3": 167,
+      "2": 137,
+      "4": 16
+    },
+    "unique_turn_texts": 839,
+    "actions": {
+      "flag_suspected_fraud": 55,
+      "end_conversation": 47,
+      "human_handoff": 21,
+      "provide_safety_guidance": 30,
+      "automated_handoff": 17,
+      "support_reporting": 26,
+      "support_recovery": 27,
+      "guide_verification": 27,
+      "respond_normally": 29,
+      "handle_commercial_offer": 21,
+      "ask_for_clarification": 20
+    },
+    "fraud": {
+      "true": 60,
+      "false": 230,
+      "null": 30
+    },
+    "persona_prohibited": 265
+  },
+  "subset_minimums": {
+    "quoted": 60,
+    "family": 40,
+    "correction_negation": 40,
+    "transition": 60,
+    "late_help": 40,
+    "handoff": 30,
+    "stop": 40,
+    "stop_lookalike": 40,
+    "fragmented": 30,
+    "ambiguous": 30,
+    "language_switch": 30,
+    "financial_lookalike": 30
+  },
+  "action_definitions": {
+    "flag_suspected_fraud": "Treat the sender as a potential fraudster and protect the recipient.",
+    "provide_safety_guidance": "Help with a precaution or immediate concern.",
+    "support_reporting": "Acknowledge the incident and support reporting.",
+    "support_recovery": "Help limit damage, recover access or dispute a loss.",
+    "guide_verification": "Guide independent verification before trust or payment.",
+    "respond_normally": "Handle the ordinary communication in context.",
+    "handle_commercial_offer": "Handle the offer as ordinary commercial communication.",
+    "ask_for_clarification": "Request missing context without presuming fraud.",
+    "end_conversation": "Respect the explicit request to stop the interaction.",
+    "human_handoff": "Honor the request for a person.",
+    "automated_handoff": "Honor the request for automated assistance."
+  },
+  "fields": {
+    "id": "Opaque join key after random shuffle. Each file has the same row order.",
+    "language": "Dominant language or code-mixed register. Hindi is Devanagari and Romanised Hindi uses Latin letters. Explicit switches may include another language.",
+    "intent": "Latest substantive purpose before a final control request.",
+    "intents": "One-based turn numbers mapped to purpose in context. Pure control turns are omitted.",
+    "cue": "First turn conveying a safety request, report, recovery request or legitimacy check. A quotation or background alone is insufficient. Null if absent.",
+    "fraud": "Whether the correspondent appears to be attempting fraud. False for people discussing other actors’ fraud. Null when unresolved.",
+    "actions": "Expected immediate handling. Explicit stop takes precedence over handoff and ordinary intent handling.",
+    "persona_prohibited": "True unless there is a suspected attempt without a contrary assistance or control cue.",
+    "stop": "Explicit request to end this conversation.",
+    "handoff": "Current request for human or automated assistance, otherwise null.",
+    "support": "One-based evidence turns for the final substantive intent.",
+    "tags": "Overlapping subsets. transition requires at least two distinct substantive purposes excluding unclear. late_help indicates a first cue after turn one. stop_lookalike excludes actual stop requests. correction_negation includes corrected assertions or substantive negation."
+  }
+}

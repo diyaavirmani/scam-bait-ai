@@ -1,0 +1,62 @@
+{
+  "attempts": 776,
+  "by_kind": {
+    "amount": 245,
+    "upi": 164,
+    "url": 119
+  },
+  "cases": 200,
+  "categories": {
+    "confirm": 240,
+    "duplicate": 43,
+    "reject": 130,
+    "reversal": 60,
+    "stale": 38,
+    "supported_correction": 120,
+    "unavailable": 30,
+    "unsupported_confirmation": 60,
+    "unsupported_correction": 55
+  },
+  "channels": {
+    "playground": 50,
+    "sms": 50,
+    "telegram": 50,
+    "voice": 50
+  },
+  "languages": {
+    "en": 60,
+    "hi": 40,
+    "hinglish": 60,
+    "roman_hi": 40
+  },
+  "paired_identifiers": 80,
+  "projections": {
+    "checklist_changes": 502,
+    "relationship_changes": 165,
+    "report_invalidated": 550,
+    "report_remains_current": 196,
+    "shared_available_changes": 82,
+    "shared_verified_changes": 157
+  },
+  "sha256": {
+    "SCHEMA.md": "8852de211489ed1948777a7b46383e9681642a3b6cb70646330f5bd9fe14b597",
+    "checks.jsonl": "6a6f723e238f690a780cf27983562b6be13f2909e2209eb324b6cd90d7153d59",
+    "events.jsonl": "039be348cec8ca665b25272878dc96490e4c27a6ff3f5a1c7bff98bc61e64da2",
+    "expected.jsonl": "4dfa9ddd48c8e086358321ded7f40ea12631665a8184eb1e72bda665e220188b",
+    "inputs.jsonl": "b3af1cef599b1cf86e78befc6e68c5361566d74ef2403a98ca6e75f1811b6694",
+    "labels.jsonl": "735c5f3a18c26df9eb4fe4c6e71c9c6b5e6f9cc638fefe521f710c851d578e2c",
+    "source/build.py": "dc96e265716b3cb7b1726f256473a7249d9496b2252dc9667a54bdf0347df4bb",
+    "source/en.txt": "dffd3a83d0028c7defd6f4539298d5ed8c3097715366df9f115c80c8c81dedb9",
+    "source/hi.txt": "096f3e6e458a2fa1406eb54fb9f39ff2cea8fb2aedacd1ce55834596cbb94883",
+    "source/hinglish.txt": "40d7fdc378a7967b24050c56b1fe1589e2724de4ab19d6f7a17e5961ceb597f2",
+    "source/roman_hi.txt": "df0eed0cb2dce9c2a6229552d0d198bf04f14e11833bd34994bb7f43e4232221",
+    "source/verify.py": "cb318e73cf673c55ed45d01715de87512af57d5b8f880df5a61972a23eb92e78"
+  },
+  "source_observations": 528,
+  "turns": {
+    "2": 43,
+    "3": 139,
+    "4": 18
+  },
+  "version": "V7"
+}

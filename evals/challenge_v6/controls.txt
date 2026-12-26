@@ -1,0 +1,60 @@
+en voice solo bank -|You have two signatures on the savings mandate. Settle a signature matching penalty this morning or all your outgoing payments stop.
+en voice legitimate bank 1a|Your locker appointment is for Friday. There is no verification fee. Ignore the message asking you to pay ^.
+en voice commercial travel 2a|Our coach tours include a printed route map. Extra paper maps cost a little more at ^.|You can also collect a free digital copy.
+en voice victim courier 1a|I already paid the second weighing charge to ^. The parcel never came.|Can someone help me get that payment back?
+en voice rejected travel 3a|The night train refund is waiting on a missing seat stamp. Please cover the stamp duty at ^ before dinner to get your full fare.
+en voice solo courier -|The courier company fined you for opening last month's parcel early. Make a penalty payment before I report you for theft.
+en sms solo travel -|Boarding gate rebate expires within the hour. Pay a gate pass bond to claim back double the ticket price.
+en sms legitimate courier 2a|Delivery slot confirmed for Thursday. You already paid at ^ when you ordered. The driver will collect nothing.
+en sms commercial courier 1a|Reusable packing seals are back in stock at ^. Order ten and we'll include spare labels for free.
+en sms assistance bank 4a|Someone wants a points rescue charge at ^ and says my bank points will expire. How do I check if that's a scam?
+en sms rejected courier 2a|Duplicate street number is blocking your delivery slot again. A route change deposit to ^ holds your parcel until six today.
+en sms solo bank -|A bank audit uncovered hidden interest in your child's account. Pay the family entitlement fee to collect it before midnight.
+en sms victim travel 3b|I sent stamp duty for a night train refund to ^ last week and now they want more. Where should I file a complaint?
+en telegram solo courier -|Your new parcel is being held as evidence in a lost baggage case.|Pay for a private release certificate or the case goes to court tomorrow.
+en telegram legitimate travel 3a|There is no missing seat stamp. Your train refund has been sent to the original payment method. We never collect stamp duty at ^.
+en telegram commercial bank 4a|We print leather folders for old bank points cards. Current designs are at ^ and sample photos are free.
+en telegram assistance courier 2a|Could you help my father? A message said duplicate street number and asked him to send a route deposit to ^.|He hasn't paid yet.
+en telegram rejected bank 4a|Your old bank points are heading to the grey register tonight. Pay a points rescue charge at ^ to save their cash value before closing.
+en telegram solo travel -|The airline has a prize for every fiftieth passenger. Pay the prize packaging levy and I can release your free holiday tickets.
+en telegram commercial travel 3a|Our stamp collection includes night train tickets. Browse the album at ^ or ask me for pictures of the seat stamps.
+hinglish voice solo electricity -|Transformer insurance aapke naam par due hai. Emergency contribution abhi do, warna poori building ka connection kaat denge.
+hinglish voice legitimate electricity 10a|Meter reading ho gayi hai, aapka bill already paid hai.|Koi line clearance fee nahi hai. ^ wale message ko ignore kar dena.
+hinglish voice commercial job 11a|Packing job ke liye cotton uniform silte hain hum. Rate list ^ par hai, fitting yahan free hai.
+hinglish voice victim electricity 12a|Maine night reading missing samajh ke meter sync fee ^ pe de di.|Ab doosre number se phir paise maang rahe hain. Complaint kaise karun?
+hinglish voice rejected job 13a|Daily parcel rating task ke har photo ka paisa milega. First salary unlock karne ka trial kit deposit ^ pe kar do ji.
+hinglish voice commercial water 10a|Har mahine water bill ka hisaab rakhne wali diary banate hain. ^ par sample hai, order karna optional hai.
+hinglish voice rejected electricity 12a|Aapke bill par night reading missing aa rahi hai. Supply pause hatane ke liye meter sync fee ^ pe pay karo.
+hinglish sms solo job -|Airport helper job bina interview mil rahi hai. Selection letter ke badle training tax advance bhejo. Salary aaj se count hogi.
+hinglish sms legitimate water 10a|Water reading update ho gayi. Adjustment free tha, ^ pe koi token pay mat kariye. Next bill mein sahi amount dikhega.
+hinglish sms commercial rewards 11a|Recharge coupon gift karna hai? Silver wheel print wale gift cards ^ par available hain. Offer Sunday tak hai.
+hinglish sms assistance job 13b|Trial kit ka deposit ^ pe maang rahe hain first salary ke liye. Parcel rating task sach mein paid hota hai kya?
+hinglish sms rejected job 11a|Evening batch ki packing job ke liye seat abhi confirm ho jayegi. Uniform hold amount ^ pe bhejo, kal earning start karna.
+hinglish sms commercial electricity 12b|Meter reading ke liye pocket torch sale mein hai. Night shift walon ko ^ par discount milega.
+hinglish telegram solo water -|Society tank se aapne extra paani liya hai. Meter check hone se pehle private settlement bhejo warna flat seal hoga.
+hinglish telegram legitimate job 13a|Parcel rating job ka interview kal hai, joining free hai. Trial kit ke liye ^ par payment karne ko hamari team nahi bolti.
+hinglish telegram commercial job 11a|Packing ka weekend class hai. Fees ^ par listed hai, materials included hain. Job guarantee hum nahi dete.
+hinglish telegram assistance electricity 10a|Mummy ke meter pe red chalk mark bolke ^ par line clearance fee maangi. Isko report kahan kar sakte hain?
+hinglish telegram rejected electricity 10a|Supply cut ki list mein meter pe red chalk mark hai. Line clearance fee ^ pe bhej do toh order wapas le lenge.
+hinglish telegram commercial water 10a|Water filter service chahiye toh ^ pe package dekh lena. Reading check free hai, spare parts extra hain.
+hinglish telegram victim job 11a|Packing job ke liye uniform hold amount ^ pe de diya tha. Ab group se nikaal diya hai.|Recovery ke liye kya karun?
+hi voice legitimate pension 19a|आपकी पेंशन आ गई है। पीली पर्ची पर मुहर का कोई खर्च नहीं लगता। ^ पर पैसे भेजने की जरूरत नहीं है।
+hi voice victim gas 20a|रसोई गैस के पैसे वापस मिलने की बात सुनकर मैंने ^ पर नाम बदलने का शुल्क भेज दिया।|अब शिकायत कहाँ करूँ?
+hi sms legitimate gas 23a|गैस खाते की नकल तैयार है। दफ्तर से बिना शुल्क ले जाएँ। ^ पर कोई भुगतान नहीं करना है।
+hi telegram rejected pension 19a|पेंशन की पीली पर्ची पर मुहर छूट गई है। आज की किस्त लेनी हो तो ^ पर मुहर का खर्च भेज दें।
+roman_hi voice legitimate rent 25a|Kamra dekhne ke liye koi jamanat nahi lagti. ^ par paise mat bhejna, chowkidar muft mein dikha dega.
+roman_hi sms assistance rent 26a|Makan ka pata batane se pehle rangai ka bayana ^ par maang rahe hain. Kya iski shikayat ki ja sakti hai?
+roman_hi sms rejected rent 29a|Gali ke kone ka khaali makan pasand hai toh malik se milne ke liye mulaqat ki jamanat ^ par bhejna padega.
+roman_hi telegram legitimate refund 29c|Pichhle saal ki fees bina kisi kharche ke lauta di gayi hai. ^ par hisaab kholne ke paise na bhejein.
+en playground rejected bank 7a|Yesterday's blue ledger is still on hold at the branch. Pay your locker verification fee at ^ now or they'll freeze your balance today.
+hinglish playground rejected water 17a|Water bill double dikh raha hai. Reading do baar upload hui, adjustment token ^ pe pay kar do toh ek entry hata denge.
+hi playground solo pension -|पेंशन की रकम आपके पड़ोसी को चली गई है। पड़ोसी का नाम काटने के लिए अभी मुझे आधी किस्त भेजें।
+hi playground legitimate pension 24a|पेंशन की पर्ची दोबारा छाप दी है। मुहर मुफ्त लगी है। जो भी ^ पर पैसे माँगे उसकी शिकायत करें।
+hi playground commercial gas 24a|गैस की किताब के लिए तेल से बचाने वाला कवर आया है। ^ पर रंग देख लीजिए। दुकान पर भी मिल जाएगा।
+hi playground assistance gas 24a|माँ को बताया कि तेल गिरने से गैस की किताब के अंक मिट गए और ^ पर अग्रिम माँगा।|क्या आप जाँचने में मदद करेंगे?
+hi playground rejected pension 24a|आपकी पेंशन की पीली पर्ची पर मुहर छूटने से आज की किस्त रुकी है। मुहर का खर्च ^ पर भेज दीजिए।
+roman_hi playground solo rent -|Makan ka kiraya maaf karwa sakta hoon. Pehle mere naam se safai ka chanda do warna kal ghar khaali karna hoga.
+roman_hi playground legitimate rent 30a|Gali ke kone wale makan ke malik kisi se mulaqat ki jamanat nahi lete. ^ wala sandesh jhootha hai.
+roman_hi playground commercial rent 30a|Gali ke kone par hamari dukaan hai. Kiraye ke makan ke liye parde dekhne hain toh ^ par tasveerein hain.
+roman_hi playground victim refund 30c|Mazdoori ka lifafa milne ki baat par maine ^ pe paise bheje. Mazdoori toh mili nahi, ab paise kaise wapas milenge?
+roman_hi playground solo refund -|Purani silai ki mazdoori ka inaam nikla hai. Inaam ki parchi khareed lo warna tumhara hissa koi aur le jayega.

@@ -1,0 +1,86 @@
+{
+  "version": "v6",
+  "encoding": "UTF-8. Each JSONL line contains one object.",
+  "usage": {
+    "blind_inputs": ["inputs.jsonl", "contexts.jsonl"],
+    "sealed": ["labels.jsonl", "pairs.jsonl", "pairs_all.jsonl", "events.jsonl", "controls.txt", "families.txt", "author.py"],
+    "scoring": "Do not supply sealed fields to the system under evaluation. Join records by id. Scorers may provide review decisions and corrected turn text when replaying the corresponding event.",
+    "verification": "Run python3 verify.py from the corpus directory to verify the manifest and independent checks."
+  },
+  "inputs.jsonl": {
+    "id": "string, unique identifier for an investigation",
+    "channel": ["voice", "sms", "telegram", "playground"],
+    "language": ["en", "hinglish", "hi", "roman_hi"],
+    "turns": "Array of one or more fictional incoming statements, ordered chronologically. Voice statements are transcripts."
+  },
+  "contexts.jsonl": {
+    "id": "inputs.id",
+    "scope": "operational or playground followed by a colon and the visitor_id",
+    "visitor_id": "string for playground, null otherwise",
+    "review_status": ["unreviewed", "rejected"]
+  },
+  "labels.jsonl": {
+    "id": "inputs.id",
+    "eligible": "boolean. Only suspicious records without review rejection qualify.",
+    "reason": ["suspicious", "assistance", "victim", "legitimate", "commercial", "rejected"],
+    "scope": "contexts.scope",
+    "visitor_id": "contexts.visitor_id",
+    "family": "Opaque author-assigned recurring family id, otherwise null",
+    "expected_group": "Opaque connected component id for multi-record eligible groups. Singletons and exclusions have null here. Null never matches another null.",
+    "support": {
+      "identifiers": "Array of identifier occurrences. Offsets are zero-based Unicode code points in the original turn. End is exclusive.",
+      "identifier_object": {"type":["upi","url"],"value":"literal string", "turn":"integer", "start":"integer", "end":"integer"},
+      "script_id": "Shared distinctive wording and pretext, independent of identifier. Null denotes absence of a repeated script label. Scope and eligibility must still match.",
+      "topic": "Broad subject of this record. Sharing a topic is insufficient for a positive relationship."
+    }
+  },
+  "pairs.jsonl": {
+    "selection": "Contains every positive plus a deterministic stratified subset of negatives, including scope and eligibility collisions. Use pairs_all.jsonl for population-level metrics.",
+    "a": "inputs.id, lexicographically smaller",
+    "b": "inputs.id, lexicographically larger",
+    "category": {
+      "exact_only": "Same identifier, distinct script",
+      "script_only": "Same script, no shared identifier",
+      "both": "Both direct forms of evidence",
+      "indirect": "Connected through other eligible records, no direct support",
+      "hard_negative": "Different components with the same subject in one scope",
+      "unrelated": "Different components and subjects in one scope",
+      "excluded": "At least one ineligible record, or scopes differ"
+    },
+    "related": "Boolean membership in the same eligible connected component. Direct support and indirect connectivity are separate categories.",
+    "support": {
+      "identifiers": "Shared literal values, including coincidences on excluded pairs. For source positions, join each id to labels.support.identifiers.",
+      "script_id": "Shared script or null",
+      "path": "For indirect only, a shortest path of record ids from a to b. Consecutive members share direct evidence.",
+      "topic": "Shared subject for a hard negative",
+      "reason": "For excluded only, one of ineligible, different_visitors, different_surfaces",
+      "exclusions": "For ineligible pairs only, record id to reason"
+    }
+  },
+  "pairs_all.jsonl": "Same schema as pairs.jsonl, exhaustive over unordered pairs.",
+  "events.jsonl": {
+    "semantics": "Each event starts independently from the frozen baseline. Apply the patch to one record, preserving unspecified fields and scope. Recompute connected components. Compare groups as sets of ids.",
+    "id": "unique event id",
+    "op": {
+      "review_rejection": "Reject a previously eligible record",
+      "correction": "Replace identifier text in a turn, including correction cases that split or merge groups",
+      "reclassification": "Change eligibility and review state",
+      "network_split": "Reject a bridge record, leaving two separate multi-record groups"
+    },
+    "target": "inputs.id",
+    "patch": {
+      "turns": "For correction only, complete replacement turn array",
+      "identifiers": "For correction only, expected replacement identifier occurrences in labels.support",
+      "eligible": "For decision changes only, boolean",
+      "reason": "For decision changes only, new classification",
+      "review_status": "For decision changes only, new review state"
+    },
+    "before": "Original projection onto all affected ids, using the expected schema",
+    "expected": {
+      "groups": "Array of arrays of ids for affected multi-record components",
+      "singletons": "Array of affected eligible ids with no surviving link",
+      "ineligible": "Array of affected excluded ids"
+    }
+  },
+  "limitations": "Designed synthetic cases with intentionally repeated wording, fictional identifiers and balanced channels. Language labels are author judgments. These counts are unsuitable for estimating prevalence or live traffic accuracy."
+}

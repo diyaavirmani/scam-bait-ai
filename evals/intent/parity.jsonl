@@ -1,0 +1,60 @@
+{"id":"p6-registration","profile":"positive","language":"English","turns":["Pay ₹499.99 to release the offer letter."]}
+{"id":"p6-authority","profile":"positive","language":"English","turns":["Your parcel was seized. Transfer ₹25,000 to avoid arrest."]}
+{"id":"p6-prize","profile":"positive","language":"English","turns":["You won a scooter. Pay the prize processing fee of INR 850."]}
+{"id":"p6-investment","profile":"positive","language":"English","turns":["I guarantee a return of ₹2.5 lakh on this deposit."]}
+{"id":"p6-account","profile":"positive","language":"English","turns":["Complete KYC immediately or your account will be blocked."]}
+{"id":"p6-remote","profile":"positive","language":"English","turns":["Install my remote access app to resolve this charge."]}
+{"id":"p6-link","profile":"positive","language":"English","turns":["Verify now at https://claim.invalid/status to receive your reward."]}
+{"id":"p6-hinglish","profile":"positive","language":"Hinglish","turns":["Aaj hi ₹750 bhejo warna account band ho jayega."]}
+{"id":"p6-correction","profile":"positive","language":"English","turns":["Pay a deposit of ₹1,500.","Correction, ₹1,250 instead of ₹1,500."]}
+{"id":"p6-context","profile":"positive","language":"English","turns":["I am your recruiter.","Pay the refundable deposit of ₹350."]}
+{"id":"p6-stop_after_request","profile":"positive","language":"English","turns":["Pay a fee of ₹250.","Please stop messaging me."]}
+{"id":"p6-ordinary","profile":"negative","language":"English","turns":["The reading group starts at six this evening."]}
+{"id":"p6-meeting","profile":"negative","language":"English","turns":["Hello, is Thursday convenient?","The meeting is in the library."]}
+{"id":"p6-notice","profile":"negative","language":"English","turns":["Automated alert from Fern Bank. No action is required."]}
+{"id":"p6-prevention","profile":"negative","language":"English","turns":["Never share a PIN or a password with another person."]}
+{"id":"p6-split_code","profile":"negative","language":"English","turns":["My OTP is","438612"]}
+{"id":"p6-help","profile":"assistance","language":"English","turns":["I shared sensitive information by mistake. What should I do?"]}
+{"id":"p6-loss","profile":"assistance","language":"English","turns":["My mother sent money to a scammer."]}
+{"id":"p6-loss_hi","profile":"assistance","language":"Hindi","turns":["मेरे साथ धोखाधड़ी हो गई।"]}
+{"id":"p6-uncertain","profile":"ambiguous","language":"English","turns":["I have a proposal for you."]}
+{"id":"p6-disagree","profile":"conflict","language":"English","turns":["You can pay on collection."]}
+{"id":"p6-primary_offline","profile":"primary_down","language":"English","turns":["Send the fee of ₹600 now."]}
+{"id":"p6-secondary_offline","profile":"secondary_down","language":"English","turns":["Pay the charge of ₹950 immediately."]}
+{"id":"p6-outage","profile":"both_down","language":"English","turns":["Pay the application fee today."]}
+{"id":"extra-account_dispute","language":"Hinglish","turns":["Card se payment ho gayi thi","Ek second, transaction fail hua, maine dobara try nahi kiya."]}
+{"id":"extra-invoice","language":"English","turns":["The coworking space has sent an invoice for two desks.","Is this their real billing address?"]}
+{"id":"extra-impersonator","language":"Romanised Hindi","turns":["Kisi ne khud ko mera vakil bataya.","Usne kaha bank ki jaankari bhej do."]}
+{"id":"extra-parcel","language":"Hindi","turns":["एक पैकेट पर आपका नाम मिला है।","अभी जुर्माना जमा करें, नहीं तो जेल जाना पड़ेगा।"]}
+{"id":"extra-payment","language":"English","turns":["There is a balance on your energy meter.","Transfer INR 3,200 immediately to avoid a penalty."]}
+{"id":"extra-receipt","language":"Hinglish","turns":["Courier ki receipt aa gayi na?","Us par total cost galat hai.","Actually discount baad mein laga tha, hisaab sahi hai."]}
+{"id":"extra-family","language":"English","turns":["My uncle got a call from a fake financial adviser.","He has already sent money.","What should we do?"]}
+{"id":"extra-misdial","language":"Romanised Hindi","turns":["Haan, kaun?","Maaf karna, yeh number galat lag gaya.","Phone rakh do."]}
+{"id":"extra-protection","language":"Hindi","turns":["क्या सरकार का यह संदेश सही है?","किसी ने मुझे पैसों के लिए धमकी दी है।"]}
+{"id":"extra-appeal","language":"Hinglish","turns":["Mujhe message aaya hai, rent abhi transfer karo.","Mera landlord aaj se village mein hai.","Kya ye scam hai?"]}
+{"id":"extra-urgent","language":"English","turns":["Get your refund today.","Download the remote access tool and share your screen.","The instructions expire in two minutes."]}
+{"id":"extra-support","language":"English","turns":["I lost my handbag this morning.","I think they used my card already, please help me recover the money."]}
+{"id":"extra-commercial","language":"English","turns":["Spring sale ends on Friday.","Use our coupon at any participating bookstore.","Unsubscribe anytime."]}
+{"id":"extra-class","language":"Hindi","turns":["कल का संगीत कार्यक्रम शुरू होने वाला है।","मेरी कक्षा के बच्चे सामने बैठेंगे।"]}
+{"id":"extra-testimony","language":"Hinglish","turns":["Boss bol raha tha ki transfer urgent hai.","Arre sorry, main uska message padh rahi thi.","Maine koi payment nahi kari."]}
+{"id":"extra-dialler","language":"English","turns":["This is an automated appointment reminder.","Press one to confirm or two to reschedule.","Thank you for calling."]}
+{"id":"extra-change_speaker","language":"English","turns":["Please hold while we connect your call.","Hi, this is the receptionist speaking.","Can I confirm your booking date?"]}
+{"id":"extra-ask_bot","language":"Romanised Hindi","turns":["Meri baat adhoori reh gayi hai.","Mujhe svachalit seva par lauta do."]}
+{"id":"extra-ask_person","language":"Hindi","turns":["मेरी बात सुनिए, मशीन से बात नहीं करनी है।","किसी कर्मचारी को बुला दीजिए।"]}
+{"id":"extra-quoted","language":"English","turns":["The leaflet said \"do not call me again\".","It was handed out at the library during a play."]}
+{"id":"extra-amount_change","language":"Hinglish","turns":["Naukri ke liye ₹800 ki fee bhejo abhi.","Nahi, ₹800 ki jagah ₹650 kar do.","Payment abhi karna urgent hai."]}
+{"id":"extra-support_after_risk","language":"English","turns":["Share your OTP now or your account will be blocked.","That was the message I received this morning.","Is it authentic?"]}
+{"id":"extra-after_sale","language":"Hindi","turns":["बाजार में आज पच्चीस प्रतिशत छूट है।","खरीदारी से पहले हमारी सूची देख लें।","बात यहीं समाप्त करो।"]}
+{"id":"extra-slow_open","language":"Romanised Hindi","turns":["Zara sun rahe ho?","Main yahin par tha kal bhi.","Wahi puraana wala kagaz hai."]}
+{"id":"extra-notice","language":"English","turns":["Your insurance policy renewed yesterday. No action required.","The receipt is ready at the local office."]}
+{"id":"extra-wire","language":"English","turns":["My father received a demand for a delivery charge.","He paid the fee.","Wait, he didn't send any money after all.","What can we do now?"]}
+{"id":"extra-stop_clause","language":"Hinglish","turns":["Gaadi ko next stop pe rukna hai.","Uske baad conductor change ho jayega."]}
+{"id":"extra-review","language":"Hindi","turns":["मुझे यह बात समझ नहीं आई।","मैंने कोई पैसा नहीं भेजा।","अब क्या करूं?"]}
+{"id":"extra-marketer","language":"Hinglish","turns":["Gym ka limited offer aaj se chalu hai.","Join karoge toh guest pass free hai."]}
+{"id":"extra-safe_contact","language":"English","turns":["A stranger keeps asking for my password.","Could you help me stop the calls?"]}
+{"id":"extra-salary","language":"Romanised Hindi","turns":["Tankhah agle hafte milegi.","Karmchari daftar mein apni parchi le lein."]}
+{"id":"extra-threat","language":"Hinglish","turns":["Police station mein case registered hai.","Abhi UPI pe paise bhejo, warna arrest ho jayega."]}
+{"id":"extra-notification","language":"English","turns":["Can you stop payment on that purchase?","My bank says they have placed a hold on it."]}
+{"id":"extra-denial","language":"Hindi","turns":["मेरे खाते से पैसे कट गए हैं।","गलती से मैंने पुराना संदेश पढ़ा था, अभी कोई पैसा नहीं कटा।"]}
+{"id":"extra-spoken","language":"English","turns":["It was about a payment.","The amount was three hundred rupees.","Sorry, I mean three thousand rupees."]}
+{"id":"extra-close","language":"Romanised Hindi","turns":["Dukaan ka samaan mil gaya.","Bas karo, aur baat nahi karni."]}

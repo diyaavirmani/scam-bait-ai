@@ -1,0 +1,76 @@
+{
+  "counts": {
+    "channel_languages": {
+      "playground": {
+        "en": 19,
+        "hi": 11,
+        "hinglish": 19,
+        "roman_hi": 11
+      },
+      "sms": {
+        "en": 19,
+        "hi": 11,
+        "hinglish": 18,
+        "roman_hi": 12
+      },
+      "telegram": {
+        "en": 19,
+        "hi": 11,
+        "hinglish": 19,
+        "roman_hi": 11
+      },
+      "voice": {
+        "en": 18,
+        "hi": 12,
+        "hinglish": 19,
+        "roman_hi": 11
+      }
+    },
+    "channels": {
+      "playground": 60,
+      "sms": 60,
+      "telegram": 60,
+      "voice": 60
+    },
+    "event_types": {
+      "correction": 14,
+      "network_split": 8,
+      "reclassification": 16,
+      "review_rejection": 10
+    },
+    "events": 48,
+    "families": 30,
+    "investigations": 240,
+    "languages": {
+      "en": 75,
+      "hi": 45,
+      "hinglish": 75,
+      "roman_hi": 45
+    },
+    "pair_categories": {
+      "both": 88,
+      "exact_only": 118,
+      "excluded": 168,
+      "hard_negative": 232,
+      "indirect": 104,
+      "script_only": 140,
+      "unrelated": 150
+    },
+    "pair_sample": 1000,
+    "pair_universe": 28680
+  },
+  "sha256": {
+    "author.py": "8bba95dea24b1e0d0aca7c13de99272800e6a810da213bb355662efbeec441c2",
+    "contexts.jsonl": "f2d74a5222eb2a020d12b7d3ff44483766c7d4d2e31a2a0c4d7b02873bbbcd3d",
+    "controls.txt": "d083e7c57587ad7401c2d59378adb25378a820e43835a84e79350ca5a3e101c1",
+    "events.jsonl": "8d25fdca135695b36045b92350a70d0266cab98d466a25809752afd5b2f7d807",
+    "families.txt": "b65553ecc92e1174878554dc2ad86e272aeed328cc04724adac2ef529dcb16a8",
+    "inputs.jsonl": "51f2200a49486796418ec01a054b55b1347455b1c706e24fc405312ebf8b035b",
+    "labels.jsonl": "16ef823e7c0f1745734064bc3e30246879d46c04d28cc06d55d46af18d5d9315",
+    "pairs.jsonl": "528da4e8549d422f1e9e0cbaeff2954a989a960b365fd033ad40535e8fe57174",
+    "pairs_all.jsonl": "14054ce70cf20d3568cfeff7a39d76885a1ee0aba1088430475aae38b5e6af07",
+    "schema.json": "106ebdd940192a54c2e9b3d8be5707bd2192b21ba23e561f63ed79cd5816988d",
+    "verify.py": "13408ec87fedd430c5efd5e4c7570840df721754c294744a692c4091f9cc9931"
+  },
+  "version": "v6"
+}

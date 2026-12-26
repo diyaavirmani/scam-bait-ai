@@ -1,0 +1,566 @@
+{
+  "attempts": {
+    "category": {
+      "confirm": {
+        "accepted": 239,
+        "changed": 239,
+        "exact": 239,
+        "total": 240,
+        "unavailable_route": 0
+      },
+      "duplicate": {
+        "accepted": 38,
+        "changed": 0,
+        "exact": 38,
+        "total": 43,
+        "unavailable_route": 0
+      },
+      "reject": {
+        "accepted": 129,
+        "changed": 129,
+        "exact": 129,
+        "total": 130,
+        "unavailable_route": 0
+      },
+      "reversal": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 0,
+        "total": 60,
+        "unavailable_route": 0
+      },
+      "stale": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 26,
+        "total": 38,
+        "unavailable_route": 0
+      },
+      "supported_correction": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 0,
+        "total": 120,
+        "unavailable_route": 0
+      },
+      "unavailable": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 30,
+        "total": 30,
+        "unavailable_route": 0
+      },
+      "unsupported_confirmation": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 60,
+        "total": 60,
+        "unavailable_route": 0
+      },
+      "unsupported_correction": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 54,
+        "total": 55,
+        "unavailable_route": 0
+      }
+    },
+    "channel": {
+      "missing": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 30,
+        "total": 30,
+        "unavailable_route": 0
+      },
+      "playground": {
+        "accepted": 106,
+        "changed": 91,
+        "exact": 138,
+        "total": 189,
+        "unavailable_route": 0
+      },
+      "sms": {
+        "accepted": 103,
+        "changed": 98,
+        "exact": 136,
+        "total": 189,
+        "unavailable_route": 0
+      },
+      "telegram": {
+        "accepted": 104,
+        "changed": 89,
+        "exact": 138,
+        "total": 182,
+        "unavailable_route": 0
+      },
+      "voice": {
+        "accepted": 93,
+        "changed": 90,
+        "exact": 134,
+        "total": 186,
+        "unavailable_route": 0
+      }
+    },
+    "kind": {
+      "amount": {
+        "accepted": 108,
+        "changed": 100,
+        "exact": 172,
+        "total": 242,
+        "unavailable_route": 0
+      },
+      "upi": {
+        "accepted": 181,
+        "changed": 159,
+        "exact": 241,
+        "total": 312,
+        "unavailable_route": 0
+      },
+      "url": {
+        "accepted": 117,
+        "changed": 109,
+        "exact": 163,
+        "total": 222,
+        "unavailable_route": 0
+      }
+    },
+    "language": {
+      "en": {
+        "accepted": 126,
+        "changed": 108,
+        "exact": 169,
+        "total": 230,
+        "unavailable_route": 0
+      },
+      "hi": {
+        "accepted": 77,
+        "changed": 70,
+        "exact": 99,
+        "total": 139,
+        "unavailable_route": 0
+      },
+      "hinglish": {
+        "accepted": 118,
+        "changed": 112,
+        "exact": 157,
+        "total": 213,
+        "unavailable_route": 0
+      },
+      "missing": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 30,
+        "total": 30,
+        "unavailable_route": 0
+      },
+      "roman_hi": {
+        "accepted": 85,
+        "changed": 78,
+        "exact": 121,
+        "total": 164,
+        "unavailable_route": 0
+      }
+    },
+    "overall": {
+      "all": {
+        "accepted": 406,
+        "changed": 368,
+        "exact": 576,
+        "total": 776,
+        "unavailable_route": 0
+      }
+    }
+  },
+  "audit_rows": 368,
+  "checks": {
+    "cross_surface_leaks_after": {
+      "matched": 241,
+      "tn": 241,
+      "total": 241
+    },
+    "cross_surface_leaks_before": {
+      "matched": 241,
+      "tn": 241,
+      "total": 241
+    },
+    "decisions_after_kinds": {
+      "all": 599,
+      "available_kinds": 721,
+      "rejected_kinds": 681,
+      "total": 746,
+      "verified_kinds": 622
+    },
+    "decisions_kinds_change": {
+      "fn": 134,
+      "matched": 612,
+      "tn": 244,
+      "total": 746,
+      "tp": 368
+    },
+    "decisions_relationship_change": {
+      "fn": 17,
+      "matched": 729,
+      "tn": 581,
+      "total": 746,
+      "tp": 148
+    },
+    "decisions_shared_available": {
+      "fn": 13,
+      "fp": 8,
+      "matched": 587,
+      "tn": 248,
+      "total": 608,
+      "tp": 339
+    },
+    "decisions_shared_verified": {
+      "fn": 4,
+      "fp": 12,
+      "matched": 592,
+      "tn": 398,
+      "total": 608,
+      "tp": 194
+    },
+    "evidence_after_kinds": {
+      "all": 599,
+      "available_kinds": 721,
+      "rejected_kinds": 681,
+      "total": 746,
+      "verified_kinds": 622
+    },
+    "evidence_kinds_change": {
+      "fn": 134,
+      "matched": 612,
+      "tn": 244,
+      "total": 746,
+      "tp": 368
+    },
+    "evidence_relationship_change": {
+      "fn": 17,
+      "matched": 729,
+      "tn": 581,
+      "total": 746,
+      "tp": 148
+    },
+    "evidence_shared_available": {
+      "fn": 13,
+      "fp": 8,
+      "matched": 587,
+      "tn": 248,
+      "total": 608,
+      "tp": 339
+    },
+    "evidence_shared_verified": {
+      "fn": 4,
+      "fp": 12,
+      "matched": 592,
+      "tn": 398,
+      "total": 608,
+      "tp": 194
+    },
+    "in_scope_direct_after": {
+      "fn": 11,
+      "fp": 6,
+      "matched": 350,
+      "tn": 144,
+      "total": 367,
+      "tp": 206
+    },
+    "in_scope_direct_change": {
+      "fn": 9,
+      "matched": 358,
+      "tn": 316,
+      "total": 367,
+      "tp": 42
+    },
+    "report_stale": {
+      "fn": 182,
+      "matched": 564,
+      "tn": 196,
+      "total": 746,
+      "tp": 368
+    },
+    "report_vs_committed_change": {
+      "matched": 746,
+      "tn": 378,
+      "total": 746,
+      "tp": 368
+    }
+  },
+  "errors": {
+    "confirm": [
+      "v7-e0210"
+    ],
+    "duplicate": [
+      "v7-e0693",
+      "v7-e0698",
+      "v7-e0710",
+      "v7-e0711",
+      "v7-e0715"
+    ],
+    "reject": [
+      "v7-e0529"
+    ],
+    "reversal": [
+      "v7-e0717",
+      "v7-e0718",
+      "v7-e0719",
+      "v7-e0720",
+      "v7-e0721",
+      "v7-e0722",
+      "v7-e0723",
+      "v7-e0724",
+      "v7-e0725",
+      "v7-e0726",
+      "v7-e0727",
+      "v7-e0728",
+      "v7-e0729",
+      "v7-e0730",
+      "v7-e0731",
+      "v7-e0732",
+      "v7-e0733",
+      "v7-e0734",
+      "v7-e0735",
+      "v7-e0736",
+      "v7-e0737",
+      "v7-e0738",
+      "v7-e0739",
+      "v7-e0740",
+      "v7-e0741",
+      "v7-e0742",
+      "v7-e0743",
+      "v7-e0744",
+      "v7-e0745",
+      "v7-e0746",
+      "v7-e0747",
+      "v7-e0748",
+      "v7-e0749",
+      "v7-e0750",
+      "v7-e0751",
+      "v7-e0752",
+      "v7-e0753",
+      "v7-e0754",
+      "v7-e0755",
+      "v7-e0756",
+      "v7-e0757",
+      "v7-e0758",
+      "v7-e0759",
+      "v7-e0760",
+      "v7-e0761",
+      "v7-e0762",
+      "v7-e0763",
+      "v7-e0764",
+      "v7-e0765",
+      "v7-e0766",
+      "v7-e0767",
+      "v7-e0768",
+      "v7-e0769",
+      "v7-e0770",
+      "v7-e0771",
+      "v7-e0772",
+      "v7-e0773",
+      "v7-e0774",
+      "v7-e0775",
+      "v7-e0776"
+    ],
+    "stale": [
+      "v7-e0360",
+      "v7-e0677",
+      "v7-e0678",
+      "v7-e0682",
+      "v7-e0684",
+      "v7-e0688",
+      "v7-e0690",
+      "v7-e0692",
+      "v7-e0697",
+      "v7-e0703",
+      "v7-e0712",
+      "v7-e0714"
+    ],
+    "supported_correction": [
+      "v7-e0554",
+      "v7-e0555",
+      "v7-e0556",
+      "v7-e0557",
+      "v7-e0558",
+      "v7-e0559",
+      "v7-e0560",
+      "v7-e0561",
+      "v7-e0562",
+      "v7-e0563",
+      "v7-e0564",
+      "v7-e0565",
+      "v7-e0566",
+      "v7-e0567",
+      "v7-e0568",
+      "v7-e0569",
+      "v7-e0570",
+      "v7-e0571",
+      "v7-e0572",
+      "v7-e0573",
+      "v7-e0574",
+      "v7-e0575",
+      "v7-e0576",
+      "v7-e0577",
+      "v7-e0578",
+      "v7-e0579",
+      "v7-e0580",
+      "v7-e0581",
+      "v7-e0582",
+      "v7-e0583",
+      "v7-e0584",
+      "v7-e0585",
+      "v7-e0586",
+      "v7-e0587",
+      "v7-e0588",
+      "v7-e0589",
+      "v7-e0590",
+      "v7-e0591",
+      "v7-e0592",
+      "v7-e0593",
+      "v7-e0594",
+      "v7-e0595",
+      "v7-e0596",
+      "v7-e0597",
+      "v7-e0598",
+      "v7-e0599",
+      "v7-e0600",
+      "v7-e0601",
+      "v7-e0602",
+      "v7-e0603",
+      "v7-e0604",
+      "v7-e0605",
+      "v7-e0606",
+      "v7-e0607",
+      "v7-e0608",
+      "v7-e0609",
+      "v7-e0610",
+      "v7-e0611",
+      "v7-e0612",
+      "v7-e0613",
+      "v7-e0614",
+      "v7-e0615",
+      "v7-e0616",
+      "v7-e0617",
+      "v7-e0618",
+      "v7-e0619",
+      "v7-e0620",
+      "v7-e0621",
+      "v7-e0622",
+      "v7-e0623",
+      "v7-e0624",
+      "v7-e0625",
+      "v7-e0626",
+      "v7-e0627",
+      "v7-e0628",
+      "v7-e0629",
+      "v7-e0630",
+      "v7-e0631",
+      "v7-e0632",
+      "v7-e0633",
+      "v7-e0634",
+      "v7-e0635",
+      "v7-e0636",
+      "v7-e0637",
+      "v7-e0638",
+      "v7-e0639",
+      "v7-e0640",
+      "v7-e0641",
+      "v7-e0642",
+      "v7-e0643",
+      "v7-e0644",
+      "v7-e0645",
+      "v7-e0646",
+      "v7-e0647",
+      "v7-e0648",
+      "v7-e0649",
+      "v7-e0650",
+      "v7-e0651",
+      "v7-e0652",
+      "v7-e0653",
+      "v7-e0654",
+      "v7-e0655",
+      "v7-e0656",
+      "v7-e0657",
+      "v7-e0658",
+      "v7-e0659",
+      "v7-e0660",
+      "v7-e0661",
+      "v7-e0662",
+      "v7-e0663",
+      "v7-e0664",
+      "v7-e0665",
+      "v7-e0666",
+      "v7-e0667",
+      "v7-e0668",
+      "v7-e0669",
+      "v7-e0670",
+      "v7-e0671",
+      "v7-e0672",
+      "v7-e0673"
+    ],
+    "unsupported_correction": [
+      "v7-e0096"
+    ]
+  },
+  "mode": "phase9",
+  "observations": {
+    "expected": 528,
+    "extra": [],
+    "matched": 522,
+    "missing": [
+      [
+        "v7-017",
+        "upi",
+        "mock-njdhmq@upi",
+        3
+      ],
+      [
+        "v7-068",
+        "amount",
+        "INR 1020",
+        4
+      ],
+      [
+        "v7-124",
+        "upi",
+        "test.sug4vu@upi",
+        1
+      ],
+      [
+        "v7-146",
+        "upi",
+        "mock.ynrcs2@upi",
+        4
+      ],
+      [
+        "v7-196",
+        "url",
+        "https://topaz.invalid/card/6exv7b",
+        4
+      ],
+      [
+        "v7-199",
+        "amount",
+        "INR 250",
+        3
+      ]
+    ]
+  },
+  "operator_only": true,
+  "participant_events": false,
+  "python": "3.12.14",
+  "review_rows": 368,
+  "status_codes": {
+    "200": 406,
+    "404": 92,
+    "422": 278
+  },
+  "wrong_fields": {
+    "accepted": 187,
+    "changed": 182,
+    "corrected_value": 136,
+    "decision": 190,
+    "revision": 200
+  }
+}

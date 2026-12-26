@@ -1,0 +1,98 @@
+{
+  "version": "v8",
+  "frozen": true,
+  "format": "UTF-8 JSON Lines",
+  "counts": {
+    "language": {
+      "en": 60,
+      "roman_hi": 40,
+      "hinglish": 60,
+      "hi": 40
+    },
+    "channel": {
+      "sms": 50,
+      "voice": 50,
+      "telegram": 50,
+      "playground": 50
+    },
+    "category": {
+      "loss": 20,
+      "job": 25,
+      "authority": 15,
+      "commercial": 10,
+      "financial_impersonation": 40,
+      "investment": 20,
+      "help": 25,
+      "legit": 15,
+      "verification": 15,
+      "incomplete": 15
+    },
+    "financial_subsets": {
+      "failed": 20,
+      "paid": 25,
+      "negated": 20,
+      "corrected": 20,
+      "requested": 40,
+      "reward": 15,
+      "repeated": 20,
+      "multicurrency": 10
+    },
+    "human": {
+      "confirmed": 50,
+      "rejected": 40,
+      "corrected": 35,
+      "unresolved": 40,
+      "unreviewed": 35
+    },
+    "relationship": {
+      "untested": 80,
+      "shared": 25,
+      "related": 40,
+      "removal": 20,
+      "content": 20,
+      "indirect": 15
+    },
+    "operations": {
+      "confirm": 25,
+      "correction": 20,
+      "reject": 20,
+      "final": 10,
+      "relationship": 15,
+      "duplicate": 10
+    },
+    "recovery_operations": {
+      "correction": 8,
+      "reject": 8,
+      "final": 8,
+      "confirm": 8,
+      "relationship": 8
+    }
+  },
+  "schema": {
+    "inputs.jsonl": "Each id identifies one investigation. Turns are chronologically ordered inbound messages from a single contact.",
+    "labels.jsonl": "Join by id. Category is the primary scenario. References identify explicit evidence with one-based turn and zero-based start and exclusive end in Unicode code points. A fact may have several occurrences.",
+    "financial": "Roles describe explicit amounts only. Quoted, superseded, failed and negated facts do not enter totals. A repeated role and amount counts once. A failed attempt followed by payment may share the same reference. No currency conversions.",
+    "human": "Each outcome concerns one selected reference. Corrected restores quoted evidence from previous_value. Rejection suppresses that association while preserving source evidence. Unresolved is pending review. Unreviewed has no assigned decision.",
+    "relationship": "Focal case and other_id are the pair to assess. Direct links require a specific shared active identifier. Common services and text matches alone are insufficient. Indirect cases name a bridge. Removal follows rejection of the sole matching reference. Untested cases can be anchors.",
+    "events.jsonl": "Apply in sequence to fixtures at before. The expected object is a partial postcondition. Duplicate replays duplicate_of with the original idempotency key and payload. Each nonduplicate targets a separate case.",
+    "recovery.jsonl": "Each test starts independently from the linked event before state. Inject failure at phase and verify expected_immediate. Perform action and verify expected_recovered, logical write count and unrelated cases."
+  },
+  "files": {
+    "events.jsonl": {
+      "sha256": "eaac32067ba18c43afac27385fda191f69b67295a8efaef8cd8d29668cbcbcb0",
+      "rows": 100
+    },
+    "inputs.jsonl": {
+      "sha256": "c1ce5678037986be263f4aaf6de6fb579a154e603b7f55588ce68a9ce666b98a",
+      "rows": 200
+    },
+    "labels.jsonl": {
+      "sha256": "f5efb509ee6a5cf0497d1af52957cb32ccbd0fe95061a38020c8cefb505cef55",
+      "rows": 200
+    },
+    "recovery.jsonl": {
+      "sha256": "2b7f79c59d6ef1280a2283608c1e4bbf2578e00fd6e5cde1bce36a85435d5de7",
+      "rows": 40
+    }
+  }
+}

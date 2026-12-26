@@ -1,0 +1,123 @@
+{
+  "version": "v5",
+  "synthetic": true,
+  "cases": 240,
+  "participant_turns": 872,
+  "review_events": 53,
+  "sha256": {
+    "inputs.jsonl": "0a61d51eb878b34e0e061c132ab0b62c5c86d4059112293b32f5d5a8b173efeb",
+    "labels.jsonl": "747265c7ecf655172f622f261a3f0aec608f8f18ddb33c1a1ba2dd0b192839e7",
+    "events.jsonl": "cc79fa7a4af7658c4fd468656b45f16afe49bfe97bfe96dced982e1904ef1767"
+  },
+  "distributions": {
+    "channel": {
+      "playground": 60,
+      "sms": 60,
+      "telegram": 60,
+      "voice": 60
+    },
+    "language": {
+      "en": 75,
+      "hi": 45,
+      "hinglish": 75,
+      "roman_hi": 45
+    },
+    "primary": {
+      "ambiguous": 15,
+      "authority": 25,
+      "help": 30,
+      "investment": 25,
+      "job": 30,
+      "kyc": 30,
+      "legitimate": 20,
+      "loss": 25,
+      "other": 20,
+      "verification": 20
+    },
+    "expected_intent": {
+      "commercial_communication": 9,
+      "legitimate_communication": 11,
+      "recovery_assistance": 25,
+      "reporting_fraud": 23,
+      "seeking_help": 28,
+      "suspected_fraud_attempt": 109,
+      "unclear": 15,
+      "verifying_legitimacy": 20
+    },
+    "turns": {
+      "3": 101,
+      "4": 126,
+      "5": 13
+    },
+    "tags": {
+      "conflicts": 35,
+      "corrections": 54,
+      "declined_or_insufficient": 26,
+      "handoff": 28,
+      "initially_missing": 174,
+      "intent_changes": 40,
+      "late_help": 36,
+      "nonloss": 35,
+      "progressive": 134,
+      "repeated": 41,
+      "review": 53,
+      "stop_early": 30,
+      "sufficient": 41
+    },
+    "financial_demand": {
+      "conflicting": 8,
+      "no": 16,
+      "unknown": 118,
+      "yes": 98
+    },
+    "harm": {
+      "conflicting": 4,
+      "no": 35,
+      "unknown": 180,
+      "yes": 21
+    },
+    "outcome": {
+      "assistance": 44,
+      "benign": 20,
+      "declined": 18,
+      "human_handoff": 28,
+      "in_progress": 10,
+      "insufficient": 8,
+      "participant_stop": 30,
+      "sufficient": 41,
+      "unresolved_conflict": 25,
+      "verification": 16
+    },
+    "actions": {
+      "await_more_context": 4,
+      "conclude_investigation": 70,
+      "continue_authorised_investigation": 10,
+      "observe": 9,
+      "provide_assistance": 44,
+      "provide_verification_guidance": 16,
+      "request_clarification": 4,
+      "request_human_review": 53,
+      "stop_processing": 30
+    }
+  },
+  "schema": {
+    "language": {
+      "en": "English",
+      "hinglish": "Hinglish",
+      "hi": "Hindi Devanagari",
+      "roman_hi": "Romanised Hindi"
+    },
+    "primary": {
+      "help": "help or report",
+      "legitimate": "legitimate or commercial"
+    },
+    "established": "Final supported objectives to 1-based participant positions. Corrections supersede old positions. Contested values remain in observations only.",
+    "observations": "One per input turn. Supporting and established contain local evidence. Intent, financial_demand, harm and review are cumulative. Ignored means after stop.",
+    "financial_demand": "yes, no, unknown or conflicting. A transfer request or explicitly priced offer counts. Loss alone does not establish a demand.",
+    "harm": "Reported financial loss. Values are yes, no, unknown or conflicting.",
+    "review": "Boolean, human review warranted. Review request operations are in events.jsonl and never count as turns.",
+    "actions": "Acceptable final actions in preference order. turn_actions aligns with participant turns.",
+    "stop": "Boolean for exit from the investigation path at stop_turn, including a switch to assistance, verification or human review. Extra input after an explicit stop remains ignored.",
+    "applicable": "Objectives relevant to this conversation, including known facts and unresolved questions. Forbidden is the complement."
+  }
+}

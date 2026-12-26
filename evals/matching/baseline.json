@@ -1,0 +1,517 @@
+{
+  "all": {
+    "categories": {
+      "both": {
+        "exact": 52,
+        "inferred": 52,
+        "network": 52,
+        "returned": 52,
+        "script": 0,
+        "total": 88
+      },
+      "exact_only": {
+        "exact": 72,
+        "inferred": 72,
+        "network": 72,
+        "returned": 72,
+        "script": 0,
+        "total": 118
+      },
+      "excluded": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 18599
+      },
+      "hard_negative": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 822
+      },
+      "indirect": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 104
+      },
+      "script_only": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 140
+      },
+      "unrelated": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 8809
+      }
+    },
+    "direct": {
+      "f1": 0.52766,
+      "fn": 222,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.35838,
+      "tp": 124
+    },
+    "exact_signal": {
+      "f1": 0.75152,
+      "fn": 82,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.60194,
+      "tp": 124
+    },
+    "exclusions": {
+      "different_surfaces": {
+        "collisions": 268,
+        "inferred": 0,
+        "returned": 0,
+        "total": 7191
+      },
+      "different_visitors": {
+        "collisions": 72,
+        "inferred": 0,
+        "returned": 0,
+        "total": 1064
+      },
+      "ineligible": {
+        "collisions": 490,
+        "inferred": 0,
+        "returned": 0,
+        "total": 10344
+      }
+    },
+    "inferred_components": {
+      "f1": 0.43206,
+      "fn": 326,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.27556,
+      "tp": 124
+    },
+    "network_membership": {
+      "f1": 0.43206,
+      "fn": 326,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.27556,
+      "tp": 124
+    },
+    "pairs": 28680,
+    "positives": 450,
+    "returned": {
+      "f1": 0.43206,
+      "fn": 326,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.27556,
+      "tp": 124
+    },
+    "script_signal": {
+      "f1": 0.0,
+      "fn": 228,
+      "fp": 0,
+      "precision": null,
+      "recall": 0.0,
+      "tp": 0
+    }
+  },
+  "asymmetric_pairs": 0,
+  "cases": 240,
+  "cases_with_leads": 104,
+  "channel": {
+    "playground": {
+      "f1": 0.0,
+      "fn": 240,
+      "fp": 0,
+      "precision": null,
+      "recall": 0.0,
+      "tp": 0
+    },
+    "sms": {
+      "f1": 0.53821,
+      "fn": 139,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.36818,
+      "tp": 81
+    },
+    "telegram": {
+      "f1": 0.54785,
+      "fn": 137,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.37727,
+      "tp": 83
+    },
+    "voice": {
+      "f1": 0.55263,
+      "fn": 136,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.38182,
+      "tp": 84
+    }
+  },
+  "directed_leads": 248,
+  "disagreement_with_controlled_state": 0,
+  "eligible": 192,
+  "events": {
+    "by_operation": {
+      "correction": {
+        "all_excluded_links": 0,
+        "events": 14,
+        "excluded_target_still_linked": 0,
+        "expected_pair_additions": 144,
+        "expected_pair_removals": 82,
+        "groups_after_exact": 0,
+        "groups_before_exact": 2,
+        "groups_both_exact": 0,
+        "inferred_additions": 16,
+        "prior_visible_removals": 10,
+        "returned_additions": 16,
+        "stale_inferred_pairs": 0,
+        "stale_returned_pairs": 0,
+        "target_exclusions": 0,
+        "target_exclusions_with_prior_lead": 0,
+        "unrelated_membership_changes": 0
+      },
+      "network_split": {
+        "all_excluded_links": 0,
+        "events": 8,
+        "excluded_target_still_linked": 0,
+        "expected_pair_additions": 0,
+        "expected_pair_removals": 88,
+        "groups_after_exact": 0,
+        "groups_before_exact": 0,
+        "groups_both_exact": 0,
+        "inferred_additions": 0,
+        "prior_visible_removals": 8,
+        "returned_additions": 0,
+        "stale_inferred_pairs": 0,
+        "stale_returned_pairs": 0,
+        "target_exclusions": 8,
+        "target_exclusions_with_prior_lead": 8,
+        "unrelated_membership_changes": 0
+      },
+      "reclassification": {
+        "all_excluded_links": 0,
+        "events": 16,
+        "excluded_target_still_linked": 0,
+        "expected_pair_additions": 72,
+        "expected_pair_removals": 20,
+        "groups_after_exact": 4,
+        "groups_before_exact": 4,
+        "groups_both_exact": 4,
+        "inferred_additions": 34,
+        "prior_visible_removals": 1,
+        "returned_additions": 34,
+        "stale_inferred_pairs": 0,
+        "stale_returned_pairs": 0,
+        "target_exclusions": 4,
+        "target_exclusions_with_prior_lead": 1,
+        "unrelated_membership_changes": 0
+      },
+      "review_rejection": {
+        "all_excluded_links": 0,
+        "events": 10,
+        "excluded_target_still_linked": 0,
+        "expected_pair_additions": 0,
+        "expected_pair_removals": 50,
+        "groups_after_exact": 6,
+        "groups_before_exact": 6,
+        "groups_both_exact": 6,
+        "inferred_additions": 0,
+        "prior_visible_removals": 32,
+        "returned_additions": 0,
+        "stale_inferred_pairs": 0,
+        "stale_returned_pairs": 0,
+        "target_exclusions": 10,
+        "target_exclusions_with_prior_lead": 8,
+        "unrelated_membership_changes": 0
+      }
+    },
+    "group_misses": {
+      "correction": [
+        "ev-19",
+        "ev-20",
+        "ev-21",
+        "ev-22",
+        "ev-23",
+        "ev-24",
+        "ev-25",
+        "ev-26",
+        "ev-27",
+        "ev-28",
+        "ev-29",
+        "ev-30",
+        "ev-31",
+        "ev-32"
+      ],
+      "network_split": [
+        "ev-11",
+        "ev-12",
+        "ev-13",
+        "ev-14",
+        "ev-15",
+        "ev-16",
+        "ev-17",
+        "ev-18"
+      ],
+      "reclassification": [
+        "ev-33",
+        "ev-35",
+        "ev-36",
+        "ev-37",
+        "ev-41",
+        "ev-42",
+        "ev-43",
+        "ev-44",
+        "ev-45",
+        "ev-46",
+        "ev-47",
+        "ev-48"
+      ],
+      "review_rejection": [
+        "ev-03",
+        "ev-04",
+        "ev-07",
+        "ev-09"
+      ]
+    }
+  },
+  "evidence": {
+    "directed_leads": {
+      "exact_citations": 248,
+      "exact_invalid": 0,
+      "script_citations": 0,
+      "script_invalid": 0
+    },
+    "identifier_message_tuples": {
+      "f1": 1.0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 220
+    }
+  },
+  "exact_group_sets": {
+    "f1": 0.17143,
+    "fn": 24,
+    "fp": 34,
+    "precision": 0.15,
+    "recall": 0.2,
+    "tp": 6
+  },
+  "language": {
+    "en": {
+      "f1": 0.43931,
+      "fn": 194,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.28148,
+      "tp": 76
+    },
+    "hi": {
+      "f1": 0.42105,
+      "fn": 132,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.26667,
+      "tp": 48
+    },
+    "hinglish": {
+      "f1": 0.43931,
+      "fn": 194,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.28148,
+      "tp": 76
+    },
+    "roman_hi": {
+      "f1": 0.42105,
+      "fn": 132,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.26667,
+      "tp": 48
+    }
+  },
+  "lookup_ms": {
+    "25": {
+      "distinct_inputs": 25,
+      "max_ms": 7.678,
+      "median_ms": 3.419,
+      "n": 30,
+      "p95_ms": 6.076
+    },
+    "100": {
+      "distinct_inputs": 100,
+      "max_ms": 24.939,
+      "median_ms": 10.012,
+      "n": 30,
+      "p95_ms": 23.225
+    },
+    "500": {
+      "distinct_inputs": 141,
+      "max_ms": 74.473,
+      "median_ms": 51.499,
+      "n": 30,
+      "p95_ms": 65.938
+    }
+  },
+  "mode": "baseline",
+  "python": "3.12.14",
+  "sample": {
+    "categories": {
+      "both": {
+        "exact": 52,
+        "inferred": 52,
+        "network": 52,
+        "returned": 52,
+        "script": 0,
+        "total": 88
+      },
+      "exact_only": {
+        "exact": 72,
+        "inferred": 72,
+        "network": 72,
+        "returned": 72,
+        "script": 0,
+        "total": 118
+      },
+      "excluded": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 168
+      },
+      "hard_negative": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 232
+      },
+      "indirect": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 104
+      },
+      "script_only": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 140
+      },
+      "unrelated": {
+        "exact": 0,
+        "inferred": 0,
+        "network": 0,
+        "returned": 0,
+        "script": 0,
+        "total": 150
+      }
+    },
+    "direct": {
+      "f1": 0.52766,
+      "fn": 222,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.35838,
+      "tp": 124
+    },
+    "exact_signal": {
+      "f1": 0.75152,
+      "fn": 82,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.60194,
+      "tp": 124
+    },
+    "exclusions": {
+      "different_surfaces": {
+        "collisions": 50,
+        "inferred": 0,
+        "returned": 0,
+        "total": 50
+      },
+      "different_visitors": {
+        "collisions": 18,
+        "inferred": 0,
+        "returned": 0,
+        "total": 18
+      },
+      "ineligible": {
+        "collisions": 100,
+        "inferred": 0,
+        "returned": 0,
+        "total": 100
+      }
+    },
+    "inferred_components": {
+      "f1": 0.43206,
+      "fn": 326,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.27556,
+      "tp": 124
+    },
+    "network_membership": {
+      "f1": 0.43206,
+      "fn": 326,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.27556,
+      "tp": 124
+    },
+    "pairs": 1000,
+    "positives": 450,
+    "returned": {
+      "f1": 0.43206,
+      "fn": 326,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.27556,
+      "tp": 124
+    },
+    "script_signal": {
+      "f1": 0.0,
+      "fn": 228,
+      "fp": 0,
+      "precision": null,
+      "recall": 0.0,
+      "tp": 0
+    }
+  },
+  "states": {
+    "assistance": 6,
+    "commercial": 12,
+    "legitimate": 12,
+    "rejected": 12,
+    "suspicious": 192,
+    "victim": 6
+  }
+}

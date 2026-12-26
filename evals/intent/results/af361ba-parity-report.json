@@ -1,0 +1,281 @@
+{
+  "run": {
+    "archive": "af361ba",
+    "inputs": "89df9a9cf5f9d8eb23e9bf11e27195de35eee5d9c0417ebfa59a91c9972f5193",
+    "predictions": "009270d80c12f456e9ba94d5b54c85e6f3dd18697fc748c17e6db36beac45724",
+    "workers": 4,
+    "parity": true,
+    "conversations": 60,
+    "replays": 240,
+    "hashes": {
+      "app/detection/prefilter.py": "2e6fc009cc85e9d1f75ad49cd46bc2486b966a54dfae86955ab3adb238eef6c7",
+      "tests/test_phase6_parity.py": "a47b5debaa48e755c437644c87a72138f798e27829cd805c66bc10aed52cf92f",
+      "tests/test_v3_orch_support.py": "0bd95b365d7966d6c6e35a620d69aed7e026b17f40ee23f0d6faf4063c6b9fbb"
+    }
+  },
+  "checklist_final_coverage": {
+    "n": 0,
+    "denominator": 240,
+    "rate": 0.0
+  },
+  "checklist_comparison": "unavailable",
+  "intent_support": 240,
+  "profiles": {
+    "positive": 104,
+    "negative": 28,
+    "assistance": 12,
+    "ambiguous": 312,
+    "conflict": 4,
+    "primary_down": 4,
+    "secondary_down": 4,
+    "both_down": 4
+  },
+  "all_four": {
+    "final": {
+      "n": 59,
+      "denominator": 60,
+      "rate": 0.983333
+    },
+    "all_turns": {
+      "n": 58,
+      "denominator": 60,
+      "rate": 0.966667
+    },
+    "final_mismatches_by_field": {
+      "intent": 1,
+      "fraud": 1
+    },
+    "path_mismatches_by_field": {
+      "intent": 1,
+      "fraud": 1,
+      "interaction": 1,
+      "segment": 1
+    },
+    "final_mismatches": {
+      "p6-disagree": [
+        "intent",
+        "fraud"
+      ]
+    },
+    "trajectory_mismatches": {
+      "p6-disagree": [
+        "intent",
+        "fraud"
+      ],
+      "extra-amount_change": [
+        "interaction",
+        "segment"
+      ]
+    }
+  },
+  "text_only": {
+    "final": {
+      "n": 60,
+      "denominator": 60,
+      "rate": 1.0
+    },
+    "all_turns": {
+      "n": 60,
+      "denominator": 60,
+      "rate": 1.0
+    },
+    "final_mismatches_by_field": {},
+    "path_mismatches_by_field": {},
+    "final_mismatches": {},
+    "trajectory_mismatches": {}
+  },
+  "costs": {
+    "all": {
+      "turns": {
+        "n": 472,
+        "p50_ms": 35.684,
+        "p95_ms": 129.63,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 335,
+          "call_batch": 57,
+          "handle_message": 354,
+          "moderation": 342,
+          "flag": 252,
+          "persona": 405,
+          "report_writer": 16,
+          "report": 16
+        },
+        "provider_attempts": 1407,
+        "attempts_per_unit": 2.980932
+      },
+      "conversations": {
+        "n": 240,
+        "p50_ms": 65.635,
+        "p95_ms": 220.064,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 335,
+          "call_batch": 57,
+          "handle_message": 354,
+          "moderation": 342,
+          "flag": 252,
+          "persona": 405,
+          "report_writer": 16,
+          "report": 16
+        },
+        "provider_attempts": 1407,
+        "attempts_per_unit": 5.8625
+      },
+      "requested_turns": 472,
+      "unprocessed": 0
+    },
+    "playground": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 44.92,
+        "p95_ms": 188.327,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 84,
+          "decisions": 82,
+          "persona": 135,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 419,
+        "attempts_per_unit": 3.550847
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 83.127,
+        "p95_ms": 357.57,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 84,
+          "decisions": 82,
+          "persona": 135,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 419,
+        "attempts_per_unit": 6.983333
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "sms": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 44.256,
+        "p95_ms": 166.057,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 84,
+          "decisions": 82,
+          "persona": 135,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 419,
+        "attempts_per_unit": 3.550847
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 83.811,
+        "p95_ms": 220.111,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 84,
+          "decisions": 82,
+          "persona": 135,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 419,
+        "attempts_per_unit": 6.983333
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "telegram": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 35.511,
+        "p95_ms": 68.423,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 84,
+          "decisions": 82,
+          "persona": 135,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 419,
+        "attempts_per_unit": 3.550847
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 70.166,
+        "p95_ms": 147.957,
+        "invocations": {
+          "handle_message": 118,
+          "moderation": 114,
+          "flag": 84,
+          "decisions": 82,
+          "persona": 135,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 419,
+        "attempts_per_unit": 6.983333
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "voice": {
+      "turns": {
+        "n": 118,
+        "p50_ms": 16.934,
+        "p95_ms": 32.153,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 89,
+          "call_batch": 57,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 150,
+        "attempts_per_unit": 1.271186
+      },
+      "conversations": {
+        "n": 60,
+        "p50_ms": 30.807,
+        "p95_ms": 62.939,
+        "invocations": {
+          "handle_call_transcript": 118,
+          "decisions": 89,
+          "call_batch": 57,
+          "report_writer": 4,
+          "report": 4
+        },
+        "provider_attempts": 150,
+        "attempts_per_unit": 2.5
+      },
+      "requested_turns": 118,
+      "unprocessed": 0
+    },
+    "voice_disconnect": {
+      "n": 60,
+      "p50_ms": 24.66,
+      "p95_ms": 35.984,
+      "invocations": {
+        "report_writer": 56,
+        "report": 40,
+        "call_batch": 23
+      },
+      "provider_attempts": 63,
+      "attempts_per_unit": 1.05
+    }
+  }
+}

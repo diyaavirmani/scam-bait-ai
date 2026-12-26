@@ -1,0 +1,347 @@
+{
+  "attempts": {
+    "category": {
+      "confirm": {
+        "accepted": 239,
+        "changed": 239,
+        "exact": 239,
+        "total": 240,
+        "unavailable_route": 0
+      },
+      "duplicate": {
+        "accepted": 43,
+        "changed": 0,
+        "exact": 43,
+        "total": 43,
+        "unavailable_route": 0
+      },
+      "reject": {
+        "accepted": 129,
+        "changed": 129,
+        "exact": 129,
+        "total": 130,
+        "unavailable_route": 0
+      },
+      "reversal": {
+        "accepted": 59,
+        "changed": 59,
+        "exact": 59,
+        "total": 60,
+        "unavailable_route": 0
+      },
+      "stale": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 37,
+        "total": 38,
+        "unavailable_route": 0
+      },
+      "supported_correction": {
+        "accepted": 119,
+        "changed": 119,
+        "exact": 119,
+        "total": 120,
+        "unavailable_route": 0
+      },
+      "unavailable": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 30,
+        "total": 30,
+        "unavailable_route": 0
+      },
+      "unsupported_confirmation": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 60,
+        "total": 60,
+        "unavailable_route": 0
+      },
+      "unsupported_correction": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 54,
+        "total": 55,
+        "unavailable_route": 0
+      }
+    },
+    "channel": {
+      "missing": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 30,
+        "total": 30,
+        "unavailable_route": 0
+      },
+      "playground": {
+        "accepted": 152,
+        "changed": 137,
+        "exact": 189,
+        "total": 189,
+        "unavailable_route": 0
+      },
+      "sms": {
+        "accepted": 148,
+        "changed": 141,
+        "exact": 183,
+        "total": 189,
+        "unavailable_route": 0
+      },
+      "telegram": {
+        "accepted": 145,
+        "changed": 128,
+        "exact": 182,
+        "total": 182,
+        "unavailable_route": 0
+      },
+      "voice": {
+        "accepted": 144,
+        "changed": 140,
+        "exact": 186,
+        "total": 186,
+        "unavailable_route": 0
+      }
+    },
+    "kind": {
+      "amount": {
+        "accepted": 177,
+        "changed": 167,
+        "exact": 242,
+        "total": 242,
+        "unavailable_route": 0
+      },
+      "upi": {
+        "accepted": 239,
+        "changed": 216,
+        "exact": 306,
+        "total": 312,
+        "unavailable_route": 0
+      },
+      "url": {
+        "accepted": 173,
+        "changed": 163,
+        "exact": 222,
+        "total": 222,
+        "unavailable_route": 0
+      }
+    },
+    "language": {
+      "en": {
+        "accepted": 178,
+        "changed": 160,
+        "exact": 224,
+        "total": 230,
+        "unavailable_route": 0
+      },
+      "hi": {
+        "accepted": 112,
+        "changed": 104,
+        "exact": 139,
+        "total": 139,
+        "unavailable_route": 0
+      },
+      "hinglish": {
+        "accepted": 173,
+        "changed": 164,
+        "exact": 213,
+        "total": 213,
+        "unavailable_route": 0
+      },
+      "missing": {
+        "accepted": 0,
+        "changed": 0,
+        "exact": 30,
+        "total": 30,
+        "unavailable_route": 0
+      },
+      "roman_hi": {
+        "accepted": 126,
+        "changed": 118,
+        "exact": 164,
+        "total": 164,
+        "unavailable_route": 0
+      }
+    },
+    "overall": {
+      "all": {
+        "accepted": 589,
+        "changed": 546,
+        "exact": 770,
+        "total": 776,
+        "unavailable_route": 0
+      }
+    }
+  },
+  "audit_rows": 546,
+  "checks": {
+    "actual_checklist_change": {
+      "fn": 390,
+      "fp": 46,
+      "matched": 310,
+      "tn": 198,
+      "total": 746,
+      "tp": 112
+    },
+    "cross_surface_leaks_after": {
+      "matched": 241,
+      "tn": 241,
+      "total": 241
+    },
+    "cross_surface_leaks_before": {
+      "matched": 241,
+      "tn": 241,
+      "total": 241
+    },
+    "decisions_after_kinds": {
+      "all": 737,
+      "available_kinds": 742,
+      "rejected_kinds": 745,
+      "total": 746,
+      "verified_kinds": 742
+    },
+    "decisions_kinds_change": {
+      "fn": 4,
+      "matched": 742,
+      "tn": 244,
+      "total": 746,
+      "tp": 498
+    },
+    "decisions_relationship_change": {
+      "fn": 2,
+      "matched": 744,
+      "tn": 581,
+      "total": 746,
+      "tp": 163
+    },
+    "decisions_shared_available": {
+      "fn": 6,
+      "matched": 602,
+      "tn": 256,
+      "total": 608,
+      "tp": 346
+    },
+    "decisions_shared_verified": {
+      "fn": 4,
+      "matched": 604,
+      "tn": 410,
+      "total": 608,
+      "tp": 194
+    },
+    "evidence_after_kinds": {
+      "all": 573,
+      "available_kinds": 742,
+      "rejected_kinds": 580,
+      "total": 746,
+      "verified_kinds": 577
+    },
+    "evidence_kinds_change": {
+      "fn": 31,
+      "fp": 48,
+      "matched": 667,
+      "tn": 196,
+      "total": 746,
+      "tp": 471
+    },
+    "evidence_relationship_change": {
+      "fn": 2,
+      "matched": 744,
+      "tn": 581,
+      "total": 746,
+      "tp": 163
+    },
+    "evidence_shared_available": {
+      "fn": 6,
+      "matched": 602,
+      "tn": 256,
+      "total": 608,
+      "tp": 346
+    },
+    "evidence_shared_verified": {
+      "fn": 4,
+      "matched": 604,
+      "tn": 410,
+      "total": 608,
+      "tp": 194
+    },
+    "in_scope_direct_after": {
+      "fn": 6,
+      "matched": 361,
+      "tn": 150,
+      "total": 367,
+      "tp": 211
+    },
+    "in_scope_direct_change": {
+      "fn": 1,
+      "matched": 366,
+      "tn": 316,
+      "total": 367,
+      "tp": 50
+    },
+    "report_stale": {
+      "fn": 4,
+      "matched": 742,
+      "tn": 196,
+      "total": 746,
+      "tp": 546
+    },
+    "report_vs_committed_change": {
+      "matched": 746,
+      "tn": 200,
+      "total": 746,
+      "tp": 546
+    }
+  },
+  "errors": {
+    "confirm": [
+      "v7-e0210"
+    ],
+    "reject": [
+      "v7-e0529"
+    ],
+    "reversal": [
+      "v7-e0770"
+    ],
+    "stale": [
+      "v7-e0360"
+    ],
+    "supported_correction": [
+      "v7-e0660"
+    ],
+    "unsupported_correction": [
+      "v7-e0096"
+    ]
+  },
+  "mode": "phase10",
+  "notes": [
+    "Previously seen V7 regression. Mode phase10 selects the evidence review API.",
+    "The counts of missing or extra observations by kind replace the detailed synthetic values in the original output."
+  ],
+  "observations": {
+    "expected": 528,
+    "extra_by_kind": {},
+    "matched": 522,
+    "missing_by_kind": {
+      "amount": 2,
+      "upi": 3,
+      "url": 1
+    }
+  },
+  "operator_only": false,
+  "participant_events": true,
+  "python": "3.12.14",
+  "review_rows": 546,
+  "revision": "8fc436662930099dd32044d641ffbb9b0c667402",
+  "status_codes": {
+    "200": 589,
+    "404": 110,
+    "409": 37,
+    "422": 40
+  },
+  "wrong_fields": {
+    "accepted": 4,
+    "changed": 4,
+    "corrected_value": 1,
+    "decision": 4,
+    "revision": 6
+  }
+}

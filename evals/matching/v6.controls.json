@@ -1,0 +1,53 @@
+{
+  "aggregate_event_checks": {
+    "all_excluded_links": 0,
+    "events": 48,
+    "excluded_target_still_linked": 0,
+    "expected_pair_additions": 216,
+    "expected_pair_removals": 240,
+    "groups_after_exact": 48,
+    "groups_before_exact": 48,
+    "groups_both_exact": 48,
+    "inferred_additions": 216,
+    "prior_visible_removals": 240,
+    "returned_additions": 216,
+    "stale_inferred_pairs": 0,
+    "stale_returned_pairs": 0,
+    "target_exclusions": 22,
+    "target_exclusions_with_prior_lead": 22,
+    "unrelated_membership_changes": 0
+  },
+  "control_results": [
+    {
+      "bridge_rejected": [
+        "AB",
+        "DE"
+      ],
+      "bridge_victim": [
+        "AB",
+        "DE"
+      ],
+      "mode": "phase9",
+      "one_item_rejected": [
+        "AB",
+        "CDE"
+      ],
+      "one_item_restored": [
+        "ABCDE"
+      ],
+      "original": [
+        "ABCDE"
+      ]
+    },
+    {
+      "extra_exact_pairs_after_raising_limit": {}
+    }
+  ],
+  "display_limit": 12,
+  "notes": [
+    "Previously seen V6 regression. Mode phase9 selects the related API.",
+    "The original script_diagnostics field still calls the historical campaign comparator. Use all.script_signal for current script matching.",
+    "The lookup timing ran on a shared host while other replays were active."
+  ],
+  "revision": "8fc436662930099dd32044d641ffbb9b0c667402"
+}
