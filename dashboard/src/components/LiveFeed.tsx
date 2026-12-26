@@ -2,6 +2,7 @@ import { MessageSquare, ShieldAlert, User } from 'lucide-react';
 import { caseLabel, isLead, cn, deliveryNote, formatDateTime, formatTime, seconds } from '../lib/utils';
 import type { Msg } from '../lib/types';
 import { Empty } from './Layout';
+import { ChannelBadge } from './Communication';
 
 export interface FeedMsg extends Msg { meta?: { model?: string; ms?: number; provider?: string; degraded?: boolean }; }
 
@@ -38,9 +39,9 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
         const isSender = msg.role === 'scammer';
         const isScammer = isSender && isLead(msg, 'confirmed');
         const imported = msg.provenance === 'imported';
-        const note = isSender || imported ? null : deliveryNote(msg.delivery);
+        const note = isSender || imported ? null : deliveryNote(msg.delivery, msg.channel);
         const selected = review?.selected === msg.id;
-        const actor = isSender ? 'Sender' : review || imported ? 'Assistant' : 'Meena (persona)';
+        const actor = isSender ? 'Sender' : 'Assistant';
         const when = imported && msg.source_timestamp ? formatDateTime(msg.source_timestamp)
           : review ? formatDateTime(msg.ts) : formatTime(msg.ts);
         const cut = typeof msg.received_chars === 'number' && msg.received_chars > msg.text.length;
@@ -52,7 +53,7 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
             isScammer ? 'bg-red-50 text-red-900 self-start mr-auto border border-red-100 shadow-sm'
               : isSender ? 'bg-white text-slate-800 self-start mr-auto border border-slate-200 shadow-sm'
                 : 'bg-blue-50 text-blue-900 self-end ml-auto border border-blue-100 shadow-sm',
-            note?.text === 'not delivered' && 'opacity-70 border-dashed')}>
+            ['undelivered', 'failed', 'canceled'].includes(msg.delivery || '') && 'opacity-70 border-dashed')}>
             <div className={cn('w-8 h-8 rounded-full flex items-center justify-center shrink-0 border',
               isScammer ? 'bg-white border-red-200 text-red-500' : isSender ? 'bg-slate-50 border-slate-200 text-slate-500'
                 : 'bg-white border-blue-200 text-blue-500')}>
@@ -61,11 +62,11 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
             <div className="min-w-0">
               <p className="font-semibold text-xs mb-1 opacity-70 flex flex-wrap items-center gap-2">
                 <span>{actor}, {imported && !msg.source_timestamp ? 'imported at ' : ''}{when}</span>
+                {!review && msg.channel && <ChannelBadge channel={msg.channel} />}
                 {imported && <Tag text="Imported" tone="bg-white text-slate-700" />}
                 {review && <span>#{msg.id}</span>}
                 {selected && <Tag text="Linked message" tone="bg-blue-700 text-white" />}
                 {review?.evidence.has(msg.id) && <Tag text="Evidence reference" tone="bg-slate-50 text-slate-700" />}
-                {review && !imported && !note && msg.delivery && <Tag text={msg.delivery} tone="bg-white text-slate-700" />}
                 {isSender && <Tag {...caseLabel(msg)} />}
                 {!isSender && !imported && <PersonaBadge meta={msg.meta} />}
                 {note && <Tag text={note.text} tone={note.tone} title="Delivery outcome reported by the channel" />}

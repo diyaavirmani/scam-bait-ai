@@ -53,6 +53,10 @@ class Settings:
     twilio_account_sid: str = field(default_factory=lambda: os.getenv("TWILIO_ACCOUNT_SID", ""))
     twilio_auth_token: str = field(default_factory=lambda: os.getenv("TWILIO_AUTH_TOKEN", ""))
     twilio_phone_number: str = field(default_factory=lambda: os.getenv("TWILIO_PHONE_NUMBER", ""))
+    twilio_sms_enabled: bool = field(default_factory=lambda: _flag("TWILIO_SMS_ENABLED"))
+    twilio_sms_number: str = field(default_factory=lambda: os.getenv("TWILIO_SMS_NUMBER", "").strip())
+    twilio_messaging_service_sid: str = field(default_factory=lambda: os.getenv("TWILIO_MESSAGING_SERVICE_SID", "").strip())
+    sms_max_segments: int = field(default_factory=lambda: min(10, max(1, _int("SMS_MAX_SEGMENTS", 3))))
     public_base_url: str = field(default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "").rstrip("/"))
     telegram_bot_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", ""))
     telegram_webhook_secret: str = field(default_factory=lambda: os.getenv("TELEGRAM_WEBHOOK_SECRET", ""))
@@ -82,7 +86,8 @@ class Settings:
         if not self.app_mode:
             object.__setattr__(self, "app_mode", "synthetic_demo" if self.demo_mode else "local_dev")
         if self.voice_enabled is None:
-            auto = bool(self.twilio_account_sid or self.twilio_phone_number or self.twilio_auth_token)
+            auto = bool(self.twilio_phone_number or (not self.twilio_sms_enabled and
+                           (self.twilio_account_sid or self.twilio_auth_token)))
             object.__setattr__(self, "voice_enabled", auto)
 
     def missing_required(self) -> list[str]:

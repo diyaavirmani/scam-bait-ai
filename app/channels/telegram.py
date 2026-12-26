@@ -1,15 +1,4 @@
-"""POST /telegram/webhook. Track B, commit 12.
-
-- The X-Telegram-Bot-Api-Secret-Token header must equal TELEGRAM_WEBHOOK_SECRET (constant-time compare);
-  403 on mismatch or when the secret is not set.
-- Idempotency key tg:<update_id> (store.mark_seen): a redelivered update is acknowledged and skipped.
-- The route answers 200 at once and processes the update in a background task, so Telegram never
-  retries because of a slow model call.
-- Only update.message is handled. Text goes to the orchestrator; /start opens a fresh case. Non-text
-  messages (APK documents, photos, voice notes, stickers, contacts) become a short note such as
-  "[sent a document: StockPro.apk]" so they are part of the case and the persona answers in character.
-- While the orchestrator works, sendChatAction "typing" is sent at once and every TYPING_INTERVAL seconds.
-"""
+"""Private Telegram text messages. Commands and unsupported content bypass the investigation pipeline."""
 from __future__ import annotations
 
 import asyncio
@@ -17,31 +6,40 @@ import hmac
 import logging
 import re
 import weakref
+from collections import OrderedDict
+from time import monotonic
 from typing import Any, Optional
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 import app.orchestrator as orchestrator
+from app.channels.identity import conversation_ref, has_consent, set_consent
 from app.channels.telegram_api import TelegramAPI
 from app.runtime import get_runtime
 
 log = logging.getLogger("scambait.telegram")
 router = APIRouter()
 
-START_REPLY = "Hello? Who is this?"
-FALLBACK_REPLY = "Sorry, my phone is acting up. Can you send that again?"
-TYPING_INTERVAL = 4.0  # Telegram shows "typing" for about 5 s per action
-START_RE = re.compile(r"^/start(@\w+)?(\s|$)")
+TEXT_ONLY = "I can only check text messages. Please type or paste the message without private codes."
+START_REPLY = "I'm an automated assistant. Send a text message to start a new check. Never share PINs or passwords."
+HELP_REPLY = START_REPLY + " Use /stop to end this check, or /reset to start fresh."
+FALLBACK_REPLY = "I couldn't process that message. Please try again later."
+TYPING_INTERVAL = 4.0
+COMMAND = re.compile(r"^/(\w+)(?:@\w+)?(?:\s|$)")
+MEDIA = frozenset("animation audio contact document location photo poll sticker video video_note voice venue".split())
 
 _api: Optional[TelegramAPI] = None
-_tasks: set[asyncio.Task] = set()  # strong references so background tasks are not garbage collected
+_tasks: set[asyncio.Task] = set()
+_receipts: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+_notices: OrderedDict[str, float] = OrderedDict()
 
 
 def get_api() -> TelegramAPI:
     global _api
     if _api is None:
-        _api = TelegramAPI(get_runtime().settings.telegram_bot_token)
+        settings = get_runtime().settings
+        _api = TelegramAPI("" if settings.app_mode == "synthetic_demo" else settings.telegram_bot_token)
     return _api
 
 
@@ -49,31 +47,24 @@ def set_api(api: Optional[TelegramAPI]) -> None:
     """Tests install a TelegramAPI backed by httpx.MockTransport."""
     global _api
     _api = api
+    _notices.clear()
 
 
 async def close_api() -> None:
     """Optional, for the app lifespan shutdown."""
-    global _api
     if _api is not None:
         await _api.aclose()
-        _api = None
+        set_api(None)
+
+
+def pending() -> int:
+    return len(_tasks)
 
 
 async def drain() -> None:
     """Wait for all in-flight update tasks (tests and graceful shutdown)."""
     while _tasks:
         await asyncio.gather(*list(_tasks), return_exceptions=True)
-
-
-def _spawn(coro) -> asyncio.Task:
-    task = asyncio.create_task(coro)
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)
-    return task
-
-
-def _ok() -> JSONResponse:
-    return JSONResponse({"ok": True})
 
 
 @router.post("/telegram/webhook")
@@ -86,66 +77,52 @@ async def telegram_webhook(request: Request) -> JSONResponse:
     got = request.headers.get("x-telegram-bot-api-secret-token", "")
     if not secret or not hmac.compare_digest(got.encode("utf-8"), secret.encode("utf-8")):
         return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
-
+    if rt.settings.app_mode == "synthetic_demo" or not rt.settings.telegram_bot_token:
+        return JSONResponse({"ok": False, "error": "telegram disabled"}, status_code=503)
     try:
         update = await request.json()
     except ValueError:
         return JSONResponse({"ok": False, "error": "invalid json"}, status_code=400)
     update_id = update.get("update_id") if isinstance(update, dict) else None
-    if not isinstance(update_id, int):
-        return JSONResponse({"ok": False, "error": "missing update_id"}, status_code=400)
+    if type(update_id) is not int or update_id < 0:
+        return JSONResponse({"ok": False, "error": "invalid update_id"}, status_code=400)
 
-    if not await rt.store.mark_seen(f"tg:{update_id}"):
-        return _ok()  # duplicate delivery, already processed
-    _spawn(process_update(update))
-    return _ok()
-
-
-def describe_message(msg: dict[str, Any]) -> Optional[str]:
-    """The text to hand to the orchestrator, or None for service messages with no content."""
-    text = msg.get("text")
-    if isinstance(text, str) and text.strip():
-        return text
-    note: Optional[str] = None
-    if msg.get("animation"):
-        note = "[sent a GIF]"
-    elif isinstance(msg.get("document"), dict):
-        name = str(msg["document"].get("file_name") or "").strip()
-        note = f"[sent a document: {name}]" if name else "[sent a document]"
-    elif msg.get("photo"):
-        note = "[sent a photo]"
-    elif msg.get("voice"):
-        note = "[sent a voice note]"
-    elif msg.get("video_note"):
-        note = "[sent a video message]"
-    elif msg.get("video"):
-        note = "[sent a video]"
-    elif isinstance(msg.get("audio"), dict):
-        name = str(msg["audio"].get("file_name") or "").strip()
-        note = f"[sent an audio file: {name}]" if name else "[sent an audio file]"
-    elif msg.get("sticker"):
-        note = "[sent a sticker]"
-    elif isinstance(msg.get("contact"), dict):
-        c = msg["contact"]
-        parts = [str(c.get(k) or "").strip() for k in ("first_name", "last_name", "phone_number")]
-        details = " ".join(p for p in parts if p)
-        note = f"[shared a contact: {details}]" if details else "[shared a contact]"
-    elif msg.get("location"):
-        note = "[shared a location]"
-    elif msg.get("poll"):
-        note = "[sent a poll]"
-    if note is None:
-        return None
-    caption = msg.get("caption")
-    if isinstance(caption, str) and caption.strip():
-        note = f"{note} {caption.strip()}"
-    return note
+    key = f"tg:{update_id}"
+    try:
+        await orchestrator.state.run_shielded(_receive(update, key))
+    except Exception as exc:
+        log.error("Telegram receipt failed (%s)", type(exc).__name__)
+        return JSONResponse({"ok": False, "error": "try again later"}, status_code=503)
+    return JSONResponse({"ok": True})
 
 
-async def _keep_typing(api: TelegramAPI, chat_id: Any, stop: asyncio.Event) -> None:
-    """Send "typing" at once (even if stop is already set), then every TYPING_INTERVAL s until stop."""
+def _background(work) -> asyncio.Task:
+    task = asyncio.create_task(work)
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return task
+
+
+async def _receive(update: dict, key: str) -> None:
+    """Only acknowledge committed work. Concurrent redelivery waits for the same update ID."""
+    store = get_runtime().store
+    async with _receipts.setdefault(key, asyncio.Lock()):
+        if not hasattr(store, "_one"):  # simple non-persistent adapters support only mark_seen
+            if await store.mark_seen(key):
+                _background(process_update(update))
+            return
+        if await store._one("SELECT 1 FROM seen_keys WHERE key=?", (key,)):
+            return
+        await _accept(update, key)
+        await store.mark_seen(key)
+        await store._write("DELETE FROM seen_keys WHERE key GLOB ?", (key + ":pending:*",))
+
+
+async def _keep_typing(api: TelegramAPI, chat_id: int, stop: asyncio.Event) -> None:
+    """Typing actions last about five seconds. Never retry a failed action in a loop."""
     while True:
-        await api.send_chat_action(chat_id, "typing")
+        if not await api.send_chat_action(chat_id, "typing"):
+            break
         try:
             await asyncio.wait_for(stop.wait(), timeout=TYPING_INTERVAL)
             return
@@ -158,58 +135,162 @@ class _Chat:
     def __init__(self) -> None:
         self.lock = asyncio.Lock()
         self.epoch = 0
-        self.pending: set[asyncio.Event] = set()
+        self.pending: dict[asyncio.Event, asyncio.Event] = {}
 
 
 _chats: weakref.WeakValueDictionary[str, _Chat] = weakref.WeakValueDictionary()
 
 
+async def _close(chat: _Chat, ref: str, reason: str) -> None:
+    chat.epoch += 1
+    pending = tuple(chat.pending.items())
+    for _, stop in pending:
+        stop.set()
+    store = get_runtime().store
+    current = await store.current_case("telegram", ref)
+    if current:
+        await orchestrator.finish_text(current["id"], "telegram", reason)
+    # Only wait if the first observation is not stored yet. Once closed, the epoch
+    # guard suppresses obsolete replies without blocking /stop on a slow detector.
+    if pending and (current := await store.current_case("telegram", ref)):
+        for done, _ in pending:
+            await done.wait()
+        await orchestrator.finish_text(current["id"], "telegram", reason)
+
+
+async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: str) -> bool:
+    """Return True if a command or consent check consumed this message."""
+    rt = get_runtime()
+    settings, store = rt.settings, rt.store
+    version = settings.consent_notice_version if settings.consent_required else ""
+    match = COMMAND.match(text.strip())
+    command = match.group(1).lower() if match else ""
+    if command in ("start", "reset", "stop"):
+        if command == "stop" and settings.consent_required:
+            await set_consent(store, ref, "")
+        await _close(chat, ref, "telegram_" + command)
+        if command == "stop":
+            return True
+    if settings.consent_required:
+        if not version:
+            await api.send_message(chat_id, "This service is unavailable until its privacy notice is configured.")
+            return True
+        if command == "agree" and await has_consent(store, ref, "notice:" + version):
+            await set_consent(store, ref, version)
+            await api.send_message(chat_id, "Consent recorded. Send text to begin. Use /stop to withdraw consent.")
+            return True
+        if not await has_consent(store, ref, version):
+            notice = (f"I am an automated assistant. I store text and use AI to assess it for possible fraud. "
+                      f"Privacy notice {version} {settings.consent_notice_url or ''}\n"
+                      "Reply /agree to consent or /stop to decline. Never send private codes.")
+            if await api.deliver_message(chat_id, notice) == "accepted":
+                await set_consent(store, ref, "notice:" + version)
+            return True
+    if command:
+        await api.send_message(chat_id, START_REPLY if command in ("start", "reset") else HELP_REPLY)
+        return True
+    return False
+
+
 async def process_update(update: dict[str, Any]) -> None:
-    """Background handler for one update. Never raises."""
+    """Synchronous entry point for replay and local adapters."""
     try:
-        msg = update.get("message")
-        if not isinstance(msg, dict):
-            return  # edited_message, channel_post, callback_query, ...: ignored
-        chat_id = (msg.get("chat") or {}).get("id")
-        if chat_id is None:
-            return
-        text = describe_message(msg)
-        if text is None:
-            return
-        api = get_api()
-        store = get_runtime().store
-        external_id = f"tg:{chat_id}"
+        if task := await _accept(update):
+            await task
+    except Exception as exc:
+        log.error("Telegram update failed (%s)", type(exc).__name__)
 
-        chat = _chats.setdefault(external_id, _Chat())
-        async with chat.lock:
-            if START_RE.match(text.strip()):
-                chat.epoch += 1
-                # Finish persisting the prior burst but suppress its outstanding replies.
-                for pending in tuple(chat.pending):
-                    await pending.wait()
-                current = await store.current_case("telegram", external_id)
-                if current:
-                    await orchestrator.supersede_telegram(current["id"])
-                # Allocate the next case only on content, so resets never create empty investigations.
-                await api.send_message(chat_id, START_REPLY)
+
+async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Task]:
+    msg = update.get("message")
+    if not isinstance(msg, dict):
+        return
+    chat_info = msg.get("chat")
+    sender = msg.get("from")
+    if (not isinstance(chat_info, dict) or chat_info.get("type") != "private"
+            or isinstance(sender, dict) and sender.get("is_bot")):
+        return
+    chat_id = chat_info.get("id")
+    if type(chat_id) is not int or chat_id <= 0:
+        return
+    rt, api = get_runtime(), get_api()
+    store = rt.store
+    legacy = f"tg:{chat_id}"
+    ref = (conversation_ref("telegram", str(chat_id), rt.settings.telegram_webhook_secret)
+           if rt.settings.is_live else legacy)
+    if MEDIA.intersection(msg):
+        # Suppress bursts of attachments and never inspect filenames, captions or contact details.
+        now = monotonic()
+        if ref not in _notices or now - _notices[ref] >= 60:
+            _notices[ref] = now
+            _notices.move_to_end(ref)
+            if len(_notices) > 512:
+                _notices.popitem(last=False)
+            await api.send_message(chat_id, TEXT_ONLY)
+        return
+    text = msg.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return
+    chat = _chats.setdefault(ref, _Chat())
+    async with chat.lock:
+        if ref != legacy and not await store.latest_case("telegram", ref):
+            # Migrate only a still-active legacy conversation, never resume a superseded one.
+            previous = await store.current_case("telegram", legacy)
+            if previous and not previous.get("synthetic"):
+                await store.update_case(previous["id"], external_id=ref)
+        case = await store.current_case("telegram", ref)
+        if key:
+            # Bind recovery to the original investigation. Replaying a stop after it closed
+            # but before the final receipt committed must never end a newer conversation.
+            pending = await store._one("SELECT key FROM seen_keys WHERE key GLOB ?", (key + ":pending:*",))
+            target = case["id"] if case else "none"
+            prefix = f"{key}:pending:{target}:"
+            if pending and not pending["key"].startswith(prefix):
                 return
-            case = await store.get_or_create_case("telegram", external_id)
-            epoch = chat.epoch
-            done = asyncio.Event()
-            chat.pending.add(done)
+            command = COMMAND.match(text.strip())
+            if command and command.group(1).lower() in ("start", "reset", "stop"):
+                await store.mark_seen(prefix + "control")
+        if await _control(chat, api, chat_id, ref, text):
+            return
+        case = case or await store.new_case("telegram", ref)
+        cid = case["id"]
+        if key:
+            # No text in the receipt. If the count advanced, never append or resubmit again.
+            before = await store.count_messages(cid, "scammer")
+            marker = f"{key}:pending:{cid}:{before}"
+            if pending and pending["key"] != marker:
+                return
+            await store.mark_seen(marker)
+        done, stop = asyncio.Event(), asyncio.Event()
+        chat.pending[done] = stop
+        task = _background(_respond(chat, cid, chat_id, text, api, done, stop, chat.epoch))
+        if key:
+            # The orchestrator persists the masked sender before any detector or persona call.
+            # Hold assignment order only until that commit, not until model work finishes.
+            while True:
+                async with store.snapshot():
+                    if await store.count_messages(cid, "scammer") > before:
+                        break
+                if done.is_set() or task.done():
+                    task.cancel()  # suppress fallback after a failed write, let Telegram retry
+                    raise RuntimeError("sender turn did not commit")
+                await asyncio.wait({task}, timeout=.01)
+        return task
 
-        stop = asyncio.Event()
+
+async def _respond(chat: _Chat, cid: str, chat_id: int, text: str, api: TelegramAPI,
+                   done: asyncio.Event, stop: asyncio.Event, epoch: int) -> None:
+    try:
         typing = asyncio.create_task(_keep_typing(api, chat_id, stop))
         try:
-            reply = await orchestrator.handle_message(case["id"], "telegram", text)
-        except Exception:
-            log.exception("orchestrator failed for case %s", case.get("id"))
+            reply = await orchestrator.handle_message(cid, "telegram", text)
+        except Exception as exc:
+            log.error("Telegram processing failed for %s (%s)", cid, type(exc).__name__)
             reply = None
         finally:
             done.set()
-            chat.pending.discard(done)
+            chat.pending.pop(done)
             stop.set()
-            # Let the in-flight typing action finish so it never lands after the reply.
             await asyncio.gather(typing, return_exceptions=True)
 
         async with chat.lock:
@@ -218,14 +299,15 @@ async def process_update(update: dict[str, Any]) -> None:
                     await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, "failed")
                 return
             if reply is None:
-                if orchestrator.assistance_pending(case["id"]) or orchestrator.is_goodbye(text):
-                    return
-                await api.send_message(chat_id, FALLBACK_REPLY)  # in character; the error is logged above
+                if not orchestrator.assistance_pending(cid) and not orchestrator.is_goodbye(text):
+                    await api.send_message(chat_id, FALLBACK_REPLY)
                 return
             if reply.coalesced or not reply.text.strip():
-                return  # another task answers this burst
-            outcome = await api.deliver_message(chat_id, reply.text)
-            if reply.message_id:  # the stored persona reply says whether Telegram took it (review P0 10)
+                return
+            if reply.message_id:
+                await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, "submitted")
+            outcome = "failed" if orchestrator.reply_superseded(reply) else await api.deliver_message(chat_id, reply.text)
+            if reply.message_id:
                 await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, outcome)
-    except Exception:
-        log.exception("telegram update processing failed")
+    except Exception as exc:
+        log.error("Telegram update failed (%s)", type(exc).__name__)

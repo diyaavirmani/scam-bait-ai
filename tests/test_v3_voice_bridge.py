@@ -43,7 +43,7 @@ async def env(monkeypatch):
         log["order"].append(("handle", role))
         return log["nudges"].get(text)
 
-    async def fake_end(case_id):
+    async def fake_end(case_id, *, failed=False):
         log["end"].append(case_id)
         log["order"].append(("end", None))
     monkeypatch.setattr(orch, "handle_call_transcript", fake_handle)

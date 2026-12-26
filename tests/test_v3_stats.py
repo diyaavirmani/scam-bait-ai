@@ -94,8 +94,9 @@ async def test_counts_by_dimension_and_channel(store):
     assert body["breakdown"]["automation_kind"]["marketing"] == 1
     assert (await stats.monthly(store, "2026-11", channel="all"))["totals"]["observed"] == 6
     assert (await stats.monthly(store, "2026-11", channel="telegram"))["totals"]["human"] == 1
+    assert (await stats.monthly(store, "2026-11", channel="sms"))["totals"]["observed"] == 0
     with pytest.raises(ValueError):
-        await stats.monthly(store, "2026-11", channel="sms")
+        await stats.monthly(store, "2026-11", channel="mms")
 
 
 async def test_synthetic_cases_are_left_out_unless_asked(store):

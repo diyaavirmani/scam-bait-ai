@@ -144,6 +144,7 @@ class FakeTwilio:
         self.accepted = False
         self.auto_ack = auto_ack
         self.ack_delay = ack_delay
+        self.stream_sid = None
         self.hold_acks = False  # keep marks pending (audio still playing) until released or cleared
         self._pending: dict[str, Optional[asyncio.TimerHandle]] = {}
 
@@ -166,6 +167,7 @@ class FakeTwilio:
         event = msg.get("event")
         if event == "mark" and self.auto_ack:
             name = msg["mark"]["name"]
+            self.stream_sid = msg["streamSid"]
             handle = None
             if not self.hold_acks:
                 handle = asyncio.get_running_loop().call_later(self.ack_delay, self._ack, name)
@@ -179,7 +181,7 @@ class FakeTwilio:
     def _ack(self, name: str) -> None:
         if self._pending.pop(name, "gone") == "gone":
             return
-        self.push({"event": "mark", "streamSid": "MZ", "mark": {"name": name}})
+        self.push({"event": "mark", "streamSid": self.stream_sid, "mark": {"name": name}})
 
     def release_acks(self) -> None:
         for name, handle in list(self._pending.items()):

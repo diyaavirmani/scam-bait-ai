@@ -67,10 +67,11 @@ def env(monkeypatch):
         r = state["reply"] or Reply(case_id=case_id, text="Haan ji, who is calling?", turn=len(orch_calls))
         return r.model_copy(update={"case_id": case_id})
 
-    async def close_previous(case_id):
+    async def close_previous(case_id, channel, reason):
+        assert channel == "telegram" and reason in {"telegram_start", "telegram_reset", "telegram_stop"}
         next(c for c in store.cases if c["id"] == case_id)["status"] = "closed"
 
-    monkeypatch.setattr(orchestrator, "supersede_telegram", close_previous)
+    monkeypatch.setattr(orchestrator, "finish_text", close_previous, raising=False)
     monkeypatch.setattr(orchestrator, "handle_message", fake_handle)
     app = FastAPI()
     app.include_router(router)
@@ -149,8 +150,9 @@ async def test_document_message_handled(env):
     doc = {"file_id": "abc", "file_name": "StockPro.apk", "mime_type": "application/vnd.android.package-archive"}
     r = await _post(env, _update(1, document=doc, caption="install this"))
     assert r.status_code == 200
-    assert env["orch"][0][2] == "[sent a document: StockPro.apk] install this"
-    assert env["sent"][-1][0] == "sendMessage"
+    assert not env["orch"] and not env["store"].cases
+    assert env["sent"] == [("sendMessage", {"chat_id": 42, "text": telegram.TEXT_ONLY})]
+    assert "StockPro" not in telegram.TEXT_ONLY and "install this" not in telegram.TEXT_ONLY
 
 
 async def test_other_media_notes(env):
@@ -158,8 +160,13 @@ async def test_other_media_notes(env):
     await _post(env, _update(2, voice={"file_id": "v", "duration": 3}))
     await _post(env, _update(3, sticker={"file_id": "s"}))
     await _post(env, _update(4, contact={"phone_number": "+919000000001", "first_name": "Priya"}))
-    assert [c[2] for c in env["orch"]] == ["[sent a photo]", "[sent a voice note]", "[sent a sticker]",
-                                           "[shared a contact: Priya +919000000001]"]
+    await _post(env, _update(5, audio={"file_id": "a"}))
+    await _post(env, _update(6, location={"latitude": 1, "longitude": 1}))
+    await _post(env, _update(7, video={"file_id": "v"}))
+    assert not env["orch"] and not env["store"].cases
+    assert env["sent"] == [("sendMessage", {"chat_id": 42, "text": telegram.TEXT_ONLY})]
+    await _post(env, _update(8, chat_id=43, sticker={"file_id": "s"}))
+    assert env["sent"][-1] == ("sendMessage", {"chat_id": 43, "text": telegram.TEXT_ONLY})
 
 
 async def test_non_message_updates_ignored(env):
@@ -176,14 +183,15 @@ async def test_start_opens_new_case(env):
     first = env["store"].cases[0]["id"]
     await _post(env, _update(2, text="/start"))
     assert len(env["store"].cases) == 1 and env["store"].cases[0]["status"] == "closed"
-    assert env["sent"][-1] == ("sendMessage", {"chat_id": 42, "text": "Hello? Who is this?"})
+    assert env["sent"][-1] == ("sendMessage", {"chat_id": 42, "text": telegram.START_REPLY})
+    assert "automated" in telegram.START_REPLY and "text" in telegram.START_REPLY
     assert len(env["orch"]) == 1  # /start is not passed to the orchestrator
     await _post(env, _update(3, text="I am from your bank"))
     assert len(env["store"].cases) == 2
     assert env["orch"][-1][0] == env["store"].cases[1]["id"] != first
 
 
-async def test_orchestrator_error_sends_in_character_fallback(env, monkeypatch):
+async def test_orchestrator_error_sends_neutral_fallback(env, monkeypatch):
     async def boom(case_id, channel, text):
         raise RuntimeError("model down")
 
@@ -210,3 +218,69 @@ async def test_token_not_logged_on_success(env, caplog):
     await _post(env, _update(1, text="hi"))
     assert env["sent"][-1][0] == "sendMessage"
     assert TOKEN not in caplog.text and TOKEN.split(":")[1] not in caplog.text
+
+
+@pytest.mark.parametrize("change", [
+    {"chat": {"id": -2, "type": "group"}},
+    {"chat": {"id": -3, "type": "supergroup"}},
+    {"chat": {"id": 42}},
+    {"chat": {"id": False, "type": "private"}},
+    {"from": {"id": 42, "is_bot": True}},
+])
+async def test_private_text_only(env, change):
+    update = _update(1, text="This is a message")
+    update["message"].update(change)
+    assert (await _post(env, update)).status_code == 200
+    assert not env["orch"] and not env["sent"] and not env["store"].cases
+
+
+async def test_malformed_update_id_cannot_claim_a_real_update(env):
+    for bad_id in [True, "1", -1]:
+        assert (await _post(env, _update(bad_id, text="hi"))).status_code == 400
+    assert not env["store"].seen and not env["orch"]
+
+
+async def test_help_and_reset_are_commands_not_model_input(env):
+    for i, cmd in enumerate(["/help@ExampleBot", "/stop", "/reset", "/start referral"], 1):
+        await _post(env, _update(i, text=cmd))
+    assert not env["store"].cases and not env["orch"]
+    assert "text" in env["sent"][0][1]["text"] and "/stop" in env["sent"][0][1]["text"]
+
+
+@pytest.mark.parametrize("mode,token", [("synthetic_demo", TOKEN), ("local_dev", "")])
+async def test_unconfigured_or_synthetic_webhook_never_submits(env, monkeypatch, mode, token):
+    monkeypatch.setattr("app.runtime._runtime", Runtime(
+        settings=Settings(app_mode=mode, telegram_bot_token=token, telegram_webhook_secret=SECRET),
+        store=env["store"], bus=None))
+    response = await _post(env, _update(1, text="hello"))
+    assert response.status_code == 503
+    assert not env["orch"] and not env["sent"] and not env["store"].seen
+
+
+async def test_flood_control_honours_retry_after_without_ambiguous_resend(monkeypatch, caplog):
+    from app.channels import telegram_api
+    now = [123.0]
+    monkeypatch.setattr(telegram_api, "monotonic", lambda: now[0])
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content)["text"])
+        if len(calls) == 1:
+            return httpx.Response(429, json={"ok": False, "error_code": 429, "description": "private description",
+                                             "parameters": {"retry_after": 2}})
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 4}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        api = TelegramAPI(TOKEN, client=client)
+        assert await api.deliver_message(42, "one") == "failed"
+        assert await api.deliver_message(42, "two") == "failed"
+        now[0] += 2
+        assert await api.deliver_message(42, "three") == "accepted"
+    assert calls == ["one", "three"]
+    assert "private description" not in caplog.text
+
+
+@pytest.mark.parametrize("body", [{}, {"ok": True}, {"ok": True, "result": True}, {"ok": "true"}])
+async def test_malformed_provider_reply_is_not_acceptance(body):
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body))) as client:
+        assert await TelegramAPI(TOKEN, client=client).deliver_message(42, "hello") == "unknown"

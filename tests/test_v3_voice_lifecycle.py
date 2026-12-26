@@ -32,7 +32,7 @@ async def env(monkeypatch):
     async def fake_handle(case_id, role, text, final, **kw):
         return None
 
-    async def fake_end(case_id):
+    async def fake_end(case_id, *, failed=False):
         ended.append(case_id)
     monkeypatch.setattr(orch, "handle_call_transcript", fake_handle)
     monkeypatch.setattr(orch, "end_call", fake_end)
@@ -97,6 +97,9 @@ def _post(client, path, params):
 
 
 class _Store:
+    async def latest_case(self, channel, external_id):
+        return None
+
     async def get_or_create_case(self, channel, external_id):
         return {"id": "c_000000000hook", "channel": channel, "external_id": external_id}
 
@@ -108,7 +111,7 @@ def test_status_callbacks_carry_transport_and_late_ones_stay_idempotent(monkeypa
                         store=_Store(), bus=bus))
     ended = []
 
-    async def fake_end(case_id):
+    async def fake_end(case_id, *, failed=False):
         ended.append(case_id)
     monkeypatch.setattr(orch, "end_call", fake_end)
     monkeypatch.setattr(state, "ENDED_TTL_S", 0.0)

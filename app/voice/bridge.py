@@ -39,6 +39,7 @@ from typing import Any, Optional
 import websockets
 from fastapi import APIRouter, WebSocket
 from starlette.websockets import WebSocketDisconnect
+from twilio.request_validator import RequestValidator
 
 from app import orchestrator
 from app.persona.safety import SecretContext, awaits_secret_word
@@ -168,6 +169,7 @@ class CallBridge:
         self.mode = "neutral"
         self.end_reason: Optional[str] = None
         self._evt = 0
+        self._transcript_ids: dict[str, None] = {}
         self._utt: dict[str, _Utterance] = {"caller": _Utterance(), "persona": _Utterance()}
         self._timers: dict[str, asyncio.Task] = {}
         self._side: set[asyncio.Task] = set()
@@ -256,12 +258,12 @@ class CallBridge:
         SEND_TIMEOUT_S: a peer that stopped reading marks the live side failed instead of blocking the Twilio
         reader (stop and mark handling) until the WebSocket ping timeout."""
         closing = msg.get("type") == lp.SESSION_CLOSE
-        if self.live is None or self._live_dead or (self._closing and not closing):
+        if self.live is None or self._live_dead or ((self._stopping or self._closing) and not closing):
             return False
         try:
             async with asyncio.timeout(SEND_TIMEOUT_S):
                 async with self._live_lock:
-                    if self._live_dead or (self._closing and not closing):
+                    if self._live_dead or ((self._stopping or self._closing) and not closing):
                         return False  # shutdown began while this send waited for the lock
                     await self.live.send(json.dumps(msg))
             return True
@@ -296,6 +298,8 @@ class CallBridge:
                 async with self._twilio_lock:
                     if self._twilio_gone:
                         return False  # the socket failed while this send waited for the lock
+                    if self._withhold and msg.get("event") != "clear":
+                        return False  # the caller withdrew while playback waited for the lock
                     await self.twilio.send_text(json.dumps(msg))
             return True
         except TimeoutError:
@@ -360,6 +364,13 @@ class CallBridge:
         state.mark_failed(self.call_sid)
         await self._status("error", detail, transport="failed")
         self._request_end(reason)
+
+    def provider_disconnected(self, status: str) -> None:
+        """A signed terminal callback can precede or replace the final stop frame."""
+        self._stopping = True
+        self._accepting_media = False
+        self._withhold = True
+        self._request_end(status)
 
     def _request_end(self, reason: str) -> None:
         if not self._end.is_set():
@@ -561,6 +572,9 @@ class CallBridge:
                 self._malformed()
                 continue
             event = msg.get("event")
+            if msg.get("streamSid", self.stream_sid) != self.stream_sid:
+                self._malformed()
+                continue
             if event == "media":
                 payload = lp.twilio_media_payload(msg)
                 if payload is None:
@@ -675,13 +689,13 @@ class CallBridge:
         self.session_id = (ev.get("session") or {}).get("id")
         self._started_at = self._now()
         self.live_started.set()
-        if self._closing:
+        if not self._accepting_media:
             return
         await self._status("live", detail=f"gpt-live session {self.session_id}" if self.session_id else None)
         # Caller audio that arrived early goes first, in order, exactly once. Frames that arrive during the flush
         # join the same buffer; the flag flips only when it is empty, with no await in between. A stop during the
         # flush ends it: cleanup discards what is left, and nothing follows session.close.
-        while not self._closing:
+        while self._accepting_media:
             payload = self.prestart.pop()
             if payload is None:
                 break
@@ -691,7 +705,7 @@ class CallBridge:
                 self.audio_in_bytes += n
             else:
                 self.prestart.dropped_bytes += n
-        if self._closing:
+        if not self._accepting_media:
             return
         self.prestart.close()
         self._audio_ready = True
@@ -856,6 +870,15 @@ class CallBridge:
                 if self._enqueue(line):
                     self._spawn(self._emit_final(line))
             self._investigating = False
+        if plan.end_stream and plan.withhold_output:
+            # Explicit withdrawal has no goodbye to wait for. Cut both audio
+            # directions now, even if the provider is still starting up.
+            self._stopping = True
+            self._accepting_media = False
+            self.prestart.discard()
+            self._spawn(self._clear("mode_" + mode))
+            self._request_end(reason_code)
+            return
         if not self.live_started.is_set():
             self._pending_plan = plan
             if plan.clear_playback:
@@ -901,6 +924,15 @@ class CallBridge:
         delta = ev.get("delta")
         if not isinstance(delta, str) or not delta:
             return
+        # GPT-Live sends deltas, not completed utterances. Deduplicate
+        # a replay by the event ID only. Identical words may be intentional.
+        event_id = ev.get("event_id")
+        if isinstance(event_id, str) and event_id:
+            if event_id in self._transcript_ids:
+                return
+            if len(self._transcript_ids) >= 1024:
+                self._transcript_ids.pop(next(iter(self._transcript_ids)))
+            self._transcript_ids[event_id] = None
         now = self._now()
         if self._closing:
             self.late_deltas += 1
@@ -1158,11 +1190,18 @@ async def handle_stream(ws: Any) -> Optional[CallBridge]:
     params = start.get("customParameters")
     token = text(params.get("token")) if isinstance(params, dict) else ""
     entry = state.get_call(call_sid)
-    if not stream_sid or entry is None or entry.ended or not state.consume_token(token, call_sid):
-        log.warning("stream rejected: bad or reused token for call %s", call_sid or "?")
+    settings = get_runtime().settings
+    fmt = start.get("mediaFormat")
+    if (not stream_sid or entry is None or entry.ended or entry.bridge_active
+            or (entry.stream_sid and entry.stream_sid != stream_sid)
+            or (settings.twilio_account_sid and start.get("accountSid") != settings.twilio_account_sid)
+            or (fmt is not None and not lp.is_twilio_format(fmt))
+            or not state.consume_token(token, call_sid) or params.get("case_id") != entry.case_id):
+        log.warning("stream rejected: invalid association, format or token")
         await _close_quietly(ws, POLICY_VIOLATION)
         return None
-    bridge = CallBridge(ws, stream_sid, call_sid, entry.case_id, get_runtime().settings)
+    entry.stream_sid = stream_sid
+    bridge = CallBridge(ws, stream_sid, call_sid, entry.case_id, settings)
     await bridge.run()
     return bridge
 
@@ -1176,4 +1215,18 @@ async def _close_quietly(ws: Any, code: int) -> None:
 
 @router.websocket("/voice/stream")
 async def voice_stream(websocket: WebSocket) -> None:
+    settings = get_runtime().settings
+    signature = websocket.headers.get("x-twilio-signature", "")
+    if (not settings.voice_enabled or settings.app_mode == "synthetic_demo" or not settings.twilio_auth_token
+            or not settings.public_base_url or not signature or websocket.url.query):
+        await websocket.close(code=POLICY_VIOLATION)
+        return
+    # The upgrade is an HTTP GET on the configured public stream URL.
+    # Twilio documents a trailing slash variation on WebSocket handshakes.
+    endpoint = settings.public_base_url + "/voice/stream"
+    validator = RequestValidator(settings.twilio_auth_token)
+    urls = (endpoint, "wss://" + endpoint.split("://", 1)[-1])
+    if not any(validator.validate(url + suffix, {}, signature) for url in urls for suffix in ("", "/")):
+        await websocket.close(code=POLICY_VIOLATION)
+        return
     await handle_stream(websocket)

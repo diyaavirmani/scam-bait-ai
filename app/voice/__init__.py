@@ -9,17 +9,20 @@ Routes (full paths, include with app.include_router(app.voice.router)):
 """
 from __future__ import annotations
 
+import asyncio
 import logging
-from urllib.parse import urlsplit
+import weakref
+from urllib.parse import urlencode, urlsplit
 from xml.sax.saxutils import quoteattr
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
 from twilio.request_validator import RequestValidator
 
+from app.privacy import redact_text
 from app.runtime import get_runtime
 from app.voice import state
-from app.voice.bridge import router as _bridge_router
+from app.voice.bridge import ACTIVE, router as _bridge_router
 
 log = logging.getLogger("scambait.voice")
 
@@ -32,19 +35,24 @@ READY_TEXT = "SCAM-BAIT voice webhook ready. Configure Twilio to POST to this UR
 async def _validated_form(request: Request, path: str) -> dict[str, str]:
     """403 unless X-Twilio-Signature matches PUBLIC_BASE_URL + path (never the Host header, V-09)."""
     settings = get_runtime().settings
+    if not settings.voice_enabled or settings.app_mode == "synthetic_demo":
+        raise HTTPException(status_code=403, detail="voice unavailable")
     if not settings.twilio_auth_token or not settings.public_base_url:
         log.warning("voice webhook rejected: TWILIO_AUTH_TOKEN or PUBLIC_BASE_URL is not set")
         raise HTTPException(status_code=403, detail="forbidden")
     form = await request.form()
-    params = {k: str(v) for k, v in form.items()}
+    if any(not isinstance(v, str) for _, v in form.multi_items()):
+        raise HTTPException(status_code=400, detail="invalid voice form")
     url = settings.public_base_url + path
     if request.url.query:
         url += "?" + request.url.query
     signature = request.headers.get("X-Twilio-Signature", "")
-    if not signature or not RequestValidator(settings.twilio_auth_token).validate(url, params, signature):
+    if not signature or not RequestValidator(settings.twilio_auth_token).validate(url, form, signature):
         log.warning("voice webhook rejected: bad X-Twilio-Signature on %s", path)
         raise HTTPException(status_code=403, detail="forbidden")
-    return params
+    if settings.twilio_account_sid and form.get("AccountSid") != settings.twilio_account_sid:
+        raise HTTPException(status_code=403, detail="forbidden")
+    return dict(form)
 
 
 def stream_twiml(public_base_url: str, token: str, case_id: str) -> str:
@@ -66,49 +74,122 @@ async def voice_ready() -> PlainTextResponse:
     return PlainTextResponse(READY_TEXT)
 
 
+# Twilio can retry a webhook before the first request finishes creating its case.
+# Serialize only callbacks for the same CallSid on this service's single worker.
+_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+
+
+def _twiml(content: str) -> Response:
+    return Response(content=f"<Response>{content}</Response>", media_type="application/xml")
+
+
 @router.post("/voice/incoming")
 async def voice_incoming(request: Request) -> Response:
     form = await _validated_form(request, "/voice/incoming")
     call_sid = form.get("CallSid", "").strip()
     if not call_sid:
         raise HTTPException(status_code=400, detail="CallSid missing")
-    from_masked = state.mask_number(form.get("From"))
     rt = get_runtime()
-    case = await rt.store.get_or_create_case("call", f"call:{call_sid}")
-    state.register_call(call_sid, case["id"], from_masked)
-    token = state.issue_token(call_sid)
-    log.info("incoming call %s from %s -> case %s", call_sid, from_masked, case["id"])
-    await state.emit_status(call_sid, "ringing")
-    return Response(content=stream_twiml(rt.settings.public_base_url, token, case["id"]),
-                     media_type="application/xml")
+    settings = rt.settings
+    if settings.twilio_phone_number and form.get("To") != settings.twilio_phone_number:
+        raise HTTPException(status_code=403, detail="forbidden")
+    notice = {}
+    if settings.consent_required:
+        version = settings.consent_notice_version
+        if not version:
+            return _twiml("<Hangup/>")
+        if "consent" not in request.query_params:
+            action = settings.public_base_url + "/voice/incoming?" + urlencode({"consent": version})
+            return _twiml(
+                f'<Gather input="dtmf" numDigits="1" action={quoteattr(action)} method="POST">'
+                '<Say>This is an automated AI assistant. Press one to agree to AI processing and storage '
+                'of the transcript for fraud investigation. Otherwise hang up.</Say></Gather><Hangup/>')
+        if request.query_params["consent"] != version or form.get("Digits") != "1":
+            return _twiml("<Hangup/>")
+        notice = {"consent": "granted", "consent_notice_version": version}
+
+    async with _locks.setdefault(call_sid, asyncio.Lock()):
+        # A CallSid denotes one physical call, including after a restart. Unlike
+        # chat IDs it must never start another investigation after closure.
+        previous = await rt.store.latest_case("call", f"call:{call_sid}")
+        if previous and (previous["status"] == "closed" or previous.get("synthetic")):
+            return _twiml("<Hangup/>")
+        case = previous or await rt.store.get_or_create_case("call", f"call:{call_sid}")
+        entry = state.register_call(call_sid, case["id"], state.mask_number(form.get("From")))
+        if entry.ended or entry.bridge_active:
+            return _twiml("<Hangup/>")
+        if not previous:
+            await state.emit_status(call_sid, "ringing", extra=notice)
+        token = state.issue_token(call_sid)
+        return Response(content=stream_twiml(settings.public_base_url, token, case["id"]),
+                        media_type="application/xml")
 
 
 async def _status_callback(request: Request, path: str) -> Response:
     form = await _validated_form(request, path)
     call_sid = form.get("CallSid", "").strip()
-    if not call_sid:
-        return Response(status_code=204)
+    if call_sid:
+        async with _locks.setdefault(call_sid, asyncio.Lock()):
+            await _apply_callback(call_sid, path, form)
+    return Response(status_code=204)
+
+
+async def _apply_callback(call_sid: str, path: str, form: dict[str, str]) -> None:
     entry = state.get_call(call_sid)
+    case_id = state.ended_case(call_sid)
+    if entry is None:
+        # A never-bridged call can be swept before its terminal callback.
+        # The persisted case decides whether there is work left to close.
+        case = await get_runtime().store.latest_case("call", f"call:{call_sid}")
+        if case and not case.get("synthetic"):
+            case_id = case["id"]
+            if case["status"] != "closed":
+                entry = state.register_call(call_sid, case_id, state.mask_number(form.get("From")))
+        elif not case_id:
+            return  # consent declined or an unrelated call
+
+    ended = not entry or entry.ended
     if path == "/voice/stream-status":
-        event = form.get("StreamEvent", "stream-unknown")
-        failed = event == "stream-error"
+        stream_sid = form.get("StreamSid")
+        status = form.get("StreamEvent")
+        if ended or status not in ("stream-started", "stream-stopped", "stream-error"):
+            return
+        if stream_sid:
+            if entry.stream_sid and entry.stream_sid != stream_sid:
+                return
+            entry.stream_sid = stream_sid
+        terminal = status != "stream-started"
+        if not terminal and entry.bridge_active:
+            return  # delayed connecting event must not replace live
+        failed = status == "stream-error"
         if failed:
             state.mark_failed(call_sid)
-        await state.emit_status(call_sid, "error" if failed else event, detail=form.get("StreamError") or None,
+        await state.emit_status(call_sid, "error" if failed else status,
+                                detail=redact_text(form.get("StreamError") or "")[:160] or None,
                                 transport="failed" if failed else None)
-        terminal = event in ("stream-stopped", "stream-error")
     else:
-        status = form.get("CallStatus", "unknown")
+        status = form.get("CallStatus", "")
+        terminal = status in state.TERMINAL_CALL_STATUSES
+        if not terminal and (ended or entry.bridge_active or status not in ("ringing", "in-progress", "queued", "initiated")):
+            return
         if status in ("failed", "busy", "no-answer"):
             state.mark_failed(call_sid)
-        await state.emit_status(call_sid, status,
+        extra = {}
+        raw = form.get("CallDuration", "")
+        if terminal and raw.isascii() and raw.isdigit() and len(raw) <= 9:
+            extra["duration_seconds"] = int(raw)
+            if entry:
+                entry.duration_seconds = int(raw)
+        await state.emit_status(call_sid, status, case_id=case_id, extra=extra,
                                 from_masked=None if entry else state.mask_number(form.get("From")))
-        terminal = status in state.TERMINAL_CALL_STATUSES
-    # A live bridge ends the call itself (after flushing its last utterances); this only covers a missed stop.
-    # A call already swept to a tombstone was ended before: a late callback never ends it again.
-    if terminal and entry is not None and not entry.bridge_active:
-        await state.finish_call(call_sid)
-    return Response(status_code=204)
+    if terminal and not ended:
+        bridge = ACTIVE.get(call_sid)
+        if bridge:
+            # Wake the existing reader if Twilio's stop frame never made it.
+            # Its cleanup drains the transcript before finalising the case.
+            bridge.provider_disconnected(status)
+        elif not entry.bridge_active:
+            await state.finish_call(call_sid)
 
 
 @router.post("/voice/status")

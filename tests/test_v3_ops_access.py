@@ -24,6 +24,8 @@ DOCUMENTED_PUBLIC = {
     "/health/ready": "names and booleans only",
     "/health/voice": "names and booleans only",
     "/api/v1/honeypot": "API_KEY (x-api-key)",
+    "/sms/incoming": "X-Twilio-Signature",
+    "/sms/status": "X-Twilio-Signature",
     "/telegram/webhook": "X-Telegram-Bot-Api-Secret-Token",
 }
 DOCUMENTED_PUBLIC_PREFIX = "/voice/"  # X-Twilio-Signature; the media stream socket takes a single-use token

@@ -138,14 +138,19 @@ async def test_unknown_case_short_text_and_fake_store(store):
 
 async def test_list_and_detail(store):
     a = await add_case(store, [LOAN_A], interaction_type="automated", automation_kind="marketing",
-                       commercial_intent="promotional")
+                       commercial_intent="promotional", synthetic=1)
     b = await add_case(store, [LOAN_B], interaction_type="automated", automation_kind="marketing",
                        commercial_intent="promotional", synthetic=1)
     gid = (await match_case(store, a))["campaign_id"]
     await match_case(store, b)
-    [group] = await list_campaigns(store)
+    c = await add_case(store, [LOAN_A], interaction_type="automated", automation_kind="marketing",
+                       commercial_intent="promotional")
+    private = await match_case(store, c)
+    assert private["new_group"] and private["campaign_id"] != gid
+    group, other = await list_campaigns(store)
+    assert other["id"] == private["campaign_id"] and other["members"] == 1 and other["synthetic_members"] == 0
     assert group["id"] == gid and group["members"] == group["total_members"] == 2
-    assert group["synthetic_members"] == 1 and group["interaction_type"] == {"automated": 2}
+    assert group["synthetic_members"] == 2 and group["interaction_type"] == {"automated": 2}
     assert group["label"].startswith("marketing: ")
     detail = await campaign_detail(store, gid)
     assert [m["case_id"] for m in detail["members"]] == [a, b]

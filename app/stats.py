@@ -25,7 +25,7 @@ except ZoneInfoNotFoundError:  # no tz database on the host: India has had no DS
 TIMEZONE = "Asia/Kolkata"
 MAX_RANGE_DAYS = 366
 TOP_CAMPAIGNS = 5
-CHANNELS = ("call", "telegram", "api", "all")
+CHANNELS = ("call", "telegram", "sms", "api", "all")
 _MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -153,6 +153,7 @@ def totals(rows: list[dict]) -> dict[str, int]:
 
 async def top_campaigns(store: Any, case_ids: list[str], limit: int = TOP_CAMPAIGNS) -> list[dict]:
     """Campaign groups with the most members among these cases (content similarity: a lead, not proof)."""
+    from app.campaigns import SCOPED_GROUPS
     counts: dict[str, int] = {}
     labels: dict[str, str] = {}
     for i in range(0, len(case_ids), 500):
@@ -160,7 +161,7 @@ async def top_campaigns(store: Any, case_ids: list[str], limit: int = TOP_CAMPAI
         marks = ",".join("?" * len(chunk))
         rows = await store._all(
             f"SELECT m.campaign_id, g.label FROM campaign_members m JOIN campaigns g ON g.id = m.campaign_id "
-            f"WHERE m.case_id IN ({marks})", tuple(chunk))
+            f"JOIN ({SCOPED_GROUPS}) scopes ON scopes.campaign_id=m.campaign_id WHERE m.case_id IN ({marks})", tuple(chunk))
         for r in rows:
             counts[r["campaign_id"]] = counts.get(r["campaign_id"], 0) + 1
             labels[r["campaign_id"]] = r["label"]

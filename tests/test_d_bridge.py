@@ -127,7 +127,7 @@ async def env(monkeypatch):
         log.setdefault("kw", []).append(kw)
         return log["nudges"].get(text)
 
-    async def fake_end(case_id):
+    async def fake_end(case_id, *, failed=False):
         log["end"].append(case_id)
     monkeypatch.setattr(orch, "handle_call_transcript", fake_handle)
     monkeypatch.setattr(orch, "end_call", fake_end)
@@ -351,6 +351,9 @@ async def test_end_to_end_over_real_uvicorn(env):
     from app.voice import router as voice_router
 
     class FakeStore:
+        async def latest_case(self, channel, external_id):
+            return None
+
         async def get_or_create_case(self, channel, external_id):
             return {"id": CASE, "channel": channel, "external_id": external_id}
 
@@ -372,7 +375,9 @@ async def test_end_to_end_over_real_uvicorn(env):
                                 headers={"X-Twilio-Signature": sig})
         assert r.status_code == 200
         token = re.search(r'name="token" value="([^"]+)"', r.text).group(1)
-        async with websockets.connect(f"ws://127.0.0.1:{port}/voice/stream") as tw:
+        ws_sig = RequestValidator("t").compute_signature("https://x.example/voice/stream", {})
+        async with websockets.connect(f"ws://127.0.0.1:{port}/voice/stream",
+                                      additional_headers={"X-Twilio-Signature": ws_sig}) as tw:
             await tw.send(json.dumps({"event": "connected", "protocol": "Call", "version": "1.0.0"}))
             await tw.send(json.dumps({"event": "start", "streamSid": STREAM, "start": {
                 "streamSid": STREAM, "callSid": CALL, "customParameters": {"token": token, "case_id": CASE}}}))

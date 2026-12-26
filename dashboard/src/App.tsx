@@ -44,6 +44,14 @@ export default function App() {
     else next.searchParams.delete('message');
     navigate(next.href, replace);
   };
+  const setCaseChannel = (channel: string) => {
+    const next = new URL(url);
+    if (channel) next.searchParams.set('channel', channel);
+    else next.searchParams.delete('channel');
+    next.searchParams.delete('case');
+    next.searchParams.delete('message');
+    navigate(next.href);
+  };
   const banner = (
     <>
       {store.health && store.health.dashboard_auth === false && (
@@ -67,7 +75,8 @@ export default function App() {
       {path === '/calls' && <Calls store={store} />}
       {path === '/intel' && <Intelligence store={store} />}
       {path === '/networks' && <Networks store={store} openCase={openCase} />}
-      {path === '/cases' && <Cases store={store} selected={url.searchParams.get('case')} message={url.searchParams.get('message')} select={openCase} />}
+      {path === '/cases' && <Cases store={store} channel={url.searchParams.get('channel') || ''} filter={setCaseChannel}
+        selected={url.searchParams.get('case')} message={url.searchParams.get('message')} select={openCase} />}
       {path === '/system' && <System store={store} />}
     </Layout>
   );

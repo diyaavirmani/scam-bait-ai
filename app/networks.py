@@ -95,13 +95,14 @@ class _UnionFind:
 def build_networks(rows: list[dict]) -> list[dict]:
     """rows: {case_id, kind, norm, first_seen, scam_type, created_at, message_id}. Returns networks, largest
     first. Each shared identifier carries its evidence: the case and source message of every occurrence."""
-    by_key: dict[tuple[str, str], dict[str, str]] = {}
+    by_key: dict[tuple[bool, str, str], dict[str, str]] = {}
     sources: dict[tuple[str, str, str], Optional[int]] = {}
     case_info: dict[str, dict] = {}
     for r in rows:
-        if r["kind"] not in LINK_KINDS or not r["norm"]:
+        if r.get("channel") == "playground" or r["kind"] not in LINK_KINDS or not r["norm"]:
             continue
-        seen = by_key.setdefault((r["kind"], r["norm"]), {})
+        # Separate before union-find. A synthetic case must never bridge two private networks.
+        seen = by_key.setdefault((bool(r.get("synthetic")), r["kind"], r["norm"]), {})
         prev = seen.get(r["case_id"])
         if prev is None or r["first_seen"] < prev:
             seen[r["case_id"]] = r["first_seen"]
@@ -123,7 +124,7 @@ def build_networks(rows: list[dict]) -> list[dict]:
         if len(members) < 2:
             continue
         shared, times = [], []
-        for (kind, norm), cases in sorted(shared_keys.items()):
+        for (_, kind, norm), cases in sorted(shared_keys.items()):
             inside = {c: t for c, t in cases.items() if c in members}
             if len(inside) >= 2:
                 shared.append({"field": kind, "value": norm, "case_count": len(inside),

@@ -47,7 +47,7 @@ async def test_slow_orchestrator_at_hangup_cancels_no_line_and_hands_the_rest_ov
         finished.append(text)
         return None
 
-    async def fake_end(case_id):
+    async def fake_end(case_id, *, failed=False):
         sealed.append(case_id)
         order.append(("end", None))
     monkeypatch.setattr(orch, "handle_call_transcript", slow_handle)

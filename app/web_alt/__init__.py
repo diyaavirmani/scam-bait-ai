@@ -95,7 +95,7 @@ async def _case_view(case: dict) -> dict:
 async def api_cases(channel: Optional[str] = None, limit: int = 100):
     rows = await _rt().store.list_cases(min(max(limit, 1), 500))
     if channel == "chat":
-        rows = [r for r in rows if r["channel"] in ("telegram", "api")]
+        rows = [r for r in rows if r["channel"] in ("telegram", "sms", "api")]
     elif channel:
         rows = [r for r in rows if r["channel"] == channel]
     return {"cases": [await _case_view(r) for r in rows]}

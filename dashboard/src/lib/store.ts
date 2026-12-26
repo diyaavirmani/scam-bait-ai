@@ -51,7 +51,7 @@ const REFRESH_AFTER_MS = 4000;
 const REFRESH_ON = new Set(['message.received', 'persona.reply', 'scam.detected', 'intel.extracted', 'case.summary',
   'message.delivery', 'call.status', 'case.reviewed', 'case.state', 'evidence.reviewed', 'transcript.committed']);
 const DETAIL_ON = new Set(['message.received', 'persona.reply', 'intel.extracted', 'case.state', 'case.reviewed',
-  'case.summary', 'evidence.reviewed', 'transcript.committed']);
+  'case.summary', 'evidence.reviewed', 'transcript.committed', 'call.status', 'message.delivery']);
 
 /** A case.state event carries the committed snapshot and its revision. An event at or below the revision already
  * shown (a replay after reconnecting, or a late delivery) never brings back older state. Detector opinions
@@ -66,6 +66,8 @@ function applyState(c: Case, d: any): Case {
     completed_at: s.completed_at ?? c.completed_at, decision_revision: rev, verdict: s.verdict ?? c.verdict, status: s.status ?? c.status,
     fraud_assessment: s.fraud ?? c.fraud_assessment, conversation_mode: s.mode ?? c.conversation_mode,
     interaction_type: s.interaction ?? c.interaction_type, scam_type: s.scam_type ?? c.scam_type,
+    current_interaction: s.current_interaction ?? c.current_interaction,
+    transport_status: s.transport ?? c.transport_status,
     assistance_kind: s.assistance_kind ?? c.assistance_kind,
     victim_report: typeof s.victim === 'boolean' ? (s.victim ? 1 : 0) : c.victim_report,
   };
@@ -79,7 +81,8 @@ async function getJSON(url: string, signal?: AbortSignal) {
 
 function toCaseData(d: any): CaseData {
   return {
-    report_state: d.report_state, case: { ...d.case, turns: d.turns }, messages: d.messages || [],
+    report_state: d.report_state, messages: d.messages || [],
+    case: { ...d.case, turns: d.turns, current_interaction: d.state?.current_interaction ?? d.case.current_interaction },
     intel: d.intel || [], events: d.events || [], evidence: d.evidence || [], reviews: d.reviews || [],
     evidence_records: d.evidence_records, item_reviews: d.item_reviews, partial: {},
   };
@@ -102,6 +105,19 @@ function addIntel(list: Intel[], item: Intel): Intel[] {
   return list;
 }
 
+const submission = ['pending', 'submitted', 'accepted', 'queued', 'sending', 'sent'];
+const terminal = new Set(['delivered', 'failed', 'undelivered', 'canceled']);
+
+// The same commit can arrive via a snapshot and a replay. Ignore an earlier stage
+// while the case refresh retrieves the authoritative status and channel totals.
+function updateDelivery(messages: Msg[], id: string, { messageId, delivery }: { messageId: number; delivery: string }) {
+  return messages.map(m => {
+    if (m.case_id !== id || m.id !== messageId || terminal.has(m.delivery || '')) return m;
+    if (submission.includes(delivery) && submission.indexOf(delivery) < submission.indexOf(m.delivery || '')) return m;
+    return { ...m, delivery };
+  });
+}
+
 export function useStore(): Store {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [rows, setRows] = useState<Record<string, Case>>({});
@@ -121,6 +137,7 @@ export function useStore(): Store {
   const [loadingMore, setLoadingMore] = useState(false);
   const [flashNetwork, setFlashNetwork] = useState<string | null>(null);
   const pending = useRef<Ev[]>([]);
+  const recentEvents = useRef(new Set<number>());
   const ready = useRef(false);
   const detailsRef = useRef<Record<string, CaseData>>({});
   const inFlight = useRef(new Map<string, AbortController>());
@@ -260,6 +277,12 @@ export function useStore(): Store {
   };
 
   const apply = useCallback((ev: Ev) => {
+    if (ev.id != null) {
+      const ids = recentEvents.current;
+      if (ids.has(ev.id)) return;
+      ids.add(ev.id);
+      if (ids.size > 2000) ids.delete(ids.values().next().value!);
+    }
     if (ev.type === 'metrics.speed') setSpeed((s) => ({ ...s, [ev.data.step]: { ...ev.data, ts: ev.ts } }));
     if (ev.type === 'ratelimit.status') setRatelimit((s) => ({ ...s, [ev.data.model]: ev.data }));
     if (ev.type === 'network.invalidated') {
@@ -293,7 +316,10 @@ export function useStore(): Store {
       if (ev.type === 'case.summary') {
         next = { ...next, summary: d.summary || next.summary, status: next.decision_revision ? next.status : d.status || next.status };
       }
-      if (ev.type === 'message.received' && !assistant) next = { ...next, turns: (next.turns || 0) + 1 };
+      if ((ev.type === 'message.received' || ev.type === 'persona.reply') && d.text
+          && (!row.last_message_at || row.last_message_at <= ev.ts)) {
+        next = { ...next, last_message: d.text, last_message_at: ev.ts };
+      }
       if (ev.type === 'persona.reply' && d.mode === 'guidance' && !d.loss_claim_disputed) next = { ...next, victim_report: 1 };
       if (ev.type === 'case.reviewed') next = { ...next, review_status: d.decision };
       return { ...prev, [id]: next };
@@ -301,14 +327,14 @@ export function useStore(): Store {
 
     if ((ev.type === 'message.received' || ev.type === 'persona.reply') && d.message_id != null) {
       const msg: Msg = {
-        id: d.message_id, case_id: id, role: assistant ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
+        id: d.message_id, case_id: id, channel: ev.channel, role: assistant ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
         delivery: ev.type === 'persona.reply' ? 'pending' : '',
       };
       setFeed((f) => (f.some((m) => m.id === msg.id) ? f : [...f, msg].slice(-FEED_KEEP)));
       if (msg.role === 'scammer') setScammerTimes((t) => [...t, ev.ts]);
     }
     if (ev.type === 'message.delivery' && d.message_id != null) {
-      setFeed((f) => f.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m)));
+      setFeed((f) => updateDelivery(f, id, { messageId: d.message_id, delivery: d.delivery }));
     }
     if (ev.type === 'intel.extracted') {
       const item = eventIntel(id, d, ev.ts);
@@ -324,12 +350,12 @@ export function useStore(): Store {
       if ((ev.type === 'message.received' || ev.type === 'persona.reply') && d.message_id != null
           && !cd.messages.some((m) => m.id === d.message_id)) {
         next.messages = [...cd.messages, {
-          id: d.message_id, case_id: id, role: assistant ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
+          id: d.message_id, case_id: id, channel: ev.channel, role: assistant ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
           delivery: ev.type === 'persona.reply' ? 'pending' : '',
         }];
       }
       if (ev.type === 'message.delivery' && d.message_id != null) {
-        next.messages = cd.messages.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m));
+        next.messages = updateDelivery(cd.messages, id, { messageId: d.message_id, delivery: d.delivery });
       }
       if (ev.type === 'intel.extracted') {
         next.intel = addIntel(cd.intel, eventIntel(id, d, ev.ts));

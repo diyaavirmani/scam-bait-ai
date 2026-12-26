@@ -10,6 +10,18 @@ export interface Case {
   id: string;
   channel: string;
   external_id: string;
+  synthetic?: boolean | number;
+  transport_status?: string;
+  current_interaction?: string;
+  last_message?: string | null;
+  communication_stats?: {
+    duration_seconds?: number | null;
+    incoming: number;
+    outgoing: number;
+    delivery?: Record<string, number>;
+    estimated_segments?: number | null;
+    reported_segments?: number | null;
+  };
   status: string;
   completion_reason?: string;
   completed_at?: string;
@@ -42,7 +54,8 @@ export interface Msg extends Partial<Assessment> {
   source_timestamp?: string | null;
   text: string;
   ts: string;
-  /** persona replies: pending, sent, failed, unknown, returned (API) or spoken (call) */
+  channel?: string;
+  /** Provider submission, delivery callback or call playback observation. */
   delivery?: string;
   /** characters that arrived; more than text.length means the stored text was cut */
   received_chars?: number;
@@ -123,6 +136,11 @@ export interface Network {
 }
 export interface Totals {
   cases: number;
+  active_calls?: number;
+  incoming_sms?: number;
+  telegram_conversations?: number;
+  available_reports?: number;
+  channel_counts?: Record<string, number>;
   confirmed_scams: number;
   suspected_scams: number;
   active_conversations: number;
@@ -153,7 +171,11 @@ export interface Snapshot {
 }
 export interface Health {
   providers?: import('./health').Providers;
-  channels?: { telegram: boolean; voice: boolean };
+  channels?: { telegram: boolean; voice: boolean; sms?: boolean };
+  channel_status?: Partial<Record<'telegram' | 'voice' | 'sms', {
+    state: 'disabled' | 'configured' | 'not_configured' | 'degraded';
+    pending: number;
+  }>>;
   health_freshness_seconds?: number;
   status: string;
   checks: {

@@ -40,6 +40,20 @@ CREATE TABLE IF NOT EXISTS evidence (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), kind TEXT NOT NULL,
     path TEXT NOT NULL, sha256 TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS channel_preferences (
+    ref TEXT PRIMARY KEY, consent TEXT NOT NULL DEFAULT '', blocked INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sms_inbox (
+    id INTEGER PRIMARY KEY, sid TEXT UNIQUE NOT NULL, ref TEXT NOT NULL, created_at TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '', destination TEXT NOT NULL DEFAULT '', action TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'queued', case_id TEXT REFERENCES cases(id) ON DELETE CASCADE,
+    inbound_id INTEGER REFERENCES messages(id) ON DELETE SET NULL, reply_id INTEGER REFERENCES messages(id) ON DELETE SET NULL,
+    outbound_sid TEXT UNIQUE, receipt TEXT UNIQUE, outcome TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
+    estimated_segments INTEGER, reported_segments INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_sms_queue ON sms_inbox(ref, state, id);
+CREATE INDEX IF NOT EXISTS idx_sms_case ON sms_inbox(case_id);
 CREATE TABLE IF NOT EXISTS seen_keys (key TEXT PRIMARY KEY, ts TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), decision TEXT NOT NULL,
@@ -354,7 +368,14 @@ class Store:
         did not reject) in a suspected or confirmed case outside assistance; reply_seconds adds the time from
         each such persona message to the answer, leaving out gaps over reply_gap_s (counted in long_gaps)."""
         cases = await self._one(
-            "SELECT COUNT(*) AS cases, COALESCE(SUM(fraud_assessment = 'confirmed' AND victim_report=0), 0) AS confirmed_scams, "
+            "SELECT (SELECT json_group_object(channel,n) FROM (SELECT channel, COUNT(*) AS n FROM cases "
+            "GROUP BY channel)) AS channel_counts, "
+            "(SELECT COUNT(*) FROM messages m JOIN cases c ON c.id=m.case_id "
+            "WHERE c.channel='sms' AND m.role='scammer') AS incoming_sms, "
+            "COALESCE(SUM(channel='call' AND status!='closed' AND transport_status IN ('connecting','live')),0) AS active_calls, "
+            "(SELECT COUNT(DISTINCT case_id) FROM events WHERE type='case.summary' "
+            "AND json_extract(data,'$.report') IS NOT NULL) AS available_reports, "
+            "COUNT(*) AS cases, COALESCE(SUM(fraud_assessment = 'confirmed' AND victim_report=0), 0) AS confirmed_scams, "
             "COALESCE(SUM(fraud_assessment = 'suspected' AND victim_report=0), 0) AS suspected_scams, "
             "COALESCE(SUM(fraud_assessment = 'unknown' AND victim_report=0), 0) AS unknown, "
             "COALESCE(SUM(status != 'closed'), 0) AS active_conversations, "
@@ -380,6 +401,8 @@ class Store:
             "COALESCE(SUM(gap > ?), 0) AS long_gaps FROM gaps", (reply_gap_s, reply_gap_s))
         undelivered = await self._one(
             "SELECT COUNT(*) AS n FROM messages WHERE role = 'persona' AND delivery IN ('failed', 'unknown')")
+        cases["channel_counts"] = json.loads(cases["channel_counts"])
+        cases["telegram_conversations"] = cases["channel_counts"].get("telegram", 0)
         return {**cases, **intel, **replies, "undelivered_replies": undelivered["n"]}
 
     async def intel_for_cases(self, case_ids: list[str]) -> list[dict]:
@@ -511,11 +534,11 @@ class Store:
         report never takes part either: the person who reported a loss is not a suspect."""
         return await self._all(
             "WITH eligible AS (SELECT i.case_id, i.kind, i.norm, i.first_seen, "
-            "COALESCE(i.message_id,er.source_message_id) AS message_id, c.scam_type, c.created_at, c.fraud_assessment "
+            "COALESCE(i.message_id,er.source_message_id) AS message_id, c.scam_type, c.created_at, c.fraud_assessment, c.channel, c.synthetic "
             f"FROM intel_items i JOIN cases c ON c.id = i.case_id {REVIEW_JOIN}"
-            f"WHERE i.norm != '' AND {SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0) "
-            "SELECT * FROM eligible WHERE (kind, norm) IN ("
-            "SELECT kind, norm FROM eligible GROUP BY kind, norm HAVING COUNT(DISTINCT case_id) >= 2)")
+            f"WHERE i.norm != '' AND {SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0 AND c.channel!='playground') "
+            "SELECT * FROM eligible WHERE (synthetic,kind,norm) IN ("
+            "SELECT synthetic,kind,norm FROM eligible GROUP BY synthetic,kind,norm HAVING COUNT(DISTINCT case_id) >= 2)")
 
     # ---------- events ----------
     async def add_event(self, event: Event) -> int:

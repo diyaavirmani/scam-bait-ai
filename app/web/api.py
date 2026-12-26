@@ -77,6 +77,9 @@ async def _case_detail(case_id: str) -> dict:
     intel = annotate_intel(intel, records)
     evidence = await store.list_evidence(case_id) if hasattr(store, "list_evidence") else []
     reviews = await store.list_reviews(case_id) if hasattr(store, "list_reviews") else []
+    if case["channel"] in ("sms", "telegram", "call"):
+        from app.report.channels import channel_stats
+        case["communication_stats"] = await channel_stats(store, case, messages)
     turns = sum(1 for m in messages if m.get("role") == "scammer")
     return {
         "case": case, "messages": messages, "intel": intel, "evidence": evidence, "reviews": reviews,

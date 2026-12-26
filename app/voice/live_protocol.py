@@ -161,6 +161,12 @@ def is_b64(payload: str) -> bool:
 
 
 # ---------- Twilio Media Streams messages (bidirectional <Connect><Stream>) [TW-WS] ----------
+def is_twilio_format(fmt: Any) -> bool:
+    """The relay passes mono G.711 mu-law bytes directly to GPT-Live."""
+    return (isinstance(fmt, dict) and fmt.get("encoding") == "audio/x-mulaw"
+            and fmt.get("sampleRate") == AUDIO_FORMAT["rate"] and fmt.get("channels") == 1)
+
+
 def twilio_media(stream_sid: str, payload: str) -> dict:
     return {"event": "media", "streamSid": stream_sid, "media": {"payload": payload}}
 

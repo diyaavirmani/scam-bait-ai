@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { sortedRows, useCaseDetail, type DetailState, type Store } from '../lib/store';
 import type { Case, CaseData, Health } from '../lib/types';
 import { assessment, caseLabel, reportState, rollingSummary, deciderLabel, detections, formatTime, pct, personaMeta, seconds } from '../lib/utils';
 import { Empty, Notice, PageHeader, Panel } from '../components/Layout';
+import { ChannelBadge, ChannelFilter, CommunicationStats, Completion, Reference } from '../components/Communication';
 import { LiveFeed } from '../components/LiveFeed';
 import { ReportPanel } from '../components/ReportPanel';
 import { IntelCard } from '../components/IntelCard';
@@ -35,7 +36,7 @@ export const ModeNote = ({ c }: { c: Case }) => {
 export const LoadMore = ({ store }: { store: Store }) => {
   const shown = Object.keys(store.rows).length;
   const total = store.snapshot?.total_cases ?? shown;
-  if (shown >= total) return <p className="text-xs text-slate-400 mt-3">All {total} cases shown.</p>;
+  if (shown >= total) return null;
   return (
     <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
       <span>{shown} of {total} cases loaded</span>
@@ -109,24 +110,37 @@ export const SpeedPanel = ({ store }: { store: Store }) => {
 };
 
 export const LiveChats = ({ store }: { store: Store }) => {
-  const chats = useMemo(() => sortedRows(store, (c) => c.channel !== 'call'), [store.rows]);
+  const [channel, setChannel] = useState('');
+  const chats = useMemo(() => sortedRows(store, c => c.channel !== 'call' && (!channel || c.channel === channel)),
+    [store.rows, channel]);
   const [sel, setSel] = useState<string | null>(null);
-  const row = (sel && store.rows[sel]) || chats[0];
+  const row = chats.find(c => c.id === sel) || chats[0];
+  // A new inbound message can reorder the list while an operator is reading another chat.
+  useEffect(() => { setSel(row?.id ?? null); }, [row?.id]);
   const { cd, state } = useCaseDetail(store, row?.id);
   const meta = cd ? personaMeta(cd) : {};
   const scammerTurns = cd ? cd.messages.filter((m) => m.role === 'scammer').length : row?.turns ?? 0;
   const maxTurns = store.snapshot?.max_turns ?? 20;
   return (
     <div>
-      <PageHeader title="Live Chats" subtitle="Telegram and API conversations, side by side with detection, intel and speed." connected={store.connected} />
-      {chats.length === 0 ? <Panel><Empty /></Panel> : (
+      <PageHeader title="Live Chats" subtitle="Twilio SMS, Telegram and HTTP API conversations with detection, evidence and delivery outcomes." connected={store.connected} />
+      <ChannelFilter value={channel} onChange={setChannel} />
+      {chats.length === 0 ? (
+        <Panel>
+          <Empty text={store.loaded ? 'No matching chats loaded' : 'Loading chats...'} />
+          <LoadMore store={store} />
+        </Panel>
+      ) : (
         <div className="grid grid-cols-12 gap-6">
           <Panel title="Chats" className="col-span-12 lg:col-span-3">
             <div className="space-y-2 max-h-[640px] overflow-y-auto">
               {chats.map((c) => (
                 <button key={c.id} onClick={() => setSel(c.id)} className={`w-full text-left p-3 rounded-lg border text-sm ${row?.id === c.id ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100 hover:bg-slate-100'}`}>
-                  <div className="flex justify-between items-center gap-2"><span className="font-mono text-xs truncate">{c.external_id}</span><VerdictBadge c={c} /></div>
-                  <div className="text-xs text-slate-400 mt-1">{c.channel}, {formatTime(c.updated_at)}</div>
+                  <div className="flex flex-wrap items-center gap-2"><ChannelBadge channel={c.channel} /><Reference item={c} /></div>
+                  {c.last_message && <p className="truncate my-2">{c.last_message}</p>}
+                  <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-600">
+                    <VerdictBadge c={c} />{c.status} · {formatTime(c.last_message_at || c.updated_at)}
+                  </div>
                 </button>
               ))}
             </div>
@@ -135,15 +149,21 @@ export const LiveChats = ({ store }: { store: Store }) => {
           {row && !cd && <div className="col-span-12 lg:col-span-9"><DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} /></div>}
           {row && cd && (
             <>
-              <Panel title="Transcript" right={<span className="text-xs text-slate-500">{scammerTurns} of {maxTurns} sender messages</span>} className="col-span-12 lg:col-span-5 h-[700px] flex flex-col">
+              <Panel title="Transcript" right={<ChannelBadge channel={cd.case.channel} />} className="col-span-12 lg:col-span-5 self-start">
+                <p className="mb-3 text-xs text-slate-600"><Reference item={cd.case} /> · {cd.case.status} · {scammerTurns} of {maxTurns} sender messages</p>
                 <ModeNote c={cd.case} />
-                <div className="flex-1 overflow-hidden"><LiveFeed messages={cd.messages.map((m) => ({ ...m, fraud_assessment: cd.case.fraud_assessment, victim_report: cd.case.victim_report, verdict: cd.case.verdict, meta: meta[m.id] }))} limit={200} /></div>
+                <div className="h-[440px]"><LiveFeed messages={cd.messages.map((m) => ({
+                  ...m, channel: cd.case.channel, fraud_assessment: cd.case.fraud_assessment,
+                  victim_report: cd.case.victim_report, verdict: cd.case.verdict, meta: meta[m.id],
+                }))} limit={cd.messages.length} /></div>
+                <CommunicationStats item={cd.case} />
+                <Completion key={cd.case.id} cd={cd} store={store} />
               </Panel>
               <div className="col-span-12 lg:col-span-4 space-y-6 min-w-0">
                 <DetectionPanel cd={cd} health={store.health} />
-                {reportState(cd).status === 'not_generated' && state !== 'loading'
-                  ? <Panel title="Rolling Summary"><p className="text-sm text-slate-600">{rollingSummary(cd) || 'No summary yet'}</p></Panel>
-                  : <ReportPanel cd={cd} checking={state === 'loading'} />}
+                <ReportPanel key={cd.case.id} cd={cd} checking={state === 'loading'} store={store} />
+                {reportState(cd).status === 'not_generated' && state !== 'loading' && rollingSummary(cd) &&
+                  <Panel title="Rolling Summary"><p className="text-sm text-slate-600">{rollingSummary(cd)}</p></Panel>}
                 <Panel title="Extracted Intel"><IntelCard items={cd.intel} /></Panel>
                 <SpeedPanel store={store} />
               </div>

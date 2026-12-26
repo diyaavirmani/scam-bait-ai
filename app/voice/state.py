@@ -24,6 +24,7 @@ from typing import Any, Optional
 
 from app import orchestrator
 from app.models import Event
+from app.runtime import get_runtime
 
 log = logging.getLogger("scambait.voice")
 
@@ -59,8 +60,11 @@ class CallEntry:
     call_sid: str
     case_id: str
     from_masked: str
+    stream_sid: Optional[str] = None
+    duration_seconds: Optional[int] = None
     bridge_active: bool = False
     ended: bool = False
+    finalized: bool = False
     failed: bool = False
     created_at: float = field(default_factory=time.monotonic)
     ended_at: Optional[float] = None
@@ -177,6 +181,10 @@ async def emit_status(call_sid: str, status: str, detail: Optional[str] = None,
     data: dict[str, Any] = {"call_sid": call_sid, "status": status,
                             "transport": transport or TRANSPORT_FOR_STATUS.get(status),
                             "from_masked": from_masked or "***", "detail": detail}
+    if entry and entry.stream_sid:
+        data["stream_sid"] = entry.stream_sid
+    if entry and entry.duration_seconds is not None:
+        data["duration_seconds"] = entry.duration_seconds
     if extra:
         data.update(extra)
     await emit("call.status", case_id, data)
@@ -189,16 +197,39 @@ def mark_failed(call_sid: str) -> None:
         entry.failed = True
 
 
+async def _finalize(entry: CallEntry) -> None:
+    """A failed state commit can return normally. Verify it and allow one bounded retry."""
+    lookup = getattr(get_runtime().store, "get_case", None)
+    for attempt in (1, 2):
+        try:
+            if entry.failed:
+                await orchestrator.end_call(entry.case_id, failed=True)
+            else:
+                await orchestrator.end_call(entry.case_id)
+            if lookup:
+                row = await lookup(entry.case_id)
+                if row and (row["status"] != "closed" or row["transport_status"] not in ("ended", "failed")):
+                    raise RuntimeError("call closure was not committed")
+            entry.finalized = True
+            return
+        except Exception:
+            if attempt == 2:
+                raise
+            log.warning("retrying uncommitted call closure for %s", entry.case_id)
+
+
 async def finish_call(call_sid: str, metrics: Optional[dict[str, Any]] = None) -> bool:
-    """Run orchestrator.end_call once per call, then emit call.status ended. Safe to call from the stream
-    stop, the socket close and the status callbacks: only the first caller does the work (V-08)."""
+    """Seal the physical stream once. Only the first caller runs the idempotent investigation close."""
     entry = _calls.get(call_sid)
     if entry is None or entry.ended:
         return False
     entry.ended = True  # set before any await so concurrent callers return at once
+    for token, (sid, _) in list(_tokens.items()):
+        if call_sid == sid:
+            del _tokens[token]
     entry.ended_at = time.monotonic()
     try:
-        await orchestrator.end_call(entry.case_id)
+        await _finalize(entry)
     except asyncio.CancelledError:
         task = asyncio.current_task()
         if task is not None and task.cancelling():
@@ -210,8 +241,44 @@ async def finish_call(call_sid: str, metrics: Optional[dict[str, Any]] = None) -
     except Exception as exc:
         log.exception("end_call failed for call %s", call_sid)
         await emit_status(call_sid, "error", detail=f"end_call failed: {type(exc).__name__}")
+    finally:
+        if not entry.finalized and _calls.get(call_sid) is entry:
+            # A later signed terminal callback can now recover the persisted open case.
+            del _calls[call_sid]
+            _tombstone(call_sid, entry.case_id)
+    extra = {"metrics": metrics} if metrics else {}
+    if not entry.finalized:
+        extra["finalization_pending"] = True
     await emit_status(call_sid, "ended", transport="failed" if entry.failed else "ended",
-                      extra={"metrics": metrics} if metrics else None)
+                      extra=extra)
     entry.ended_at = time.monotonic()
     sweep()
     return True
+
+
+async def recover_interrupted_calls() -> int:
+    """Run once at single-worker startup, before accepting traffic. A WebSocket cannot survive a restart.
+
+    Preserve an already observed terminal outcome. Otherwise record the interrupted transport as failed.
+    No caller audio or text is replayed and the normal end_call path owns reports and campaign matching.
+    """
+    rt = get_runtime()
+    if rt.settings.app_mode == "synthetic_demo":
+        return 0
+    rows = await rt.store._all(
+        "SELECT c.id, c.external_id, c.transport_status, "
+        "(SELECT json_extract(data, '$.transport') FROM events WHERE case_id=c.id AND type='call.status' "
+        "AND json_extract(data, '$.transport') IN ('ended','failed') ORDER BY id LIMIT 1) AS terminal "
+        "FROM cases c WHERE channel='call' AND synthetic=0 AND imported=0 AND external_id LIKE 'call:%' "
+        "AND (status!='closed' OR transport_status IN ('created','connecting','live','disconnecting'))")
+    recovered = 0
+    for row in rows:
+        sid = row["external_id"].removeprefix("call:")
+        if not sid or sid in _calls:
+            continue
+        entry = register_call(sid, row["id"], "***")
+        transport = row["transport_status"]
+        entry.failed = (transport if transport in ("ended", "failed") else row["terminal"]) != "ended"
+        await finish_call(sid)
+        recovered += int(entry.finalized)
+    return recovered

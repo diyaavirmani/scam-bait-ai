@@ -90,7 +90,7 @@ def is_synthetic_mode(settings=None) -> bool:
 
 
 def consent_metadata(settings=None) -> dict:
-    """Consent configuration for workflows that need it. This build shows no notice and collects no consent in
+    """Consent configuration for workflows that need it. Consent prompts are channel specific in
     any channel; these values only record which notice a deployment says applies."""
     s = settings or current_settings()
     return {"consent_required": s.consent_required, "notice_version": s.consent_notice_version or None,
@@ -168,7 +168,7 @@ def install_store_hooks(store) -> None:
 
 
 # ---------------------------------------------------------------- retention and deletion
-CASE_TABLES = ("messages", "intel_items", "events", "case_transitions", "usage_records", "campaign_members",
+CASE_TABLES = ("sms_inbox", "messages", "intel_items", "events", "case_transitions", "usage_records", "campaign_members",
                "reviews", "evidence", "evidence_reviews")
 REPORT_DIR = "out/reports"  # app.report writes out/reports/<case_id>/report_v<n>.json under the app's directory
 Kind = Literal["all", "synthetic", "real"]

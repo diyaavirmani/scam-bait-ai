@@ -1,4 +1,5 @@
-import { Database, Cpu, BrainCircuit, Radio, Server, PhoneCall, MessagesSquare, type LucideIcon } from 'lucide-react';
+import { Database, Cpu, BrainCircuit, Radio, Server, PhoneCall, MessagesSquare, MessageSquare, type LucideIcon } from 'lucide-react';
+import type { Health } from '../lib/types';
 import type { Store } from '../lib/store';
 import type { Provider, ProviderState } from '../lib/health';
 import { formatDateTime } from '../lib/utils';
@@ -31,15 +32,30 @@ const ProviderCard = ({ item, ...props }: Pick<CardProps, 'icon' | 'label'> & { 
   </StatusCard>
 );
 
-function configuration(present?: boolean) {
-  return present == null ? 'Unknown' : present ? 'Configured' : 'Not configured';
-}
+const CHANNEL_STATE = {
+  configured: 'Configured', disabled: 'Disabled', not_configured: 'Not configured', degraded: 'Degraded',
+};
+
+const ChannelCard = ({ channel, health, ...props }: Pick<CardProps, 'icon' | 'label'> & {
+  channel: 'voice' | 'sms' | 'telegram'; health: Health | null;
+}) => {
+  const observed = health?.channel_status?.[channel];
+  const legacy = health?.channels?.[channel];
+  const value = observed ? CHANNEL_STATE[observed.state] : legacy == null ? 'Unknown' : legacy ? 'Configured' : 'Not configured';
+  return (
+    <StatusCard {...props} value={value}>
+      {observed && observed.pending > 0 && <p>{observed.pending} pending</p>}
+      {value === 'Configured' && <p>Live operation unverified</p>}
+      {value === 'Degraded' && <p>Check channel processing and delivery outcomes.</p>}
+    </StatusCard>
+  );
+};
 
 export const System = ({ store }: { store: Store }) => {
   const h = store.health;
   return (
     <div>
-      <PageHeader title="System Health" subtitle="Updated every 15 seconds. Provider status comes from recent requests. Channel checks are configuration only." connected={store.connected} />
+      <PageHeader title="System Health" subtitle="Updated every 15 seconds. Provider status comes from recent requests. Channel configuration alone cannot confirm live operation." connected={store.connected} />
       <button onClick={store.refreshHealth} className="mb-4 px-3 py-2 rounded-lg text-sm font-semibold border bg-white text-blue-700">
         Refresh health
       </button>
@@ -47,10 +63,11 @@ export const System = ({ store }: { store: Store }) => {
         <StatusCard icon={Server} label="Backend API" value={h ? 'Reachable' : store.systemStatus} />
         <StatusCard icon={Database} label="Database (SQLite)" value={h ? (h.checks.database ? 'Connected' : 'Unreachable') : 'Unknown'} />
         <StatusCard icon={Radio} label="Live event stream (SSE)" value={store.connected ? 'Connected' : 'Reconnecting'} />
-        <StatusCard icon={PhoneCall} label="Twilio Voice" value={configuration(h?.channels?.voice)} />
+        <ChannelCard icon={PhoneCall} label="Twilio Voice" channel="voice" health={h} />
         <ProviderCard icon={Cpu} label="Cerebras" item={h?.providers?.cerebras} />
         <ProviderCard icon={BrainCircuit} label="OpenAI" item={h?.providers?.openai} />
-        <StatusCard icon={MessagesSquare} label="Telegram" value={configuration(h?.channels?.telegram)} />
+        <ChannelCard icon={MessageSquare} label="Twilio SMS" channel="sms" health={h} />
+        <ChannelCard icon={MessagesSquare} label="Telegram" channel="telegram" health={h} />
       </div>
       <SpeedPanel store={store} />
     </div>

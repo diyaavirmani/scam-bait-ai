@@ -43,6 +43,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from app.domain import assessment
+from app.report.channels import channel_stats
 from app.report.state import load_state, snapshot
 from app.evidence import CATEGORIES, HASH_NOTE, check_amounts
 from app.evidence import is_suspect_case as _suspect_rule
@@ -62,6 +63,12 @@ SUSPECT_FIELDS = [  # (CSV column, label, intel kinds)
     ("suspect_upi", "Suspect UPI IDs", ("upi",)),
     ("suspect_social_handles", "Suspect social handles", ("social_handle",)),
 ]
+COMMUNICATION_COLUMNS = [
+    "incoming", "outgoing", "duration_seconds", "duration_source", "accepted", "delivered", "failed", "canceled",
+    "pending", "unknown", "estimated_segments", "estimated_segments_replies", "reported_segments",
+    "reported_segments_replies", "final_transcript_segments", "played", "interrupted", "cleared", "playback_source",
+    "returned", "imported_sender", "imported_assistant",
+]
 CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist", "incident_details"]
                + [c for c, _, _ in SUSPECT_FIELDS]
                + ["intel_kind", "intel_value", "intel_source", "intel_first_seen_ist", "intel_source_message",
@@ -69,11 +76,25 @@ CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist
                   "evidence_category", "evidence_method", "evidence_reference", "evidence_history",
                   "evidence_note", "fraud_assessment", "provisional", "report_status",
                   "package_id", "report_version", "case_revision", "completion_reason", "victim_assistance",
-                  "provenance"])
-DELIVERY_NOTES = {  # persona replies the channel did not confirm (sent, returned and spoken need no note)
+                  "provenance", "created_at_ist", "completed_at_ist", "interaction_type", "scam_type", "report_risk",
+                  "report_summary"]
+               + COMMUNICATION_COLUMNS)
+DELIVERY_NOTES = {
     "failed": "NOT DELIVERED: the channel rejected this reply",
     "unknown": "delivery unknown: no answer from the channel",
     "pending": "delivery not confirmed",
+    "submitted": "submitted, provider acceptance unconfirmed",
+    "accepted": "provider accepted, delivery unconfirmed",
+    "scheduled": "scheduled, delivery unconfirmed",
+    "queued": "queued, delivery unconfirmed",
+    "sending": "sending, delivery unconfirmed",
+    "sent": "sent, delivery unconfirmed",
+    "delivered": "provider reported delivery",
+    "undelivered": "provider reported non-delivery",
+    "canceled": "canceled",
+    "interrupted": "playback interrupted",
+    "played": "playback confirmed",
+    "spoken": "playback unconfirmed",
 }
 SUPPORT_SENDER = "sender_message"  # found in the sender's own message (intel_source_message)
 SUPPORT_MODEL = "model_only"  # a model suggestion that no sender message contains: not evidence
@@ -134,8 +155,8 @@ def incident_details(case: dict, intel: list[dict], scammer_turns: int) -> str:
             return strip_banned(f"Case {case.get('id')} is an assistance case. Loss has not been established. "
                                 "The sender is not a suspect and no suspect identifiers are listed.")
         return strip_banned(
-            f"Case {case.get('id')} over {case.get('channel')} is an assistance case: the sender reported a loss and "
-            f"was given the official reporting route (1930 and cybercrime.gov.in). The sender is not a suspect and "
+            f"Case {case.get('id')} over {case.get('channel')} is an assistance case. The sender reported a loss. "
+            f"The official reporting route is 1930 and cybercrime.gov.in. The sender is not a suspect and "
             f"no suspect identifiers are listed. Messages from the sender: {scammer_turns}.")
     if not is_suspect_case(case):
         return strip_banned(
@@ -147,18 +168,16 @@ def incident_details(case: dict, intel: list[dict], scammer_turns: int) -> str:
         text = "Provisional lead. Fraud suspected and not confirmed. " + text
     kinds = sorted({i["kind"] for i in intel})
     extra = [
-        f"The suspect contacted a SCAM-BAIT decoy over {case.get('channel')} (case {case.get('id')}).",
+        f"The application recorded a conversation over {case.get('channel')} (case {case.get('id')}).",
         f"Scam type: {case.get('scam_type') or 'unknown'}. Verdict: {case.get('verdict') or 'unknown'}.",
         f"Sender messages recorded: {scammer_turns}.",
         f"Suspect identifiers collected: {len(intel)}" + (f" ({', '.join(kinds)})." if kinds else "."),
-        "No money was paid by the decoy. The attached CSV and PDF evidence pack hold the full transcript and identifiers.",
+        "The observations establish what the sender said. Verify identity and transaction status independently.",
     ]
     for sentence in extra:
         if len(text) >= MIN_DETAILS:
             break
         text = (text + " " + strip_banned(sentence)).strip()
-    while len(text) < MIN_DETAILS:
-        text += " Reported from a honeypot conversation."
     return text
 
 
@@ -195,7 +214,12 @@ def transcript_text(case: dict, messages: list[dict], events: list) -> str:
                 notes.append(f"{len(body)} characters; detection and extraction read the first {MAX_TEXT_CHARS}")
             delivery = m.get("delivery") or ""
             if m.get("role") == "persona" and delivery in DELIVERY_NOTES:
-                notes.append(DELIVERY_NOTES[delivery])
+                if case["channel"] == "call" and delivery == "unknown":
+                    notes.append("playback unconfirmed")
+                elif case["channel"] == "sms" and delivery == "failed":
+                    notes.append("SMS failed")
+                else:
+                    notes.append(DELIVERY_NOTES[delivery])
             suffix = "".join(f" [{n}]" for n in notes)
             lines.append(f"[{to_ist(m.get('ts'))}] {who}: {body}{suffix}")
     else:
@@ -267,6 +291,7 @@ async def _build_snapshot(store, case_id: str) -> dict:
         network = network_for_case(await compute_networks(store), case_id)
     return {"suspect": suspect, "network": network, "case": case, "events": events, "messages": messages, "intel": intel, "report": report, "ncrp": ncrp,
             "records": records, "item_reviews": item_reviews,
+            "communication_stats": await channel_stats(store, case, messages),
             "report_state": state,
             "report_status": "available" if state["status"] == "available" else (
                 "stale" if report is not None else "unavailable"),
@@ -333,6 +358,10 @@ def render_csv(pack: dict) -> bytes:
     base = [c["id"], c.get("channel"), pack["generated_at"], n["incident_datetime_ist"], n["incident_details"]]
     base += [n[col] for col, _, _ in SUSPECT_FIELDS]
     net_id = pack["network"]["network_id"] if pack.get("network") else ""
+    report = (pack["report"] or {}) if pack["report_status"] == "available" else {}
+    facts = [to_ist(c.get("created_at")), to_ist(c.get("completed_at")), c.get("interaction_type"),
+             c.get("scam_type"), report.get("risk"), report.get("summary")]
+    facts.extend(pack["communication_stats"].get(key) for key in COMMUNICATION_COLUMNS)
     for r in pack["records"] or [None]:
         if r is None:
             tail = [""] * 5 + [net_id, "", "", pack.get("review_status", "unreviewed")] + [""] * 5
@@ -346,8 +375,41 @@ def render_csv(pack: dict) -> bytes:
         tail.extend([pack.get("package_id", ""), (pack["report"] or {}).get("version", ""),
                      pack["report_state"]["revision"], c.get("completion_reason") or "",
                      "yes" if c.get("victim_report") else "no", "imported" if c.get("imported") else "channel"])
-        w.writerow([_csv_cell(v) for v in base + tail])
+        w.writerow([_csv_cell(v) for v in base + tail + facts])
     return buf.getvalue().encode("utf-8")
+
+
+def communication_lines(stats: dict) -> list[str]:
+    """Explain the scope of the counts, including incomplete provider observations."""
+    if "imported_sender" in stats:
+        return [f"Imported lines from sender {stats['imported_sender']}, assistant {stats['imported_assistant']}. "
+                "No messages exchanged through this service."]
+    lines = [f"Incoming {stats['incoming']}. Outgoing responses recorded {stats['outgoing']}, including unsent ones."]
+    duration = stats["duration_seconds"]
+    if "playback_source" in stats:
+        lines.append(f"Final transcript segments {stats['final_transcript_segments']}. "
+                     + (f"Provider-reported call duration {duration} s." if duration is not None
+                        else "Call duration unavailable."))
+        unit = "audio responses" if stats["playback_source"] == "persona.playback" else "transcript lines"
+        lines.append(f"Playback by {unit}. Played {stats['played']}, interrupted {stats['interrupted']}, "
+                     f"cleared {stats['cleared']}, unconfirmed {stats['unknown']}.")
+        return lines
+    if duration is not None:
+        lines.append(f"Elapsed time from case creation to completion {duration:g} s.")
+    if "delivered" in stats:
+        lines.append(f"SMS accepted by provider {stats['accepted']}. Delivery confirmed {stats['delivered']}. "
+                     "Accepted messages can later fail.")
+        for key, label in (("estimated_segments", "Estimated"), ("reported_segments", "Provider-reported")):
+            count = stats[key]
+            coverage = f"{count} across {stats[key + '_replies']} replies" if count is not None else "unavailable"
+            lines.append(f"{label} SMS segments {coverage}.")
+    elif "accepted" in stats:
+        lines.append(f"Telegram accepted {stats['accepted']}. No delivery or read receipts are available.")
+    elif "returned" in stats:
+        lines.append(f"Returned by the API {stats['returned']}.")
+    lines.append(f"Failed {stats['failed']}, canceled {stats['canceled']}, pending submission or acceptance "
+                 f"{stats['pending']}, unknown {stats['unknown']}.")
+    return lines
 
 
 def _find_font() -> Optional[str]:
@@ -457,8 +519,13 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     if c.get("imported"):
         para("Imported transcript. Sender roles and timestamps are user supplied and unverified.")
     table([["Field", "Value"], ["Case id", c["id"]], ["Channel", c.get("channel")], ["Status", c.get("status")],
-           ["Scam type", c.get("scam_type")], ["Assessment", assessment(c)], ["Opened", to_ist(c.get("created_at"))],
+           ["Interaction", c.get("interaction_type")], ["Scam type", c.get("scam_type")], ["Assessment", assessment(c)],
+           ["Opened", to_ist(c.get("created_at"))], ["Completed", to_ist(c.get("completed_at")) or "Unavailable"],
            ["Last update", to_ist(c.get("updated_at"))]], (35, 145))
+
+    heading("Channel activity at export")
+    for line in communication_lines(pack["communication_stats"]):
+        para(line)
 
     suspect = pack.get("suspect", True)
     heading("NCRP / 1930 fields")
@@ -569,6 +636,8 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
             para("Written by a language model from the transcript. Where it differs from the identifier table and "
                  "the transcript, the table and the transcript are the record.")
         rep = pack["report"]
+        if isinstance(rep, dict) and "communication_stats" in rep:
+            para("The report records counts at generation time. See Channel activity at export for later receipts.")
         para(rep if isinstance(rep, str) else json.dumps(rep, ensure_ascii=False, indent=2))
     if pack.get("report_files"):
         para("Every report version is kept in the case evidence log, including versions written before a "
@@ -624,7 +693,8 @@ def content_fingerprint(pack: dict) -> str:
     """SHA-256 of everything the evidence says, and nothing about when it was generated."""
     c = pack["case"]
     body = {
-        "format_version": 2,
+        "format_version": 3,
+        "communication_stats": pack["communication_stats"],
         "case": {k: c.get(k) for k in ("id", "channel", "external_id", "status", "scam_type", "verdict", "summary",
                                        "created_at")},
         "messages": [{k: m.get(k) for k in ("id", "role", "text", "ts", "received_chars", "delivery")}
@@ -687,6 +757,9 @@ async def evidence_package(case_id: str) -> dict:
         pdf_file = _write_file(folder, base + ".pdf", pdf_bytes)
         manifest = {
             "package_id": package_id, "case_id": case_id, "content_sha256": fingerprint,
+            "channel": pack["case"]["channel"], "completion_reason": pack["case"].get("completion_reason"),
+            "created_at": pack["case"].get("created_at"), "completed_at": pack["case"].get("completed_at"),
+            "communication_stats": pack["communication_stats"],
             "generated_at_ist": pack["generated_at"], "verdict": pack["case"].get("verdict") or "unknown",
             "suspect_report": pack["suspect"], "fraud_assessment": assessment(pack["case"]),
             "provisional": pack["suspect"] and assessment(pack["case"]) == "suspected",

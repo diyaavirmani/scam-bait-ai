@@ -19,8 +19,7 @@ Current deployment (1 Nov 2026): backend `https://scam-bait-ai-api.onrender.com`
 | `OPENAI_API_KEY` | required | Decisions, GPT-Live voice, moderation, report fallback |
 | `CEREBRAS_API_KEY` | required | Persona (`gpt-oss-120b`), scam flag and call batches (`qwen-3.8-27b`), case report |
 | `PUBLIC_BASE_URL` | for Telegram and calls | `https://scam-bait-ai-api.onrender.com` (no trailing slash). Twilio signatures, TwiML stream URLs and the Telegram webhook URL are built from it |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | for Telegram | Bot token and webhook secret. On startup the app registers the webhook at `PUBLIC_BASE_URL/telegram/webhook` with this secret |
-| `TELEGRAM_AUTO_WEBHOOK` | optional (default `1`) | `0` skips the startup webhook registration. Set it to `0` on any local or second instance, or that instance takes the bot away from Render |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | for Telegram | Bot token and webhook secret. Register `PUBLIC_BASE_URL/telegram/webhook` manually with this secret |
 | `TWILIO_AUTH_TOKEN` | for calls | Verifies `X-Twilio-Signature` |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_PHONE_NUMBER` | optional | Read but not used by any route |
 | `API_KEY` | optional | If set, `POST /api/v1/honeypot` requires it in `x-api-key`; if empty, that route is open |
@@ -50,7 +49,7 @@ The free demo deployment is not fit for real people's messages. For real casewor
 
 ## Webhooks
 
-- **Telegram:** automatic on startup (see `TELEGRAM_AUTO_WEBHOOK`). Check it:
+- **Telegram:** the owner registers the webhook manually as described in [channel setup](CHANNEL_SETUP.md). Check it with the following command.
   ```bash
   set -a; source .env; set +a
   curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo"

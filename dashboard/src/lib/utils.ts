@@ -143,10 +143,24 @@ export const REVIEW_LABEL: Record<string, string> = {
   confirmed_scam: 'confirmed scam', not_scam: 'not a scam', needs_more_info: 'needs more information',
 };
 
-/** Note for a persona reply the channel did not confirm (sent, returned and spoken need none). */
-export function deliveryNote(delivery?: string): { text: string; tone: string } | null {
-  if (delivery === 'failed') return { text: 'not delivered', tone: 'bg-red-50 text-red-700 border-red-200' };
-  if (delivery === 'unknown') return { text: 'delivery unknown', tone: 'bg-yellow-50 text-yellow-800 border-yellow-200' };
-  if (delivery === 'pending') return { text: 'sending', tone: 'bg-slate-50 text-slate-500 border-slate-200' };
-  return null;
+const DELIVERY_LABELS: Record<string, string> = {
+  pending: 'Generated', submitted: 'Submitted', accepted: 'Provider accepted', queued: 'Queued',
+  sending: 'Sending', sent: 'Sent', delivered: 'Delivered', undelivered: 'Undelivered', failed: 'Send failed',
+  canceled: 'Canceled', unknown: 'Delivery unknown', returned: 'Returned to API', spoken: 'Playback unconfirmed',
+  played: 'Playback confirmed', interrupted: 'Playback interrupted',
+};
+
+/** Provider acceptance and confirmed playback do not establish a read receipt. */
+export function deliveryNote(delivery?: string, channel?: string) {
+  if (!delivery) return null;
+  const failed = ['failed', 'undelivered', 'canceled'].includes(delivery);
+  const uncertain = ['unknown', 'spoken', 'interrupted'].includes(delivery);
+  let text = DELIVERY_LABELS[delivery] || 'Delivery unknown';
+  if (channel === 'call' && delivery === 'unknown') text = 'Playback unconfirmed';
+  if (channel === 'telegram' && delivery === 'accepted') text = 'Telegram accepted';
+  if (channel === 'telegram' && delivery === 'sent') text = 'Sent to Telegram';
+  return { text, tone: failed ? 'bg-red-50 text-red-700 border-red-200'
+    : uncertain ? 'bg-yellow-50 text-yellow-800 border-yellow-200'
+    : delivery === 'delivered' || delivery === 'played' ? 'bg-green-50 text-green-700 border-green-200'
+    : 'bg-slate-50 text-slate-600 border-slate-200' };
 }

@@ -21,6 +21,9 @@ class FakeStore:
     def __init__(self):
         self.cases = {}
 
+    async def latest_case(self, channel, external_id):
+        return self.cases.get(external_id)
+
     async def get_or_create_case(self, channel, external_id):
         if external_id not in self.cases:
             self.cases[external_id] = {"id": f"c_{len(self.cases) + 1:012x}", "channel": channel,
@@ -57,7 +60,7 @@ def rt():
 def ended(monkeypatch):
     calls = []
 
-    async def fake_end_call(case_id):
+    async def fake_end_call(case_id, *, failed=False):
         calls.append(case_id)
     monkeypatch.setattr(orch, "end_call", fake_end_call)
     return calls

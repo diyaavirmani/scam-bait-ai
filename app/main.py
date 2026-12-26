@@ -21,7 +21,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.channels import router as channels_router
-from app.channels import telegram as telegram_channel
+from app.channels import sms, telegram as telegram_channel
 from app.config import Settings, get_settings
 from app.events import Bus
 from app.events.sse import router as events_router
@@ -85,8 +85,28 @@ async def start_runtime(settings: Settings) -> Runtime:
     rt.health.observe("cerebras", "startup", round((time.monotonic() - start) * 1000))
     _selftest.update(ok=True, detail="ok", models=checked.get("models", []))
     log.info("model self-test ok: %s", _selftest.get("models"))
-    await register_telegram_webhook(settings)
     return rt
+
+
+async def drain_channels(timeout: float = 30) -> None:
+    """Keep the database and clients open until final channel tasks and reports settle."""
+    from app.orchestrator import state
+    try:
+        async with asyncio.timeout(timeout):
+            await asyncio.gather(telegram_channel.drain(), sms.drain(), return_exceptions=True)
+            # A task may finish before gather registers its callbacks. Yield
+            # to the loop so discard callbacks run even for completed tasks.
+            while state._tasks:
+                batch = tuple(state._tasks)
+                await asyncio.gather(*batch, return_exceptions=True)
+                state._tasks.difference_update(batch)
+                await asyncio.sleep(0)
+    except TimeoutError:
+        log.warning("Shutdown timed out while draining channel work")
+        pending = list(state._tasks)
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
 
 
 async def close_runtime(rt: Runtime) -> None:
@@ -96,33 +116,6 @@ async def close_runtime(rt: Runtime) -> None:
     if getattr(rt.openai, "http", None) is not None:
         await rt.openai.http.aclose()
     await rt.store.close()
-
-
-async def register_telegram_webhook(settings: Settings) -> None:
-    """Point the bot at PUBLIC_BASE_URL/telegram/webhook on startup so the deployed URL and secret always match.
-    Logs only the ok flag and description, never the token or the secret. Set TELEGRAM_AUTO_WEBHOOK=0 to skip."""
-    import os
-    if os.getenv("TELEGRAM_AUTO_WEBHOOK", "1") == "0":
-        return
-    missing = [n for n, v in (("TELEGRAM_BOT_TOKEN", settings.telegram_bot_token),
-                              ("TELEGRAM_WEBHOOK_SECRET", settings.telegram_webhook_secret),
-                              ("PUBLIC_BASE_URL", settings.public_base_url)) if not v]
-    if missing:
-        log.warning("telegram webhook not registered, missing: %s", ", ".join(missing))
-        return
-    from app.channels.telegram_api import TelegramAPI
-    api = TelegramAPI(settings.telegram_bot_token)
-    try:
-        body = await api.set_webhook(settings.public_base_url + "/telegram/webhook",
-                                     settings.telegram_webhook_secret, allowed_updates=["message"])
-        if body is None:
-            log.warning("telegram webhook register: request failed")
-        else:
-            log.info("telegram webhook register: ok=%s description=%s", body.get("ok"), body.get("description", ""))
-    except Exception as exc:  # never block startup on Telegram
-        log.warning("telegram webhook register error: %s", type(exc).__name__)
-    finally:
-        await api.aclose()
 
 
 def config_check(settings: Settings) -> dict:
@@ -145,6 +138,32 @@ def voice_check(settings: Settings) -> dict:
     }
     return {"configured": all(checks.values()), "voice_enabled": bool(settings.voice_enabled), "checks": checks,
             "missing": [name for name, ok in checks.items() if not ok], "scope": VOICE_SCOPE}
+
+
+async def channel_status(settings: Settings, db_ok: bool) -> dict:
+    """Configuration and observed pending operations, without credentials or addresses."""
+    def state(enabled: bool, configured: bool, pending: int = 0, failed: bool = False) -> dict:
+        status = ("disabled" if settings.app_mode == "synthetic_demo" or not enabled
+                  else "not_configured" if not configured else "degraded" if failed or not db_ok
+                  else "configured")
+        return {"state": status, "pending": pending, "verified": False}
+
+    queued, failed = 0, False
+    if db_ok and settings.twilio_sms_enabled:
+        store = get_runtime().store
+        queued = (await store._one(
+            "SELECT COUNT(*) AS n FROM sms_inbox WHERE state IN ('queued','processing')"))["n"]
+        last = await store._one(
+            "SELECT state, outcome FROM sms_inbox WHERE action='text' AND state IN ('interrupted','done') "
+            "ORDER BY id DESC LIMIT 1")
+        failed = bool(last and (last["state"] == "interrupted" or last["outcome"] in {"unknown","failed","undelivered"}))
+    return {
+        "voice": state(bool(settings.voice_enabled), voice_check(settings)["configured"]),
+        "sms": state(settings.twilio_sms_enabled, sms.configured(settings), queued, failed),
+        "telegram": state(bool(settings.telegram_bot_token or settings.telegram_webhook_secret),
+                          bool(settings.telegram_bot_token and settings.telegram_webhook_secret
+                               and settings.public_base_url.startswith("https://")), telegram_channel.pending()),
+    }
 
 
 class SafeErrors:
@@ -193,16 +212,22 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         sweeper = None
         if run_startup:
             await start_runtime(settings)
+            from app.voice.state import recover_interrupted_calls
+            await recover_interrupted_calls()
+            await sms.recover()
             from app.orchestrator import quiet_case_sweeper
             # closes cases whose sender went quiet; a crash is logged, not lost
             sweeper = watch_task(asyncio.create_task(quiet_case_sweeper()), "quiet_case_sweeper")
-        yield
-        if sweeper is not None:
-            sweeper.cancel()
-        if run_startup:
-            await telegram_channel.drain()
-            await telegram_channel.close_api()
-            await close_runtime(get_runtime())
+        try:
+            yield
+        finally:
+            if sweeper is not None:
+                sweeper.cancel()
+                await asyncio.gather(sweeper, return_exceptions=True)
+            if run_startup:
+                await drain_channels()
+                await telegram_channel.close_api()
+                await close_runtime(get_runtime())
 
     app = FastAPI(title="SCAM-BAIT AI", version="2.0.0", lifespan=lifespan)
     app.state.settings = settings
@@ -246,7 +271,8 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
                 "checks": {"database": db_ok, "models": models, "decisions": {
                     "available": decisions == "healthy", "reason": "" if decisions == "healthy" else decisions}},
                 "providers": providers, "health_freshness_seconds": settings.health_freshness_seconds,
-                "channels": {"voice": voice_check(settings)["configured"],
+                "channel_status": await channel_status(settings, db_ok),
+                "channels": {"voice": voice_check(settings)["configured"], "sms": sms.configured(settings),
                              "telegram": bool(settings.telegram_bot_token and settings.telegram_webhook_secret
                                               and settings.public_base_url)},
                 "dashboard_auth": bool(settings.dashboard_token), "mode": settings.app_mode}

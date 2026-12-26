@@ -25,7 +25,7 @@ export const ReviewTranscript = ({ cd, message, loading }: {
     return () => window.clearTimeout(timer);
   }, [selected]);
   const meta = personaMeta(cd);
-  const messages = cd.messages.map(m => ({ ...m, fraud_assessment: cd.case.fraud_assessment,
+  const messages = cd.messages.map(m => ({ ...m, channel: cd.case.channel, fraud_assessment: cd.case.fraud_assessment,
     victim_report: cd.case.victim_report, review_status: cd.case.review_status, verdict: cd.case.verdict,
     meta: meta[m.id] }));
   const latest = () => {

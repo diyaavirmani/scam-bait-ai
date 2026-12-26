@@ -23,7 +23,7 @@ export const Overview = ({ store }: { store: Store }) => {
   const feed: FeedMsg[] = useMemo(
     () => store.feed.map(m => {
       const c = store.rows[m.case_id];
-      return c ? { ...m, verdict: c.verdict, fraud_assessment: c.fraud_assessment,
+      return c ? { ...m, channel: c.channel, verdict: c.verdict, fraud_assessment: c.fraud_assessment,
         review_status: c.review_status, victim_report: c.victim_report } : m;
     }),
     [store.feed, store.rows],

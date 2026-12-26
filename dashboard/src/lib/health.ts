@@ -17,7 +17,8 @@ export interface Providers { openai: Provider; cerebras: Provider; }
 export function aggregateHealth(health: Health, connected: boolean): SystemStatus {
   if (health.checks.database === false) return 'Offline';
   const { cerebras, openai } = health.providers || {};
-  if (!connected || [cerebras, openai].some(p => p?.state === 'unavailable' || p?.state === 'not_configured')
+  if (!connected || Object.values(health.channel_status || {}).some(c => c?.state === 'degraded')
+      || [cerebras, openai].some(p => p?.state === 'unavailable' || p?.state === 'not_configured')
       || openai?.decisions_state === 'unavailable') return 'Degraded';
   if (!cerebras || !openai || [cerebras, openai].some(p => p.state !== 'healthy')) return 'Unknown';
   if (health.status === 'degraded' || health.checks.models?.ok === false) return 'Degraded';

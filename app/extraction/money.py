@@ -14,7 +14,14 @@ from decimal import Decimal
 
 from app.extraction.spoken import DIGIT_WORDS
 
-_WORDS = {**DIGIT_WORDS, "ten": "10", "das": "10", "दस": "10"}
+# Fractional number words belong only to money, never to digit-by-digit
+# identifier reading. Match both spellings of the nukta to preserve offsets.
+_FRACTIONS = {
+    "aadha": "0.5", "aadhi": "0.5", "आधा": "0.5", "आधी": "0.5",
+    "dedh": "1.5", "derh": "1.5", "डेढ़": "1.5", "डेढ़": "1.5", "डेढ": "1.5",
+    "dhai": "2.5", "dhaai": "2.5", "dhayi": "2.5", "ढाई": "2.5",
+}
+_WORDS = {**DIGIT_WORDS, "ten": "10", "das": "10", "दस": "10", **_FRACTIONS}
 _SCALE = {
     "hundred": 100, "sau": 100, "सौ": 100,
     "k": 1000, "thousand": 1000, "hazar": 1000, "hazaar": 1000, "हजार": 1000, "हज़ार": 1000,
@@ -33,18 +40,23 @@ _EXPRESSION = re.compile(
 _NUMBER = re.compile(r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?")
 # Limit context checks to the immediate neighbours. A phone after "to" may
 # be the payment destination rather than the other end of a price range.
-_RANGE_RIGHT = re.compile(rf"(?:[-\u2013\u2014]|to\b(?!\s+[6-9]\d{{9}}\b))\s*(?:₹|{_CURRENCY}|\d)", re.I)
-_RANGE_LEFT = re.compile(r"(?:[-\u2013\u2014]|(?:\d|lakh|crore|rupees?)\s+to|\bbetween|\bbetween .{1,40} and)$", re.I)
+_RANGE_RIGHT = re.compile(rf"(?:[-\u2013\u2014]\s*|(?:to|se|से)\s+(?![6-9]\d{{9}}\b))"
+                          rf"(?:₹|{_CURRENCY}|\d|(?:{'|'.join(_FRACTIONS)})(?!\w))", re.I)
+_RANGE_LEFT = re.compile(rf"(?:[-\u2013\u2014]|(?:\d|(?<![a-z])(?:{'|'.join(_SCALE)}|{_CURRENCY}))\s+(?:to|se|से)"
+                         r"|\bbetween|\bbetween .{1,40} and)$", re.I)
 _COUNT = re.compile(r"(?:people|followers|customers|users|messages?|views?|years?|days?|km|kg|litres?|percent"
-                    r"|dollars?|usd|euros?|pounds?|लोग)\b", re.I)
+                    r"|dollars?|usd|euros?|pounds?|log|लोग|ग्राहक|डॉलर|प्रतिशत)(?!\w)", re.I)
 _TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
-_COMPOUND_LEFT = re.compile(rf"\b(?:{_TENS}|point|{'|'.join(_SCALE)})(?: and)?$", re.I)
-_COMPOUND_RIGHT = re.compile(rf"(?:and )?(?:{_TENS}|{'|'.join(_WORDS)})\b", re.I)
+_COMPOUND_LEFT = re.compile(rf"\b(?:{_TENS}|point|{'|'.join(_SCALE)}|साढ़े|सवा|पौने|saadhe|sava|paune)(?: and)?$", re.I)
+_COMPOUND_RIGHT = re.compile(rf"(?:and )?(?:{_TENS}|{'|'.join(_WORDS)})(?!\w)"
+                             r"|[a-z\u0900-\u0963]+\s+(?:thousand|haza?ar|हज़?ार)(?!\w)", re.I)
 _SPLIT_NUMBER = re.compile(r"[,.]?\s*\d")
 
 
 def _canonical(match: re.Match) -> str | None:
     raw = match["number"].lower()
+    if raw in _FRACTIONS and not (match["scale"] or match["prefix"] or match["suffix"]):
+        return None
     number = _WORDS.get(raw, raw)
     if len(number) > 24 or not _NUMBER.fullmatch(number):
         return None
@@ -74,7 +86,7 @@ def amounts(text: str) -> Iterator[tuple[str, tuple[int, int]]]:
                 or after.startswith("%") or _COUNT.match(after)
                 or (not match["suffix"] and _SPLIT_NUMBER.match(after))
                 or (not match["prefix"] and (before[-1:].isdigit() or _COMPOUND_LEFT.search(before)))
-                or (match["scale"] and _COMPOUND_RIGHT.match(after))):
+                or (match["scale"] and not match["suffix"] and _COMPOUND_RIGHT.match(after))):
             continue
         value = _canonical(match)
         if value:

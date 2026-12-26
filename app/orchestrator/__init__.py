@@ -171,7 +171,11 @@ async def _on_closed(st: CaseState, reason: str = "") -> None:
     if reason:
         data["close_reason"] = reason
     await _emit(st, "case.summary", data)
+    if st.channel == "call" and not st.scammer_count:
+        return  # unanswered or greeting only, no caller observation to investigate
     _schedule_report(st.case_id, st)
+    if st.channel in ("sms", "telegram"):
+        _spawn(_match_campaign(st))
 
 
 async def _late_verdict(st: CaseState) -> None:
@@ -191,18 +195,23 @@ async def _close(st: CaseState, reason: str = "", *, code: str = "", source: str
                  close_reason=reason)
 
 
+async def finish_text(case_id: str, channel: Channel, reason: str) -> None:
+    """A reset or withdrawal cancels pending engagement and uses normal closure side effects."""
+    st = await _state(case_id, channel)
+    if channel not in ("telegram", "sms") or st.channel != channel:
+        raise ValueError("wrong conversation channel")
+    if st.closed or not st.scammer_count:
+        return
+    st.termination_pending = reason
+    _cancel_investigations(st)
+    await _close(st, reason)
+    if not st.closed:
+        st.termination_pending = ""
+        raise RuntimeError("could not close the previous conversation")
+
+
 async def supersede_telegram(case_id: str) -> None:
-    """The Telegram channel serialises /start with messages for this chat."""
-    st = await _state(case_id, "telegram")
-    async with st.lock:
-        if st.channel != "telegram":
-            raise ValueError("only Telegram conversations can be superseded")
-        if st.closed or not st.scammer_count:
-            return
-        _cancel_investigations(st)
-        await _close(st, "telegram_start")
-        if not st.closed:
-            raise RuntimeError("could not close the previous Telegram conversation")
+    await finish_text(case_id, "telegram", "telegram_start")
 
 
 def _cancel_investigations(st: CaseState) -> None:
@@ -333,6 +342,10 @@ async def _sender_context(case_id: str) -> str:
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
                        missing: list[str]) -> tuple[Optional[PersonaTurn], Optional[str]]:
     """Returns (turn, error_kind). Never raises."""
+    # The session may record suspicion, but external prompts must never
+    # include roleplay strategy or a list of private facts to ask for.
+    if mode == "bait" and get_runtime().settings.app_mode != "synthetic_demo":
+        mode, missing = "neutral", []
     try:
         return await persona_turn(st.case_id, history, key_facts, language, mode, missing), None
     except asyncio.CancelledError:
@@ -935,6 +948,11 @@ async def record_delivery(case_id: str, channel: Channel, message_id: int, outco
     """Store what the channel reported for a persona reply (sent, failed, unknown, returned) and announce it.
     A generated reply is not a delivered reply (review P0 10)."""
     await get_runtime().store.set_delivery(message_id, outcome)
+    await announce_delivery(case_id, channel, message_id, outcome)
+
+
+async def announce_delivery(case_id: str, channel: Channel, message_id: int, outcome: str) -> None:
+    """Publish only after the delivery and any provider receipt are committed."""
     try:
         from app.events import emit
         await emit(Event(case_id=case_id, channel=channel, type="message.delivery",
@@ -1325,7 +1343,8 @@ async def _late_line(st: CaseState, role: str, stored: str, mid: Optional[int]) 
     await _emit(st, "message.received", {"role": "scammer" if role == "caller" else "persona", "text": stored,
                                          "message_id": mid, "turn": st.scammer_count, "late": True,
                                          "late_reason": reason})
-    if st.call_ended and st.closed and not st.late_report_pending and await _report_exists(st):
+    if (st.call_ended and st.closed and not st.late_report_pending
+            and (role == "caller" or await _report_exists(st))):
         st.late_report_pending = True
 
         async def later():
@@ -1368,7 +1387,7 @@ async def _wait_quietly(aws: set, timeout: float) -> int:
     return len(pending)
 
 
-async def end_call(case_id: str) -> None:
+async def end_call(case_id: str, *, failed: bool = False) -> None:
     """Seal the call, wait (bounded) for in-flight transcript lines and decisions, run the final batch, then end
     the transport and close the case (one commit), write the report and look for a campaign. Idempotent: Twilio
     stop, socket close and status callbacks may all call it; a call while the work runs waits for it. A decision
@@ -1382,11 +1401,11 @@ async def end_call(case_id: str) -> None:
         return  # done, or called from inside the closing work itself (a listener told "closed")
     task = st.end_task
     if task is None or task.done():
-        task = st.end_task = _spawn(_end_call(st))
+        task = st.end_task = _spawn(_end_call(st, failed))
     await asyncio.shield(task)
 
 
-async def _end_call(st: CaseState) -> None:
+async def _end_call(st: CaseState, failed: bool = False) -> None:
     case_id = st.case_id
     state.in_end_call.set(case_id)  # this task's own context: commits and listeners below inherit it
     st.call_ended = True
@@ -1407,11 +1426,12 @@ async def _end_call(st: CaseState) -> None:
             if await _wait_quietly({st.call_batch_task}, CALL_BATCH_WAIT_S):
                 log.warning("final call batch for %s still running at close", case_id)
         changes = []
+        reason = "call_failed" if failed else "call_ended"
         if st.snap.transport not in ("ended", "failed"):
-            changes.append(Change("transport", "ended", "call_ended", "the call ended"))
+            changes.append(Change("transport", "failed" if failed else "ended", reason, "the call ended"))
         closing = not st.closed
         if closing:
-            changes.append(Change("mode", "closed", "call_ended", "the call ended"))
+            changes.append(Change("mode", "closed", reason, "the call ended"))
         if changes:
             await _apply(st, Plan(changes=changes), "transport", reconcile=False)
         if not st.closed or st.snap.transport not in ("ended", "failed"):
@@ -1427,7 +1447,7 @@ async def _end_call(st: CaseState) -> None:
 
 
 async def _match_campaign(st: CaseState) -> None:
-    """Content-similarity grouping at call close (app.campaigns): a lead for investigation, never proof. A new
+    """Content-similarity grouping at channel close (app.campaigns): a lead for investigation, never proof. A new
     membership is announced by app.campaigns itself (campaign.matched, once)."""
     try:
         from app import campaigns

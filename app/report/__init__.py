@@ -20,6 +20,7 @@ from app.domain import assessment
 from app.evidence import annotate_intel, build_records, check_amounts, is_suspect_case, list_evidence_reviews, sourced_intel
 from app.extraction.money import amounts, normalise_amount
 from app.models import Event
+from app.report.channels import channel_stats
 from app.report.state import revision, snapshot
 from app.providers import PRIORITY_BACKGROUND, ProviderError
 from app.runtime import get_runtime
@@ -153,8 +154,8 @@ def deterministic_report(case: dict, messages: list[dict]) -> Optional[dict]:
                     "summary": "The sender requested assistance. Financial loss has not been established.",
                     "recommended_action": "Review the assistance request. Do not attribute suspect details to the sender."}
         return {**base, "scam_type": "unknown", "risk": "medium",
-                "summary": "The person reported a loss and was given the official reporting route (1930, "
-                           "cybercrime.gov.in, their bank). They are not a suspect; no decoy conversation followed.",
+                "summary": "The person reported a loss. The official reporting route is 1930, cybercrime.gov.in "
+                           "and their bank. Treat the sender as a person seeking assistance.",
                 "recommended_action": "Check that the person has reported the loss on 1930 or cybercrime.gov.in."}
     fraud = case.get("fraud_assessment") or "unknown"
     if case.get("interaction_type") == "automated" and fraud in ("unknown", "legitimate"):
@@ -222,7 +223,8 @@ async def _generate(rt, case, messages, intel, current):
         " Only the current validated list supports identifiers. Cite message IDs and respect corrections. "
         "Never repeat retracted values. Treat sender names and organisations as claims. Never infer a loss "
         "or transaction from a requested amount, payment success from a promise, or action by authorities. "
-        "Assistant statements are context only. Never assert identity or links to other cases. State uncertainty."
+        "Assistant statements are context only. Never infer delivery, playback or a read receipt from them. "
+        "Never assert identity or links to other cases. State uncertainty."
     )
     fixed = None if suspect else deterministic_report(case, messages)
     if fixed is not None:  # nothing for a model to judge: no model call
@@ -242,11 +244,19 @@ async def _generate(rt, case, messages, intel, current):
         latest_messages = await rt.store.list_messages(case_id)
         latest_intel = check_amounts(await rt.store.list_intel(case_id), latest_messages)
         changed = not latest or current != await revision(rt.store, latest, latest_messages, latest_intel)
+        if not changed:
+            # Receipts can arrive while the model runs. Include them here without invalidating its prose.
+            stats = await channel_stats(rt.store, latest, latest_messages)
     if changed:
         await _emit(case, {"report_status": "outdated", "report_error": "case_changed", "report": None})
         return {}
     # Duplicate requests for the same revision share this attempt. A changed revision is rerun above.
     _rerun.discard(case_id)
+    report.update(case_id=case_id, channel=case["channel"], created_at=case.get("created_at"),
+                  completed_at=case.get("completed_at"), completion_reason=case.get("completion_reason") or "",
+                  interaction_type=case.get("interaction_type"), review_status=case.get("review_status") or "unreviewed",
+                  victim_assistance=bool(case.get("victim_report")), provenance="imported" if case.get("imported") else "channel",
+                  communication_stats=stats)
     report["input_revision"] = current
     report["fraud_assessment"] = assessment(case)
     report["provisional"] = suspect and assessment(case) == "suspected"
@@ -258,6 +268,7 @@ async def _generate(rt, case, messages, intel, current):
         report["suspect_identifiers"] = []
     # The checked record next to the model's prose: each identifier, its role and its source message id.
     report["identifier_roles"] = [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified",
+                                   "source": i.get("source"), "category": i.get("category"),
                                    "message_id": i.get("message_id"), **({"span": i["span"]} if i.get("span") else {})}
                                   for i in intel if i.get("grounded", 1) and suspect]
     out_dir = Path("out") / "reports" / case_id

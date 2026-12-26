@@ -69,6 +69,15 @@ _DISPLAY_STOP = frozenset({
 
 _locks: "weakref.WeakKeyDictionary[Any, asyncio.Lock]" = weakref.WeakKeyDictionary()
 
+# Keep historical mixed groups intact on disk but out of comparisons and results. Their labels and
+# similarity scores were derived from both populations, so filtering individual members is insufficient.
+SCOPED_GROUPS = """
+    SELECT m.campaign_id, MIN(c.synthetic) AS synthetic, COUNT(*) AS total_members
+    FROM campaign_members m JOIN cases c ON c.id = m.case_id
+    GROUP BY m.campaign_id
+    HAVING MIN(c.synthetic) = MAX(c.synthetic) AND MAX(c.channel = 'playground') = 0
+"""
+
 
 def normalise_tokens(text: str) -> list[str]:
     """Lower-cased tokens with identifiers, amounts and digit runs replaced by placeholders."""
@@ -182,8 +191,10 @@ def _lock(store: Any) -> asyncio.Lock:
     return lock
 
 
-async def _group_texts(store: Any) -> dict[str, list[list[str]]]:
-    groups = await store._all("SELECT id FROM campaigns ORDER BY updated_at DESC LIMIT ?", (MAX_CAMPAIGNS,))
+async def _group_texts(store: Any, synthetic: int) -> dict[str, list[list[str]]]:
+    groups = await store._all(
+        f"SELECT g.id FROM campaigns g JOIN ({SCOPED_GROUPS}) s ON s.campaign_id = g.id "
+        "WHERE s.synthetic = ? ORDER BY g.updated_at DESC LIMIT ?", (synthetic, MAX_CAMPAIGNS))
     if not groups:
         return {}
     ids = [g["id"] for g in groups]
@@ -248,11 +259,13 @@ async def match_case(store: Any, case_id: str) -> Optional[dict]:
 
 async def _match(store: Any, case_id: str) -> tuple[Optional[dict], Optional[dict]]:
     case = await store._one("SELECT * FROM cases WHERE id = ?", (case_id,))
-    if not case:
+    if not case or case["channel"] == "playground":
         return None, None
     member = await store._one("SELECT campaign_id, similarity, reasons FROM campaign_members WHERE case_id = ? "
                               "ORDER BY created_at LIMIT 1", (case_id,))
     if member:
+        if not await store._one(f"SELECT 1 FROM ({SCOPED_GROUPS}) WHERE campaign_id = ?", (member["campaign_id"],)):
+            return None, case
         return {"campaign_id": member["campaign_id"], "similarity": member["similarity"],
                 "reasons": json.loads(member["reasons"] or "[]"), "new_group": False, "existing": True}, case
     count = await store._one("SELECT COUNT(*) AS n FROM messages WHERE case_id = ? AND role = 'scammer'", (case_id,))
@@ -260,7 +273,7 @@ async def _match(store: Any, case_id: str) -> tuple[Optional[dict], Optional[dic
     if len(tokens) < MIN_TOKENS:
         return None, case
     eligible = _eligibility(case, int(count["n"]), len(tokens))
-    groups = await _group_texts(store)
+    groups = await _group_texts(store, case["synthetic"])
     best = await asyncio.to_thread(_compare, tokens, groups)
     now = utc_now()
     if best["score"] >= JOIN_THRESHOLD:
@@ -305,8 +318,8 @@ async def list_campaigns(store: Any, start: Optional[datetime] = None, end: Opti
     always the whole group."""
     from app.stats import parse_utc
     groups = await store._all(
-        "SELECT g.id, g.label, g.kind, g.created_at, g.updated_at, COUNT(m.case_id) AS total_members "
-        "FROM campaigns g LEFT JOIN campaign_members m ON m.campaign_id = g.id GROUP BY g.id")
+        "SELECT g.id, g.label, g.kind, g.created_at, g.updated_at, s.total_members "
+        f"FROM campaigns g JOIN ({SCOPED_GROUPS}) s ON s.campaign_id = g.id")
     sql = ("SELECT m.campaign_id, c.created_at, c.synthetic, c.interaction_type, c.commercial_intent "
            "FROM campaign_members m JOIN cases c ON c.id = m.case_id")
     params: tuple = ()
@@ -343,7 +356,8 @@ async def campaign_detail(store: Any, campaign_id: str) -> Optional[dict]:
     """One group with its members (case facts, similarity and reasons), oldest membership first; None if unknown."""
     if not CAMPAIGN_ID_RE.match(campaign_id or ""):
         return None
-    group = await store._one("SELECT * FROM campaigns WHERE id = ?", (campaign_id,))
+    group = await store._one(f"SELECT g.* FROM campaigns g JOIN ({SCOPED_GROUPS}) s ON s.campaign_id = g.id "
+                             "WHERE g.id = ?", (campaign_id,))
     if not group:
         return None
     rows = await store._all(

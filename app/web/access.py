@@ -21,7 +21,7 @@ import binascii
 import hmac
 
 PUBLIC_PATHS = frozenset({"/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
-                          "/api/v1/honeypot"})
+                          "/api/v1/honeypot", "/sms/incoming", "/sms/status"})
 PUBLIC_PREFIXES = ("/voice/",)
 REALM = 'Basic realm="SCAM-BAIT case data", charset="UTF-8"'
 

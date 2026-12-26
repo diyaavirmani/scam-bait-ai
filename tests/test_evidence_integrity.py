@@ -340,7 +340,7 @@ async def test_text_beyond_the_record_limit_is_marked_truncated(env):
 
 
 # ---------- delivery (review P0 10) ----------
-@pytest.mark.parametrize("answer,outcome", [("ok", "sent"), ("http503", "failed"), ("network", "unknown")])
+@pytest.mark.parametrize("answer,outcome", [("ok", "accepted"), ("http503", "unknown"), ("rejected", "failed"), ("network", "unknown")])
 async def test_telegram_reply_records_what_telegram_said(env, answer, outcome):
     """The reviewer's experiment: HTTP 200 and HTTP 503 from Telegram left the same transcript. Now the stored
     reply carries the outcome and the exported transcript marks a reply that was not delivered."""
@@ -354,23 +354,26 @@ async def test_telegram_reply_records_what_telegram_said(env, answer, outcome):
             return httpx.Response(200, json={"ok": True, "result": True})
         if answer == "network":
             raise httpx.ConnectError("boom", request=request)
+        if answer == "rejected":
+            return httpx.Response(403, json={"ok": False, "error_code": 403})
         if answer == "http503":
             return httpx.Response(503, text="Service Unavailable")
         return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
 
     tg.set_api(TelegramAPI("123:fake", client=httpx.AsyncClient(transport=httpx.MockTransport(transport))))
     try:
-        await tg.process_update({"update_id": 1, "message": {"chat": {"id": 77}, "text": "Hello, who is this?"}})
+        await tg.process_update({"update_id": 1, "message": {"chat": {"id": 77, "type": "private"}, "text": "Hello, who is this?"}})
     finally:
         tg.set_api(None)
     case = await rt.store.get_or_create_case("telegram", "tg:77")
     persona = [m for m in await rt.store.list_messages(case["id"]) if m["role"] == "persona"]
     assert len(persona) == 1 and persona[0]["delivery"] == outcome
     ev = [e for e in await rt.store.events_for_case(case["id"]) if e.type == "message.delivery"]
-    assert [e.data["delivery"] for e in ev] == [outcome]
+    assert [e.data["delivery"] for e in ev] == ["submitted", outcome]
+    assert {e.data["message_id"] for e in ev} == {persona[0]["id"]}
     from app.web.export import build_pack
     transcript = (await build_pack(case["id"]))["transcript"]
-    if outcome == "sent":
+    if outcome == "accepted":
         assert "NOT DELIVERED" not in transcript and "delivery unknown" not in transcript
     elif outcome == "failed":
         assert "[NOT DELIVERED: the channel rejected this reply]" in transcript

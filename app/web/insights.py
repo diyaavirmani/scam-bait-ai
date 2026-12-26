@@ -5,7 +5,7 @@ GET /api/v1/insights/range?start=YYYY-MM-DD&end=YYYY-MM-DD (inclusive local date
 GET /api/v1/campaigns?start=YYYY-MM-DD&end=YYYY-MM-DD (both optional)
 GET /api/v1/campaigns/{campaign_id}
 
-Statistics take channel (call, telegram, api or all; default call) and include_synthetic (default false). Bad
+Statistics take channel (call, telegram, sms, api or all; default call) and include_synthetic (default false). Bad
 dates, months or channels answer 400. Every statistics response carries a "scope" note (app/stats.py) and every
 campaign response a "note" that a group is a lead, not proof.
 
