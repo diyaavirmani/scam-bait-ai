@@ -102,3 +102,60 @@ def test_quote_contributes_risk_only_not_an_attributed_payment():
 def test_concern_about_recovery_is_not_itself_a_confirmed_payment():
     signal = interpret("How can we recover the money?")
     assert signal.intent == Intent.RECOVERY and signal.kind == "help" and not signal.transaction
+
+
+@pytest.mark.parametrize("text", [
+    "Humein abhi aur call mat karna.",
+    "हमसे संपर्क मत कीजिए।",
+    "अब हमें कभी संदेश न भेजिए।",
+])
+def test_no_contact_can_refer_to_a_household(text):
+    assert termination(text) == "sender_stop"
+
+
+@pytest.mark.parametrize("text", [
+    "Please help!",
+    "Please advise us on blocking access.",
+    "Koi tip hogi? Ajnabi logon se kaise bachein?",
+    "ऑनलाइन सुरक्षा पर कुछ सलाह चाहिए।",
+])
+def test_unqualified_plea_or_request_for_protective_advice(text):
+    assert interpret(text).kind == "help"
+
+
+@pytest.mark.parametrize("text", [
+    "My other account was hacked yesterday.",
+    "I am locked out of my profile.",
+    "My documents are missing. My account was taken over.",
+    "मेरे सारे दस्तावेज गायब हो गए हैं।",
+])
+def test_nonfinancial_harm_does_not_establish_a_transfer(text):
+    signal = interpret(text)
+    assert signal.intent == Intent.RECOVERY and signal.transaction == "possible_harm"
+
+
+@pytest.mark.parametrize("text", [
+    "How do I retrieve my records and files?",
+    "Help us restore access to the mailbox.",
+    "Mujhe transaction dispute karni hai.",
+    "Please help retrieve our first instalment.",
+])
+def test_remedy_alone_does_not_invent_a_completed_loss(text):
+    signal = interpret(text)
+    assert signal.intent == Intent.RECOVERY and not signal.transaction and signal.kind == "help"
+
+
+@pytest.mark.parametrize("text", [
+    "Bank update: aapke card se naya debit hua hai.",
+    "Those savings were returned. My card is fine now.",
+    "The lesson today is about stolen accounts.",
+    "Your family account will be suspended.",
+    "If someone says my account was stolen, hang up.",
+])
+def test_alerts_and_speculation_do_not_supply_harm(text):
+    assert not interpret(text).transaction
+
+
+def test_inbound_mistaken_payment_is_not_an_outbound_loss():
+    previous = "Aapke account mein galti se paise chale gaye."
+    assert not interpret("Paise wapas karna please.", previous).kind
