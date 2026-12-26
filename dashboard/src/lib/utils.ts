@@ -100,8 +100,18 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 
 /** True when the sender wrote the value in a message; false for a model suggestion with no source (not evidence). */
-export function isGrounded(i: { grounded?: number | boolean }) {
+export function isGrounded(i: { grounded?: number | boolean; category?: string }) {
+  if (i.category === 'rejected' || i.category === 'unverified') return false;
   return i.grounded === undefined || i.grounded === true || i.grounded === 1;
+}
+
+/** Sort before limiting. SQLite ids break time ties. Missing timestamps follow dated items. */
+export function newestIntel<T extends { id?: number; first_seen?: string }>(items: readonly T[]): T[] {
+  const time = (stamp?: string) => {
+    const parsed = Date.parse(stamp || '');
+    return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY;
+  };
+  return [...items].sort((a, b) => time(b.first_seen) - time(a.first_seen) || (b.id ?? 0) - (a.id ?? 0));
 }
 
 // The legacy scam verdict covers both suspicion and confirmation. Never infer confirmation from it.

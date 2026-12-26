@@ -33,13 +33,15 @@ export default function App() {
     else window.history.pushState(null, '', next);
     setUrl(next);
   };
-  const openCase = (id: string, replace = false) => {
+  const openCase = (id: string, message?: number, replace = false) => {
     const next = new URL('/cases', url);
     if (path === '/cases') {
       next.search = url.search;
       next.hash = url.hash;
     }
     next.searchParams.set('case', id);
+    if (message != null) next.searchParams.set('message', String(message));
+    else next.searchParams.delete('message');
     navigate(next.href, replace);
   };
   const banner = (
@@ -59,13 +61,13 @@ export default function App() {
     </>
   );
   return (
-    <Layout path={path} navigate={target => { if (target !== path) navigate(target); }} connected={store.connected} banner={banner}>
+    <Layout path={path} navigate={target => { if (target !== path) navigate(target); }} connected={store.connected} systemStatus={store.systemStatus} banner={banner}>
       {path === '/' && <Overview store={store} />}
       {path === '/chats' && <LiveChats store={store} />}
       {path === '/calls' && <Calls store={store} />}
       {path === '/intel' && <Intelligence store={store} />}
       {path === '/networks' && <Networks store={store} openCase={openCase} />}
-      {path === '/cases' && <Cases store={store} selected={url.searchParams.get('case')} select={openCase} />}
+      {path === '/cases' && <Cases store={store} selected={url.searchParams.get('case')} message={url.searchParams.get('message')} select={openCase} />}
       {path === '/system' && <System store={store} />}
     </Layout>
   );

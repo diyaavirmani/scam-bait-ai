@@ -6,7 +6,7 @@ import { Panel } from './Layout';
 
 const NAME_KEY = 'scambait.reviewer';
 
-function savedName(): string {
+export function savedName(): string {
   try {
     return window.localStorage.getItem(NAME_KEY) || '';
   } catch {
@@ -32,18 +32,19 @@ const ACTIONS = [
 ];
 
 /** A person's decision on the case (POST /api/v1/cases/{id}/review). A human verdict beats later automatic ones. */
-export const ReviewPanel = ({ cd, busy, save }: { cd: CaseData; busy: boolean; save: Store['saveReview'] }) => {
+export const ReviewPanel = ({ cd, store }: { cd: CaseData; store: Store }) => {
+  const busy = store.busy(cd.case.id, 'review');
   const [note, setNote] = useState('');
   const [reviewer, setReviewer] = useState(savedName);
   const [error, setError] = useState('');
   const submit = async (decision: string) => {
     setError('');
     try {
-      await save(cd.case.id, { decision, note, reviewer });
+      await store.submit(cd.case.id, 'review', { decision, note, reviewer });
       saveName(reviewer);
       setNote('');
-    } catch (e: any) {
-      setError(String(e?.message || e));
+    } catch {
+      setError('Review not saved. Check the case and try again.');
     }
   };
   const latest = cd.reviews[cd.reviews.length - 1];
@@ -54,10 +55,10 @@ export const ReviewPanel = ({ cd, busy, save }: { cd: CaseData; busy: boolean; s
         and note. A confirmed or legitimate decision takes precedence over automatic checks.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-        <input disabled={busy} value={reviewer} onChange={(e) => setReviewer(e.target.value.slice(0, 80))} placeholder="Your name or initials"
-          className="px-3 py-2 rounded-lg border border-slate-200 text-sm" />
-        <input disabled={busy} value={note} onChange={(e) => setNote(e.target.value.slice(0, 2000))} placeholder="Note (why)"
-          className="px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+        <input disabled={busy} value={reviewer} onChange={(e) => setReviewer(e.target.value.slice(0, 80))} aria-label="Case reviewer" placeholder="Your name or initials"
+          className="min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+        <input disabled={busy} value={note} onChange={(e) => setNote(e.target.value.slice(0, 2000))} aria-label="Case review note" placeholder="Note (why)"
+          className="min-w-0 px-3 py-2 rounded-lg border border-slate-200 text-sm" />
       </div>
       <div className="flex flex-wrap gap-2 mb-2">
         {ACTIONS.map((a) => (
@@ -69,7 +70,7 @@ export const ReviewPanel = ({ cd, busy, save }: { cd: CaseData; busy: boolean; s
       {cd.reviews.length > 0 && (
         <div className="mt-3 space-y-1">
           {[...cd.reviews].reverse().map((r) => (
-            <p key={r.id} className="text-xs text-slate-600">
+            <p key={r.id} className="text-xs text-slate-600 break-words">
               <b>{REVIEW_LABEL[r.decision] || r.decision}</b>{r.reviewer ? ' by ' + r.reviewer : ''}, {formatDateTime(r.created_at)}
               {r.note ? ': ' + r.note : ''}
             </p>

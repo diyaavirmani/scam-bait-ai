@@ -1,5 +1,5 @@
 import { MessageSquare, ShieldAlert, User } from 'lucide-react';
-import { caseLabel, isLead, cn, deliveryNote, formatTime, seconds } from '../lib/utils';
+import { caseLabel, isLead, cn, deliveryNote, formatDateTime, formatTime, seconds } from '../lib/utils';
 import type { Msg } from '../lib/types';
 import { Empty } from './Layout';
 
@@ -22,18 +22,33 @@ const Tag = ({ text, tone, title }: { text: string; tone: string; title?: string
   <span title={title} className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tone}`}>{text}</span>
 );
 
-export const LiveFeed = ({ messages, limit = 10, empty }: { messages: FeedMsg[]; limit?: number; empty?: string }) => {
-  const shown = messages.slice(-limit);
+interface ReviewView {
+  selected: number | null;
+  highlight: boolean;
+  evidence: Set<number>;
+}
+export const LiveFeed = ({ messages, limit = 10, empty, review }: {
+  messages: FeedMsg[]; limit?: number; empty?: string; review?: ReviewView;
+}) => {
+  const shown = review ? messages : messages.slice(-limit);
   if (shown.length === 0) return <Empty text={empty || 'Waiting for the first message'} />;
   return (
     <div className="h-full w-full overflow-y-auto space-y-3 pr-2 pb-2 flex flex-col">
       {shown.map((msg) => {
         const isSender = msg.role === 'scammer';
         const isScammer = isSender && isLead(msg, 'confirmed');
-        const note = isSender ? null : deliveryNote(msg.delivery);
+        const imported = msg.provenance === 'imported';
+        const note = isSender || imported ? null : deliveryNote(msg.delivery);
+        const selected = review?.selected === msg.id;
+        const actor = isSender ? 'Sender' : review || imported ? 'Assistant' : 'Meena (persona)';
+        const when = imported && msg.source_timestamp ? formatDateTime(msg.source_timestamp)
+          : review ? formatDateTime(msg.ts) : formatTime(msg.ts);
         const cut = typeof msg.received_chars === 'number' && msg.received_chars > msg.text.length;
         return (
-          <div key={msg.case_id + msg.id} className={cn('flex gap-3 p-3 rounded-xl text-sm max-w-[90%]',
+          <div key={msg.case_id + msg.id} data-message-id={review ? msg.id : undefined}
+            aria-current={selected || undefined} tabIndex={review ? -1 : undefined}
+            className={cn('flex shrink-0 gap-3 p-3 rounded-xl text-sm max-w-[95%]',
+            selected && review?.highlight && 'ring-2 ring-inset ring-blue-600',
             isScammer ? 'bg-red-50 text-red-900 self-start mr-auto border border-red-100 shadow-sm'
               : isSender ? 'bg-white text-slate-800 self-start mr-auto border border-slate-200 shadow-sm'
                 : 'bg-blue-50 text-blue-900 self-end ml-auto border border-blue-100 shadow-sm',
@@ -45,13 +60,18 @@ export const LiveFeed = ({ messages, limit = 10, empty }: { messages: FeedMsg[];
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-xs mb-1 opacity-70 flex flex-wrap items-center gap-2">
-                <span>{isSender ? 'Sender' : 'Meena (persona)'}, {formatTime(msg.ts)}</span>
+                <span>{actor}, {imported && !msg.source_timestamp ? 'imported at ' : ''}{when}</span>
+                {imported && <Tag text="Imported" tone="bg-white text-slate-700" />}
+                {review && <span>#{msg.id}</span>}
+                {selected && <Tag text="Linked message" tone="bg-blue-700 text-white" />}
+                {review?.evidence.has(msg.id) && <Tag text="Evidence reference" tone="bg-slate-50 text-slate-700" />}
+                {review && !imported && !note && msg.delivery && <Tag text={msg.delivery} tone="bg-white text-slate-700" />}
                 {isSender && <Tag {...caseLabel(msg)} />}
-                {!isSender && <PersonaBadge meta={msg.meta} />}
+                {!isSender && !imported && <PersonaBadge meta={msg.meta} />}
                 {note && <Tag text={note.text} tone={note.tone} title="Delivery outcome reported by the channel" />}
                 {cut && <Tag text={`stored ${msg.text.length} of ${msg.received_chars} characters`} tone="bg-yellow-50 text-yellow-800 border-yellow-200" />}
               </p>
-              <p className="leading-relaxed text-slate-700 break-words">{msg.text}</p>
+              <p className="leading-relaxed text-slate-700 break-words whitespace-pre-wrap">{msg.text}</p>
             </div>
           </div>
         );

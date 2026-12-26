@@ -3,7 +3,7 @@ import type { Store } from '../lib/store';
 import { KIND_LABEL, formatDateTime, mask } from '../lib/utils';
 import { Empty, Notice, PageHeader, Panel } from '../components/Layout';
 
-export const Networks = ({ store, openCase }: { store: Store; openCase: (id: string) => void }) => {
+export const Networks = ({ store, openCase }: { store: Store; openCase: (id: string, message?: number) => void }) => {
   const { networks, networkStatus: status, networkRefreshed: refreshed } = store;
   const ready = status === 'ready';
   const pending = status === 'loading' || status === 'retrying';
@@ -22,7 +22,7 @@ export const Networks = ({ store, openCase }: { store: Store; openCase: (id: str
       <div className="mb-4 flex gap-3 items-center text-sm text-slate-600" role="status">
         {refreshed && <span>Last refreshed {formatDateTime(refreshed)}</span>}
         {pending
-          ? <span>{status === 'retrying' ? 'Retrying...' : refreshed ? 'Refreshing...' : 'Loading network leads...'}</span>
+          ? <span>{status === 'retrying' ? 'Retrying...' : refreshed ? 'Refreshing... Previous leads may be outdated.' : 'Loading network leads...'}</span>
           : <button className="underline font-semibold text-blue-700" onClick={() => store.loadNetworks()}>{ready ? 'Refresh' : 'Retry'}</button>}
       </div>
       {ready && networks.length === 0 && <Panel><Empty text="No shared identifiers between eligible cases yet" /></Panel>}
@@ -42,16 +42,16 @@ export const Networks = ({ store, openCase }: { store: Store; openCase: (id: str
               <div className="space-y-2 mb-4">
                 {n.shared.map((s) => (
                   <div key={s.field + s.value} className="text-sm p-2 rounded-lg bg-slate-50 border border-slate-100">
-                    <div className="flex justify-between gap-2">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-xs font-bold uppercase text-slate-400">{KIND_LABEL[s.field] || s.field}</span>
-                      <span className="font-mono">{mask(s.value)}</span>
+                      <span className="font-mono break-all">{mask(s.value)}</span>
                       <span className="text-xs text-slate-500">{s.case_count} cases</span>
                     </div>
                     {s.evidence && s.evidence.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1 text-[11px] text-slate-500">
                         <span>written in:</span>
                         {s.evidence.map((e) => (
-                          <button key={e.case_id + (e.message_id ?? '')} onClick={() => openCase(e.case_id)} className="font-mono underline hover:text-blue-700">
+                          <button key={e.case_id + (e.message_id ?? '')} onClick={() => openCase(e.case_id, e.message_id ?? undefined)} className="font-mono underline hover:text-blue-700">
                             {e.case_id}{e.message_id != null ? ' message ' + e.message_id : ''}
                           </button>
                         ))}

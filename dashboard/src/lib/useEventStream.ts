@@ -3,7 +3,7 @@ import type { Ev } from './types';
 
 export const EVENT_TYPES = [
   'message.received', 'persona.reply', 'scam.detected', 'intel.extracted', 'case.summary', 'transcript.partial',
-  'transcript.final', 'call.status', 'metrics.speed', 'ratelimit.status', 'task.retrying', 'network.updated',
+  'transcript.final', 'transcript.committed', 'call.status', 'metrics.speed', 'ratelimit.status', 'task.retrying', 'network.updated', 'network.invalidated',
   'message.delivery', 'case.reviewed', 'evidence.reviewed', 'case.state', 'interaction.classified', 'persona.playback',
 ];
 

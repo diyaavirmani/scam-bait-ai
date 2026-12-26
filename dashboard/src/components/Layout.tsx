@@ -1,4 +1,5 @@
 import React from 'react';
+import type { SystemStatus } from '../lib/health';
 import { LayoutDashboard, MessagesSquare, PhoneCall, ShieldAlert, Network, FolderArchive, Cpu } from 'lucide-react';
 
 export const NAV = [
@@ -16,24 +17,25 @@ interface LayoutProps {
   path: string;
   navigate: (path: string) => void;
   connected: boolean;
+  systemStatus: SystemStatus;
   banner?: React.ReactNode;
 }
 
-export const Layout = ({ children, path, navigate, connected, banner }: LayoutProps) => (
-  <div className="flex h-screen bg-slate-50 overflow-hidden">
-    <aside className="w-64 bg-white border-r border-slate-200 flex flex-col z-10 shadow-sm shrink-0">
-      <div className="p-6 border-b border-slate-100 flex items-center gap-3">
+export const Layout = ({ children, path, navigate, systemStatus, banner }: LayoutProps) => (
+  <div className="flex flex-col lg:flex-row h-screen bg-slate-50 overflow-hidden">
+    <aside className="lg:w-64 bg-white border-r border-slate-200 flex flex-col z-10 shadow-sm shrink-0">
+      <div className="hidden lg:flex p-6 border-b border-slate-100 items-center gap-3">
         <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white">
           <ShieldAlert size={18} />
         </div>
         <h1 className="font-bold text-slate-800 tracking-tight">ScamBait AI</h1>
       </div>
-      <nav className="flex-1 p-4 space-y-1">
+      <nav className="flex flex-wrap gap-1 lg:block lg:flex-1 p-2 lg:p-4 lg:space-y-1">
         {NAV.map((item) => (
           <button
             key={item.path}
             onClick={() => navigate(item.path)}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+            className={`lg:w-full flex items-center gap-1 lg:gap-3 px-2 lg:px-4 py-2 lg:py-3 rounded-lg text-xs lg:text-sm font-medium transition-colors ${
               path === item.path ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
@@ -42,37 +44,43 @@ export const Layout = ({ children, path, navigate, connected, banner }: LayoutPr
           </button>
         ))}
       </nav>
-      <div className="p-4 border-t border-slate-100">
-        <StatusPill connected={connected} />
+      <div className="flex items-center justify-between px-3 py-2 lg:p-4 border-t border-slate-100">
+        <span className="lg:hidden font-bold text-sm text-slate-800">ScamBait AI</span>
+        <StatusPill status={systemStatus} />
       </div>
     </aside>
-    <main className="flex-1 overflow-y-auto bg-slate-50 relative">
-      <div className="max-w-7xl mx-auto p-8">{banner}{children}</div>
+    <main className="flex-1 min-w-0 overflow-y-auto bg-slate-50 relative">
+      <div className="max-w-7xl mx-auto p-3 lg:p-8">{banner}{children}</div>
     </main>
   </div>
 );
 
-export const StatusPill = ({ connected }: { connected: boolean }) => (
-  <div className={`px-3 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-2 ${connected ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
-    <span className={`w-2 h-2 rounded-full ${connected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-    {connected ? 'System Online' : 'Offline'}
+const STATUS_TONE: Record<SystemStatus, string> = {
+  Checking: 'bg-blue-50 text-blue-700 border-blue-200', Unknown: 'bg-slate-50 text-slate-700 border-slate-200',
+  Operational: 'bg-green-50 text-green-700 border-green-200', Degraded: 'bg-yellow-50 text-yellow-800 border-yellow-200',
+  Offline: 'bg-red-50 text-red-700 border-red-200',
+};
+
+const StatusPill = ({ status }: { status: SystemStatus }) => (
+  <div role="status" className={`px-3 py-1.5 rounded-full text-xs font-semibold border inline-flex items-center gap-2 ${STATUS_TONE[status]}`}>
+    <span className="w-2 h-2 rounded-full bg-current" />
+    System {status}
   </div>
 );
 
-export const PageHeader = ({ title, subtitle, connected }: { title: string; subtitle: string; connected: boolean }) => (
+export const PageHeader = ({ title, subtitle }: { title: string; subtitle: string; connected: boolean }) => (
   <div className="flex justify-between items-center bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
     <div>
       <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{title}</h1>
       <p className="text-slate-500 text-sm mt-1">{subtitle}</p>
     </div>
-    <StatusPill connected={connected} />
   </div>
 );
 
 export const Panel = ({ title, right, children, className = '' }: { title?: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) => (
-  <div className={`bg-white rounded-xl shadow-sm border border-slate-200 p-6 ${className}`}>
+  <div className={`min-w-0 bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 ${className}`}>
     {title && (
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex flex-wrap gap-2 justify-between items-center mb-4">
         <h3 className="text-lg font-bold text-slate-800">{title}</h3>
         {right}
       </div>

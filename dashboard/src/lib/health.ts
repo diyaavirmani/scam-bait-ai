@@ -1,0 +1,25 @@
+import type { Health } from './types';
+
+export type SystemStatus = 'Checking' | 'Operational' | 'Degraded' | 'Offline' | 'Unknown';
+export type ProviderState = 'not_checked' | 'not_configured' | 'healthy' | 'unavailable' | 'stale';
+export interface Provider {
+  state: ProviderState;
+  last_success?: string;
+  last_failure?: string;
+  last_failure_category?: string;
+  last_latency_ms?: number;
+  fallback_used?: boolean;
+  operation?: string;
+  decisions_state?: ProviderState;
+}
+export interface Providers { openai: Provider; cerebras: Provider; }
+
+export function aggregateHealth(health: Health, connected: boolean): SystemStatus {
+  if (health.checks.database === false) return 'Offline';
+  const { cerebras, openai } = health.providers || {};
+  if (!connected || [cerebras, openai].some(p => p?.state === 'unavailable' || p?.state === 'not_configured')
+      || openai?.decisions_state === 'unavailable') return 'Degraded';
+  if (!cerebras || !openai || [cerebras, openai].some(p => p.state !== 'healthy')) return 'Unknown';
+  if (health.status === 'degraded' || health.checks.models?.ok === false) return 'Degraded';
+  return health.status === 'ok' && health.checks.database ? 'Operational' : 'Unknown';
+}

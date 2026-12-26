@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { sortedRows, useCaseDetail, type DetailState, type Store } from '../lib/store';
-import type { Case, CaseData } from '../lib/types';
+import type { Case, CaseData, Health } from '../lib/types';
 import { assessment, caseLabel, reportState, rollingSummary, deciderLabel, detections, formatTime, pct, personaMeta, seconds } from '../lib/utils';
 import { Empty, Notice, PageHeader, Panel } from '../components/Layout';
 import { LiveFeed } from '../components/LiveFeed';
@@ -46,18 +46,21 @@ export const LoadMore = ({ store }: { store: Store }) => {
   );
 };
 
-export const DetectionPanel = ({ cd }: { cd: CaseData }) => {
-  const rows = detections(cd);
-  const decisionsDown = rows.some((e) => e.data?.decisions_available === false);
+export const DetectionPanel = ({ cd, health }: { cd: CaseData; health: Health | null }) => {
+  const rows = detections(cd).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+  const provider = health?.providers?.openai;
+  const decisionsDown = provider?.decisions_state === 'unavailable'
+    || (!provider?.decisions_state && provider?.state === 'unavailable' && !health?.checks.decisions?.available);
   return (
     <Panel title="Detection (model opinions)" right={decisionsDown ? <span className="text-xs font-semibold px-2 py-1 rounded bg-yellow-50 text-yellow-700 border border-yellow-200">Decisions unavailable</span> : undefined}>
       {rows.length === 0 ? <Empty text="No verdict yet" /> : (
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {rows.slice(-8).map((e, i) => (
-            <div key={(e.id ?? i) + ''} className="grid grid-cols-12 gap-2 items-center text-sm p-2 rounded-lg bg-slate-50 border border-slate-100">
+            <div key={(e.id ?? i) + ''} className="grid grid-cols-6 gap-2 items-center break-words text-xs p-2 rounded-lg bg-slate-50 border border-slate-100">
               <span className="col-span-2 text-xs font-bold uppercase text-slate-500">{e.data.recheck ? 'recheck' : e.data.stage}</span>
               <span className="col-span-3">qwen <b>{pct(e.data.p_cerebras)}</b></span>
-              <span className="col-span-3">Decisions <b>{pct(e.data.p_decisions)}</b></span>
+              <span className="col-span-3">Decisions {e.data.decisions_available === false
+                ? <span className="text-slate-600">Unavailable at detection</span> : <b>{pct(e.data.p_decisions)}</b>}</span>
               <span className={`col-span-2 font-bold ${e.data.verdict === 'scam' ? 'text-red-600' : e.data.verdict === 'not_scam' ? 'text-green-600' : 'text-slate-500'}`}>{e.data.verdict}</span>
               <span className="col-span-2 text-[11px] text-slate-500">{deciderLabel(e.data.decided_by)}</span>
             </div>
@@ -76,7 +79,7 @@ export const SpeedPanel = ({ store }: { store: Store }) => {
       {steps.length === 0 ? <Empty text="No model calls yet" /> : (
         <div className="space-y-2">
           {steps.map((s: any) => (
-            <div key={s.step} className="flex justify-between text-sm p-2 rounded-lg bg-slate-50 border border-slate-100">
+            <div key={s.step} className="flex flex-wrap justify-between text-sm p-2 rounded-lg bg-slate-50 border border-slate-100">
               <span className="font-semibold text-slate-700">{s.step}</span>
               <span className="text-slate-500">{s.provider === 'openai' ? 'OpenAI' : 'Cerebras'} {s.model}</span>
               <span className="font-mono">{seconds(s.ms)}{typeof s.tokens_per_s === 'number' ? ', ' + Math.round(s.tokens_per_s) + ' tok/s' : ''}</span>
@@ -131,8 +134,8 @@ export const LiveChats = ({ store }: { store: Store }) => {
                 <ModeNote c={cd.case} />
                 <div className="flex-1 overflow-hidden"><LiveFeed messages={cd.messages.map((m) => ({ ...m, fraud_assessment: cd.case.fraud_assessment, victim_report: cd.case.victim_report, verdict: cd.case.verdict, meta: meta[m.id] }))} limit={200} /></div>
               </Panel>
-              <div className="col-span-12 lg:col-span-4 space-y-6">
-                <DetectionPanel cd={cd} />
+              <div className="col-span-12 lg:col-span-4 space-y-6 min-w-0">
+                <DetectionPanel cd={cd} health={store.health} />
                 {reportState(cd).status === 'not_generated' && state !== 'loading'
                   ? <Panel title="Rolling Summary"><p className="text-sm text-slate-600">{rollingSummary(cd) || 'No summary yet'}</p></Panel>
                   : <ReportPanel cd={cd} checking={state === 'loading'} />}

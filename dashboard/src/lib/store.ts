@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Case, CaseData, Ev, Health, Intel, Msg, Review, Snapshot } from './types';
 import { useEventStream } from './useEventStream';
+import { useHealth } from './useHealth';
 import { useNetworks } from './useNetworks';
 import { isLead } from './utils';
 
@@ -12,6 +13,13 @@ import { isLead } from './utils';
  */
 export type DetailState = 'loading' | 'error';
 
+type PostBody = Pick<Review, 'decision' | 'note' | 'reviewer'>;
+interface CaseActions {
+  review: PostBody;
+  'evidence/review': PostBody & Pick<Intel, 'kind' | 'value'>;
+  'report/regenerate': { revision?: string };
+  finish: undefined;
+}
 export interface Store extends ReturnType<typeof useNetworks> {
   snapshot: Snapshot | null;
   rows: Record<string, Case>;
@@ -25,8 +33,9 @@ export interface Store extends ReturnType<typeof useNetworks> {
   loadingMore: boolean;
   loadError: string;
   retry: () => void;
-  reviewing: Record<string, boolean>;
-  saveReview: (id: string, body: Pick<Review, 'decision' | 'note' | 'reviewer'>) => Promise<void>;
+  busy: (id: string, action: keyof CaseActions) => boolean;
+  submit: <K extends keyof CaseActions>(id: string, action: K, body: CaseActions[K]) => Promise<void>;
+  systemStatus: import('./health').SystemStatus;
   health: Health | null;
   speed: Record<string, any>;
   ratelimit: Record<string, any>;
@@ -40,9 +49,9 @@ const PAGE = 100;
 const FEED_KEEP = 200;
 const REFRESH_AFTER_MS = 4000;
 const REFRESH_ON = new Set(['message.received', 'persona.reply', 'scam.detected', 'intel.extracted', 'case.summary',
-  'message.delivery', 'call.status', 'case.reviewed', 'case.state', 'evidence.reviewed']);
+  'message.delivery', 'call.status', 'case.reviewed', 'case.state', 'evidence.reviewed', 'transcript.committed']);
 const DETAIL_ON = new Set(['message.received', 'persona.reply', 'intel.extracted', 'case.state', 'case.reviewed',
-  'case.summary', 'evidence.reviewed']);
+  'case.summary', 'evidence.reviewed', 'transcript.committed']);
 
 /** A case.state event carries the committed snapshot and its revision. An event at or below the revision already
  * shown (a replay after reconnecting, or a late delivery) never brings back older state. Detector opinions
@@ -53,7 +62,8 @@ function applyState(c: Case, d: any): Case {
   const s = d.state || {};
   if (rev === null || rev <= (c.decision_revision ?? -1)) return c;
   return {
-    ...c, decision_revision: rev, verdict: s.verdict ?? c.verdict, status: s.status ?? c.status,
+    ...c, completion_reason: s.completion_reason ?? c.completion_reason,
+    completed_at: s.completed_at ?? c.completed_at, decision_revision: rev, verdict: s.verdict ?? c.verdict, status: s.status ?? c.status,
     fraud_assessment: s.fraud ?? c.fraud_assessment, conversation_mode: s.mode ?? c.conversation_mode,
     interaction_type: s.interaction ?? c.interaction_type, scam_type: s.scam_type ?? c.scam_type,
     assistance_kind: s.assistance_kind ?? c.assistance_kind,
@@ -68,11 +78,21 @@ async function getJSON(url: string, signal?: AbortSignal) {
 }
 
 function toCaseData(d: any): CaseData {
-  return { report_state: d.report_state, case: { ...d.case, turns: d.turns }, messages: d.messages || [], intel: d.intel || [], events: d.events || [], evidence: d.evidence || [], reviews: d.reviews || [], partial: {} };
+  return {
+    report_state: d.report_state, case: { ...d.case, turns: d.turns }, messages: d.messages || [],
+    intel: d.intel || [], events: d.events || [], evidence: d.evidence || [], reviews: d.reviews || [],
+    evidence_records: d.evidence_records, item_reviews: d.item_reviews, partial: {},
+  };
 }
 
 function sameIntel(a: Intel, kind: string, value: string) {
   return a.kind === kind && a.value === value;
+}
+
+function eventIntel(id: string, d: any, ts: string): Intel {
+  return { id: d.intel_id ?? d.id, case_id: id, kind: d.kind, value: d.value, message_id: d.message_id,
+    first_seen: d.first_seen ?? ts, source: d.source, grounded: d.grounded ?? 1, role: d.role,
+    category: d.category, review: d.review };
 }
 
 function addIntel(list: Intel[], item: Intel): Intel[] {
@@ -92,9 +112,8 @@ export function useStore(): Store {
   const [detailState, setDetailState] = useState<Record<string, DetailState>>({});
   const network = useNetworks();
   const { loadNetworks, invalidateNetworks } = network;
-  const [reviewing, setReviewing] = useState<Record<string, boolean>>({});
-  const pendingReviews = useRef(new Set<string>());
-  const [health, setHealth] = useState<Health | null>(null);
+  const active = useRef(new Set<string>());
+  const [actions, setActions] = useState(new Set<string>());
   const [speed, setSpeed] = useState<Record<string, any>>({});
   const [ratelimit, setRatelimit] = useState<Record<string, any>>({});
   const [loaded, setLoaded] = useState(false);
@@ -187,6 +206,7 @@ export function useStore(): Store {
         if ((existing?.case.decision_revision ?? -1) > (cd.case.decision_revision ?? -1)) return prev;
         return { ...prev, [id]: { ...cd, partial: existing?.partial || {} } };
       });
+      setIntelByCase(prev => ({ ...prev, [id]: cd.intel }));
       setRows(prev => {
         const row = prev[id];
         if (!row || (row.decision_revision ?? -1) > (cd.case.decision_revision ?? -1)) return prev;
@@ -216,41 +236,41 @@ export function useStore(): Store {
     }, 100));
   }, [loadDetail]);
 
-  // Drafts live in a keyed panel. Only pending case IDs survive a navigation, never the notes.
-  const saveReview: Store['saveReview'] = async (id, body) => {
-    if (pendingReviews.current.has(id)) throw new Error('A review is already pending.');
-    pendingReviews.current.add(id);
-    setReviewing(prev => ({ ...prev, [id]: true }));
+  // Keep pending requests tied to a case even when the reviewer switches pages. Drafts
+  // stay inside keyed forms. The server snapshot, not response arrival order, wins.
+  const busy: Store['busy'] = (id, action) => actions.has(id + '/' + action);
+  const submit: Store['submit'] = async (id, action, body) => {
+    const key = id + '/' + action;
+    if (active.current.has(key)) return;
+    active.current.add(key);
+    setActions(new Set(active.current));
     try {
-      const r = await fetch('/api/v1/cases/' + id + '/review', {
+      const r = await fetch('/api/v1/cases/' + key, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
-      if (!r.ok) throw new Error('Review not saved (' + r.status + ')');
+      if (!r.ok) throw new Error('Action failed');
+      if (action !== 'report/regenerate') invalidateNetworks();
+    } finally {
+      // A lost HTTP response may still have committed the action.
       invalidateDetail(id);
       refresh();
-      invalidateNetworks();
-    } finally {
-      pendingReviews.current.delete(id);
-      setReviewing(prev => ({ ...prev, [id]: false }));
+      active.current.delete(key);
+      setActions(new Set(active.current));
     }
   };
-
-  const refreshHealth = useCallback(async () => {
-    try {
-      const r = await fetch('/health');
-      setHealth(await r.json());
-    } catch {
-      setHealth(null);
-    }
-  }, []);
 
   const apply = useCallback((ev: Ev) => {
     if (ev.type === 'metrics.speed') setSpeed((s) => ({ ...s, [ev.data.step]: { ...ev.data, ts: ev.ts } }));
     if (ev.type === 'ratelimit.status') setRatelimit((s) => ({ ...s, [ev.data.model]: ev.data }));
+    if (ev.type === 'network.invalidated') {
+      invalidateNetworks();
+      return;
+    }
     if (ev.type === 'network.updated') {
       invalidateNetworks();
       setFlashNetwork(ev.data.network_id);
       window.setTimeout(() => setFlashNetwork(null), 3000);
+      return;
     }
     const id = ev.case_id;
     if (!id) return;
@@ -260,9 +280,10 @@ export function useStore(): Store {
       // The server knows which report revision is current, including late completions and failed retries.
       invalidateDetail(id);
     }
-    if (ev.type === 'case.reviewed' || ev.type === 'evidence.reviewed'
+    if (ev.type === 'case.reviewed' || ev.type === 'evidence.reviewed' || ev.type === 'intel.extracted'
         || (ev.type === 'case.state' && (d.dimension === 'fraud' || d.state?.victim))) invalidateNetworks();
 
+    const assistant = ev.type === 'persona.reply' || d.role === 'persona';
     // rows: verdict and status changes show at once; new cases arrive with the next refresh
     setRows((prev) => {
       const row = prev[id];
@@ -272,7 +293,7 @@ export function useStore(): Store {
       if (ev.type === 'case.summary') {
         next = { ...next, summary: d.summary || next.summary, status: next.decision_revision ? next.status : d.status || next.status };
       }
-      if (ev.type === 'message.received') next = { ...next, turns: (next.turns || 0) + 1 };
+      if (ev.type === 'message.received' && !assistant) next = { ...next, turns: (next.turns || 0) + 1 };
       if (ev.type === 'persona.reply' && d.mode === 'guidance' && !d.loss_claim_disputed) next = { ...next, victim_report: 1 };
       if (ev.type === 'case.reviewed') next = { ...next, review_status: d.decision };
       return { ...prev, [id]: next };
@@ -280,7 +301,7 @@ export function useStore(): Store {
 
     if ((ev.type === 'message.received' || ev.type === 'persona.reply') && d.message_id != null) {
       const msg: Msg = {
-        id: d.message_id, case_id: id, role: ev.type === 'persona.reply' ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
+        id: d.message_id, case_id: id, role: assistant ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
         delivery: ev.type === 'persona.reply' ? 'pending' : '',
       };
       setFeed((f) => (f.some((m) => m.id === msg.id) ? f : [...f, msg].slice(-FEED_KEEP)));
@@ -290,8 +311,7 @@ export function useStore(): Store {
       setFeed((f) => f.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m)));
     }
     if (ev.type === 'intel.extracted') {
-      const item: Intel = { case_id: id, kind: d.kind, value: d.value, message_id: d.message_id, first_seen: ev.ts,
-        source: d.source, grounded: d.grounded === false ? 0 : 1, role: d.role };
+      const item = eventIntel(id, d, ev.ts);
       setIntelByCase((prev) => (prev[id] ? { ...prev, [id]: addIntel(prev[id], item) } : prev));
     }
 
@@ -304,7 +324,7 @@ export function useStore(): Store {
       if ((ev.type === 'message.received' || ev.type === 'persona.reply') && d.message_id != null
           && !cd.messages.some((m) => m.id === d.message_id)) {
         next.messages = [...cd.messages, {
-          id: d.message_id, case_id: id, role: ev.type === 'persona.reply' ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
+          id: d.message_id, case_id: id, role: assistant ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
           delivery: ev.type === 'persona.reply' ? 'pending' : '',
         }];
       }
@@ -312,8 +332,7 @@ export function useStore(): Store {
         next.messages = cd.messages.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m));
       }
       if (ev.type === 'intel.extracted') {
-        next.intel = addIntel(cd.intel, { case_id: id, kind: d.kind, value: d.value, message_id: d.message_id,
-          first_seen: ev.ts, source: d.source, grounded: d.grounded === false ? 0 : 1, role: d.role });
+        next.intel = addIntel(cd.intel, eventIntel(id, d, ev.ts));
       }
       if (ev.type === 'case.state') next.case = applyState(next.case, d);
       if (ev.type === 'case.summary') {
@@ -342,6 +361,17 @@ export function useStore(): Store {
   }, [apply]);
 
   const connected = useEventStream(onEvent);
+  const { health, refreshHealth, systemStatus } = useHealth(connected);
+  const wasConnected = useRef(false);
+  useEffect(() => {
+    if (!connected) return;
+    // A replacement EventSource may not have the previous Last-Event-ID.
+    if (wasConnected.current) {
+      refresh();
+      invalidateNetworks();
+    }
+    wasConnected.current = true;
+  }, [connected, refresh, invalidateNetworks]);
 
   useEffect(() => {
     let cancelled = false;
@@ -350,7 +380,6 @@ export function useStore(): Store {
       if (cancelled) return;
       // Slow optional endpoints must not delay case updates or network invalidations.
       loadNetworks();
-      refreshHealth();
       ready.current = true;
       setLoaded(true);
       const buffered = pending.current;
@@ -363,7 +392,7 @@ export function useStore(): Store {
       detailTimers.current.clear();
       if (refreshTimer.current !== undefined) window.clearTimeout(refreshTimer.current);
     };
-  }, [apply, refresh, loadNetworks, refreshHealth]);
+  }, [apply, refresh, loadNetworks]);
 
   // A just-reviewed case may have left an older network. Hide those leads until refreshed.
   const eligible = network.networks.filter(n => n.case_ids.every(id => !rows[id] || isLead(rows[id])));
@@ -371,13 +400,22 @@ export function useStore(): Store {
   return {
     snapshot, rows, intelByCase, feed, scammerTimes, details, detailState, loadDetail, loadMore, loadingMore, loadError,
     ...network, networks: eligible, networkStatus: superseded ? 'error' : network.networkStatus,
-    retry: refresh, reviewing, saveReview, health, speed, ratelimit, connected, loaded, flashNetwork, refreshHealth,
+    retry: refresh, busy, submit, health, systemStatus, speed, ratelimit, connected, loaded, flashNetwork, refreshHealth,
   };
 }
 
 /** The full record of one case, loaded when a page shows it. */
 export function useCaseDetail(store: Store, id: string | null | undefined) {
   const { loadDetail } = store;
+  // A membership change in a different case can invalidate this case's report.
+  const related = store.networks.find(n => id && n.case_ids.includes(id));
+  const membership = JSON.stringify(related || null);
+  const previous = useRef<{ id: string; membership: string }>();
+  useEffect(() => {
+    if (!id || store.networkStatus !== 'ready') return;
+    if (previous.current?.id === id && previous.current.membership !== membership) loadDetail(id, true);
+    previous.current = { id, membership };
+  }, [id, membership, store.networkStatus, loadDetail]);
   useEffect(() => {
     if (id) loadDetail(id);
   }, [id, loadDetail]);

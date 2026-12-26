@@ -21,7 +21,7 @@ export const Calls = ({ store }: { store: Store }) => {
         <DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} />
       ) : cd && (
         <div className="flex flex-col lg:flex-row gap-6">
-          <div className="flex-1 flex flex-col gap-6">
+          <div className="flex-1 min-w-0 flex flex-col gap-6">
             <div className="bg-gradient-to-br from-charcoal to-black rounded-[32px] p-8 text-white shadow-lg relative overflow-hidden flex flex-col items-center justify-center min-h-[300px]">
               <div className="w-24 h-24 bg-white/10 rounded-full mb-6 flex items-center justify-center border border-white/10 relative">
                 <PhoneCall size={32} />
@@ -29,7 +29,7 @@ export const Calls = ({ store }: { store: Store }) => {
               </div>
               <h2 className="text-2xl font-bold mb-2">{statusEv?.data?.from_masked || 'Caller'}</h2>
               <p className="text-gray-400">Status: {statusEv?.data?.status || 'unknown'}{statusEv ? ', ' + formatTime(statusEv.ts) : ''}</p>
-              <p className="text-gray-500 text-xs font-mono mt-2">{statusEv?.data?.call_sid || cd.case.external_id}</p>
+              <p className="text-gray-500 text-xs font-mono break-all mt-2">{statusEv?.data?.call_sid || cd.case.external_id}</p>
             </div>
             <Panel title="Calls">
               <div className="space-y-2">
@@ -58,7 +58,7 @@ export const Calls = ({ store }: { store: Store }) => {
                 </div>
               )}
             </Panel>
-            <DetectionPanel cd={cd} />
+            <DetectionPanel cd={cd} health={store.health} />
             <Panel title="Extracted Intel"><IntelCard items={cd.intel} /></Panel>
             <ReportPanel cd={cd} title="End-of-Call Report" checking={state === 'loading'} />
           </div>

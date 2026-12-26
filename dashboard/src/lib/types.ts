@@ -11,6 +11,9 @@ export interface Case {
   channel: string;
   external_id: string;
   status: string;
+  completion_reason?: string;
+  completed_at?: string;
+  imported?: number | boolean;
   scam_type: string;
   verdict: string;
   summary: string;
@@ -35,6 +38,8 @@ export interface Msg extends Partial<Assessment> {
   id: number;
   case_id: string;
   role: 'scammer' | 'persona';
+  provenance?: string;
+  source_timestamp?: string | null;
   text: string;
   ts: string;
   /** persona replies: pending, sent, failed, unknown, returned (API) or spoken (call) */
@@ -43,6 +48,9 @@ export interface Msg extends Partial<Assessment> {
   received_chars?: number;
 }
 export interface Intel extends Partial<Assessment> {
+  id?: number;
+  category?: string;
+  review?: EvidenceDecision | null;
   case_id?: string;
   kind: string;
   value: string;
@@ -55,17 +63,40 @@ export interface Intel extends Partial<Assessment> {
 }
 export interface Evidence { kind: string; path: string; sha256: string; created_at: string; }
 export interface Review { id: number; case_id: string; decision: string; note: string; reviewer: string; created_at: string; }
+export type EvidenceDecision = Pick<Review, 'decision' | 'note' | 'reviewer' | 'created_at'>;
+export interface ItemReview extends Review { kind: string; norm: string; }
+export interface EvidenceRecord {
+  kind: string;
+  value: string;
+  norm: string;
+  category: string;
+  basis: string;
+  grounded: boolean;
+  method?: string;
+  role?: string;
+  reported_by: string[];
+  sources: { case_id: string; message_id: number }[];
+  review?: EvidenceDecision | null;
+  intel_ids: number[];
+  reason?: string;
+  first_seen?: string;
+}
+export interface Report {
+  version?: number; generated_by?: string; summary: string; modus_operandi?: string; key_points?: string[];
+  identifiers_removed?: number; risk?: string; recommended_action?: string;
+}
 export interface ReportState {
   status: 'not_generated' | 'generating' | 'available' | 'outdated' | 'failed';
-  report: {
-    version?: number; generated_by?: string; summary: string; modus_operandi?: string; key_points?: string[];
-    identifiers_removed?: number; risk?: string; recommended_action?: string;
-  } | null;
+  report: Report | null;
+  revision?: string;
+  versions?: { report: Report; generated_at?: string }[];
   generated_at?: string | null;
   error?: string | null;
 }
 export interface CaseData {
   report_state?: ReportState;
+  evidence_records?: EvidenceRecord[];
+  item_reviews?: ItemReview[];
   case: Case;
   messages: Msg[];
   intel: Intel[];
@@ -121,6 +152,9 @@ export interface Snapshot {
   scammer_times: string[];
 }
 export interface Health {
+  providers?: import('./health').Providers;
+  channels?: { telegram: boolean; voice: boolean };
+  health_freshness_seconds?: number;
   status: string;
   checks: {
     database: boolean;

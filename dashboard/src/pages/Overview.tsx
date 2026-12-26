@@ -31,8 +31,7 @@ export const Overview = ({ store }: { store: Store }) => {
   // identifiers the sender wrote in confirmed scam cases; model-only suggestions are on the Intelligence page
   const intel = useMemo(() => Object.entries(store.intelByCase)
     .filter(([id]) => store.rows[id] && isLead(store.rows[id], 'confirmed'))
-    .flatMap(([, list]) => list.filter(isGrounded))
-    .sort((a, b) => (a.first_seen || '').localeCompare(b.first_seen || '')), [store.intelByCase, store.rows]);
+    .flatMap(([, list]) => list.filter(isGrounded)), [store.intelByCase, store.rows]);
 
   return (
     <div className="space-y-6">
