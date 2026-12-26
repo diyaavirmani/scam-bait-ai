@@ -43,7 +43,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from app.domain import assessment
-from app.report.state import load_state
+from app.report.state import load_state, snapshot
 from app.evidence import CATEGORIES, HASH_NOTE, check_amounts
 from app.evidence import is_suspect_case as _suspect_rule
 from app.web.api import case_events, intel_with_source, load_case
@@ -67,7 +67,9 @@ CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist
                + ["intel_kind", "intel_value", "intel_source", "intel_first_seen_ist", "intel_source_message",
                   "network_id", "intel_support", "intel_role", "human_review",
                   "evidence_category", "evidence_method", "evidence_reference", "evidence_history",
-                  "evidence_note", "fraud_assessment", "provisional", "report_status"])
+                  "evidence_note", "fraud_assessment", "provisional", "report_status",
+                  "package_id", "report_version", "case_revision", "completion_reason", "victim_assistance",
+                  "provenance"])
 DELIVERY_NOTES = {  # persona replies the channel did not confirm (sent, returned and spoken need no note)
     "failed": "NOT DELIVERED: the channel rejected this reply",
     "unknown": "delivery unknown: no answer from the channel",
@@ -123,6 +125,10 @@ def is_suspect_case(case: dict) -> bool:
 def incident_details(case: dict, intel: list[dict], scammer_turns: int) -> str:
     """Case summary for the NCRP 'incident details' field: banned symbols stripped, at least 200 characters.
     For a case that is not a confirmed scam it says so plainly instead (and is not padded)."""
+    if case.get("imported"):
+        return strip_banned(f"Imported transcript for case {case.get('id')}. Source and roles are user supplied. "
+                            f"Assessment {assessment(case)}. No external delivery or provider verification. "
+                            + ("Assistance, no suspect attribution." if case.get("victim_report") else "For review."))
     if case.get("victim_report"):
         if case.get("assistance_kind") in ("help", "possible_loss"):
             return strip_banned(f"Case {case.get('id')} is an assistance case. Loss has not been established. "
@@ -177,6 +183,11 @@ def transcript_text(case: dict, messages: list[dict], events: list) -> str:
             who = "Sender" if m.get("role") == "scammer" else "Persona"  # the record never pre-judges the sender
             body = m.get("text", "") or ""
             notes = []
+            if m.get("provenance") == "imported":
+                who = "Imported sender" if m.get("role") == "scammer" else "Imported assistant"
+                notes.append("user-supplied, unverified source")
+                if m.get("source_timestamp"):
+                    notes.append("source time " + m["source_timestamp"])
             received = int(m.get("received_chars") or 0)
             if received > len(body):
                 notes.append(f"TRUNCATED: {len(body)} of {received} characters received are stored")
@@ -207,6 +218,11 @@ def _csv_cell(v) -> str:
 async def build_pack(case_id: str) -> dict:
     from app.runtime import get_runtime
     store = get_runtime().store
+    async with snapshot(store):
+        return await _build_snapshot(store, case_id)
+
+
+async def _build_snapshot(store, case_id: str) -> dict:
     case = await load_case(case_id)
     events = await case_events(case_id)
     messages = await store.list_messages(case_id)
@@ -226,19 +242,12 @@ async def build_pack(case_id: str) -> dict:
             SUPPORT_MODEL if {"persona", "call_batch"} & set(r["reported_by"]) else SUPPORT_READING)
     scammer_turns = sum(1 for m in messages if m.get("role") == "scammer")
     state = await load_state(store, case, messages, intel, events)
-    report, report_error, report_versions = state["report"], state["error_code"], []
+    report, report_error = state["report"], state["error_code"]
+    report_versions = [{"version": v["report"].get("version"), "generated_at": v["generated_at"],
+                        "generated_by": v["report"].get("generated_by"),
+                        "verdict_at_writing": v["report"].get("verdict_at_writing")} for v in state["versions"]]
     if state["status"] != "available" and report:
         case = {**case, "summary": ""}
-    for e in events:
-        d = e.data or {}
-        if e.type != "case.summary":
-            continue
-        if d.get("report"):
-            version = d["report"]
-            if isinstance(version, dict):
-                report_versions.append({"version": version.get("version"), "generated_at": e.ts,
-                                        "generated_by": version.get("generated_by"),
-                                        "verdict_at_writing": version.get("verdict_at_writing")})
     evidence_rows = await store.list_evidence(case_id) if hasattr(store, "list_evidence") else []
     report_files = [{"path": Path(r["path"]).name, "sha256": r["sha256"], "created_at": r.get("created_at")}
                     for r in evidence_rows if r.get("kind") == "report"]
@@ -334,6 +343,9 @@ def render_csv(pack: dict) -> bytes:
                     history_text(r), record_note(r)]
         tail.extend([assessment(c), "yes" if is_suspect_case(c) and assessment(c) == "suspected" else "no",
                      pack.get("report_state", {}).get("status", "not_generated")])
+        tail.extend([pack.get("package_id", ""), (pack["report"] or {}).get("version", ""),
+                     pack["report_state"]["revision"], c.get("completion_reason") or "",
+                     "yes" if c.get("victim_report") else "no", "imported" if c.get("imported") else "channel"])
         w.writerow([_csv_cell(v) for v in base + tail])
     return buf.getvalue().encode("utf-8")
 
@@ -438,6 +450,12 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
              f"transcript ({CSV_ENCODING}) hold it exactly.")
 
     heading("Case facts")
+    para(f"Report status: {pack['report_state']['status']}. Report version: {(pack['report'] or {}).get('version', 'none')}.")
+    para(f"Case revision: {pack['report_state']['revision']}")
+    if c.get("completion_reason"):
+        para(f"Completion reason: {c['completion_reason']}")
+    if c.get("imported"):
+        para("Imported transcript. Sender roles and timestamps are user supplied and unverified.")
     table([["Field", "Value"], ["Case id", c["id"]], ["Channel", c.get("channel")], ["Status", c.get("status")],
            ["Scam type", c.get("scam_type")], ["Assessment", assessment(c)], ["Opened", to_ist(c.get("created_at"))],
            ["Last update", to_ist(c.get("updated_at"))]], (35, 145))
@@ -530,9 +548,10 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     else:
         para("Not reviewed by a person yet. The verdict is the automatic one.")
 
-    heading("Summary (model-written)")
+    deterministic = isinstance(pack["report"], dict) and pack["report"].get("generated_by") == "deterministic"
+    heading("Summary" if deterministic else "Summary (model-written)")
     para(c.get("summary") or "No summary yet.")
-    heading("Case report (model-written)")
+    heading("Case record" if deterministic else "Case report (model-written)")
     status = pack.get("report_status", "available" if pack["report"] is not None else "unavailable")
     if pack["report"] is None:
         why = f" (the report model did not answer: {pack['report_error']})" if pack.get("report_error") else ""
@@ -544,8 +563,11 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
                  + " Generated " + to_ist(pack["report_state"]["generated_at"]))
         if not suspect and pack["case"].get("victim_report"):
             para("This is an assistance case: any suspect list in the report below is not used.")
-        para("Written by a language model from the transcript. Where it differs from the identifier table and "
-             "the transcript, the table and the transcript are the record.")
+        if deterministic:
+            para("Generated from the recorded case state without a model request.")
+        else:
+            para("Written by a language model from the transcript. Where it differs from the identifier table and "
+                 "the transcript, the table and the transcript are the record.")
         rep = pack["report"]
         para(rep if isinstance(rep, str) else json.dumps(rep, ensure_ascii=False, indent=2))
     if pack.get("report_files"):
@@ -602,6 +624,7 @@ def content_fingerprint(pack: dict) -> str:
     """SHA-256 of everything the evidence says, and nothing about when it was generated."""
     c = pack["case"]
     body = {
+        "format_version": 2,
         "case": {k: c.get(k) for k in ("id", "channel", "external_id", "status", "scam_type", "verdict", "summary",
                                        "created_at")},
         "messages": [{k: m.get(k) for k in ("id", "role", "text", "ts", "received_chars", "delivery")}
@@ -658,8 +681,8 @@ async def evidence_package(case_id: str) -> dict:
         folder.mkdir(parents=True, exist_ok=True)
         base = f"{case_id}_{pack['stamp']}"
         transcript = _write_file(folder, base + "_transcript.txt", pack["transcript"].encode("utf-8"))
-        csv_file = _write_file(folder, base + ".csv", render_csv(pack))
         pack["package_id"] = package_id
+        csv_file = _write_file(folder, base + ".csv", render_csv(pack))
         pdf_bytes = await asyncio.to_thread(render_pdf, pack, csv_file["sha256"], transcript["sha256"])
         pdf_file = _write_file(folder, base + ".pdf", pdf_bytes)
         manifest = {
@@ -667,6 +690,8 @@ async def evidence_package(case_id: str) -> dict:
             "generated_at_ist": pack["generated_at"], "verdict": pack["case"].get("verdict") or "unknown",
             "suspect_report": pack["suspect"], "fraud_assessment": assessment(pack["case"]),
             "provisional": pack["suspect"] and assessment(pack["case"]) == "suspected",
+            "report_version": (pack["report"] or {}).get("version"),
+            "victim_assistance": bool(pack["case"].get("victim_report")),
             "report_state": pack["report_state"]["status"], "revision": pack["report_state"]["revision"],
             "review_status": pack["reviews"][-1]["decision"] if pack["reviews"] else "unreviewed",
             "review": pack["review_status"],
@@ -688,7 +713,9 @@ async def export_case(case_id: str, with_pdf: bool) -> dict:
     """Files of the current package: the same bytes and hashes on every download until the case changes."""
     m = await evidence_package(case_id)
     files = m["files"]
-    out = {"package_id": m["package_id"], "transcript": files["transcript"], "csv": files["csv"],
+    headers = {"X-Package-Id": m["package_id"], "X-Report-Version": str(m["report_version"] or ""),
+               "X-Case-Revision": m["revision"], "X-Report-Status": m["report_state"]}
+    out = {"package_id": m["package_id"], "headers": headers, "transcript": files["transcript"], "csv": files["csv"],
            "csv_bytes": Path(files["csv"]["path"]).read_bytes(), "name": files["csv"]["name"].removesuffix(".csv")}
     if with_pdf:
         out["pdf"] = files["pdf"]
@@ -707,7 +734,7 @@ def _download(data: bytes, media: str, filename: str, digest: str, extra: dict) 
 async def export_csv(case_id: str) -> Response:
     out = await export_case(case_id, with_pdf=False)
     return _download(out["csv_bytes"], "text/csv; charset=utf-8", out["name"] + ".csv", out["csv"]["sha256"],
-                     {"X-Transcript-SHA256": out["transcript"]["sha256"], "X-Package-Id": out["package_id"]})
+                     {"X-Transcript-SHA256": out["transcript"]["sha256"], **out["headers"]})
 
 
 @router.get("/api/v1/cases/{case_id}/export.pdf")
@@ -715,7 +742,7 @@ async def export_pdf(case_id: str) -> Response:
     out = await export_case(case_id, with_pdf=True)
     return _download(out["pdf_bytes"], "application/pdf", out["name"] + ".pdf", out["pdf"]["sha256"],
                      {"X-CSV-SHA256": out["csv"]["sha256"], "X-Transcript-SHA256": out["transcript"]["sha256"],
-                      "X-Package-Id": out["package_id"]})
+                      **out["headers"]})
 
 
 @router.get("/api/v1/cases/{case_id}/evidence-package")

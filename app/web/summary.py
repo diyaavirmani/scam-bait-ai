@@ -21,7 +21,7 @@ from typing import Optional
 from fastapi import APIRouter
 
 from app.models import utc_now
-from app.web.api import MAX_TURNS
+from app.web.api import max_turns
 
 router = APIRouter()
 
@@ -80,7 +80,7 @@ async def dashboard(limit: int = DEFAULT_PAGE, before: str = "", before_id: str 
     page = await case_page(limit, cursor)
     return {
         "generated_at": utc_now(), "totals": totals, "definitions": DEFINITIONS, "total_cases": totals["cases"],
-        "reply_gap_limit_s": REPLY_GAP_LIMIT_S, "max_turns": MAX_TURNS, **page,
+        "reply_gap_limit_s": REPLY_GAP_LIMIT_S, "max_turns": max_turns(), **page,
         "state_counts": await store.state_counts() if hasattr(store, "state_counts") else {},
         "feed": await store.recent_messages(FEED_LIMIT),
         "scammer_times": await store.message_times("scammer", since, CHART_LIMIT),

@@ -8,6 +8,7 @@ Cerebras outage, never for a rate limit.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -16,9 +17,9 @@ from pathlib import Path
 from typing import Optional
 
 from app.domain import assessment
-from app.evidence import check_amounts, is_suspect_case
+from app.evidence import annotate_intel, build_records, check_amounts, is_suspect_case, list_evidence_reviews, sourced_intel
 from app.models import Event
-from app.report.state import revision
+from app.report.state import revision, snapshot
 from app.providers import PRIORITY_BACKGROUND, ProviderError
 from app.runtime import get_runtime
 
@@ -139,6 +140,10 @@ def deterministic_report(case: dict, messages: list[dict]) -> Optional[dict]:
     senders = sum(1 for m in messages if m.get("role") == "scammer")
     base = {"modus_operandi": "", "suspect_identifiers": [], "key_points": [f"Messages from the sender: {senders}"]}
     if case.get("victim_report"):
+        if case.get("imported"):
+            return {**base, "scam_type": "unknown", "risk": "medium",
+                    "summary": "An imported transcript describes a request for assistance. No guidance was sent.",
+                    "recommended_action": "Review the redacted account without attributing it to an offender."}
         if case.get("assistance_kind") in ("help", "possible_loss"):
             return {**base, "scam_type": "unknown", "risk": "medium",
                     "summary": "The sender requested assistance. Financial loss has not been established.",
@@ -176,17 +181,23 @@ async def _model_report(rt, case: dict, case_id: str, instructions: str, payload
 
 async def _write_once(case_id: str) -> dict:
     rt = get_runtime()
-    case = await rt.store.get_case(case_id)
-    if case is None:
-        return {}
-    messages = await rt.store.list_messages(case_id)
-    intel = check_amounts(await rt.store.list_intel(case_id), messages)
-    current = await revision(rt.store, case, messages, intel)
+    async with snapshot(rt.store):
+        case = await rt.store.get_case(case_id)
+        if case is None:
+            return {}
+        messages = await rt.store.list_messages(case_id)
+        intel = check_amounts(await sourced_intel(rt.store, case_id), messages)
+        current = await revision(rt.store, case, messages, intel)
+        reviews = await list_evidence_reviews(rt.store, case_id)
+        records = build_records(case, messages, intel, reviews)
+        intel = annotate_intel(intel, records)
     await _emit(case, {"report_status": "generating", "report": None, "input_revision": current})
     try:
         return await _generate(rt, case, messages, intel, current)
     except (ProviderError, OSError, ValueError, TimeoutError) as exc:
         code = exc.kind if isinstance(exc, ProviderError) else "generation_failed"
+        if code not in ("outage", "unavailable", "timeout", "rate_limit_quota", "bad_output"):
+            code = "generation_failed"
         log.warning("case report failed for %s: %s", case_id, code)
         has_previous = any(e.get("kind") == "report" for e in await rt.store.list_evidence(case_id))
         await _emit(case, {"status": case["status"], "final": True, "report": None, "report_error": code,
@@ -201,6 +212,9 @@ async def _generate(rt, case, messages, intel, current):
     instructions = INSTRUCTIONS if suspect else NOT_SCAM_INSTRUCTIONS
     if suspect and assessment(case) == "suspected":
         instructions += " This is a provisional lead. Describe suspected activity, never confirmed fraud."
+    if case.get("imported"):
+        instructions += " This is an imported, user-supplied transcript. Roles and provenance are unverified."
+    instructions += " Do not describe a rejected or unverified identifier as supported, even if in the transcript."
     fixed = None if suspect else deterministic_report(case, messages)
     if fixed is not None:  # nothing for a model to judge: no model call
         report, source = fixed, "deterministic"
@@ -208,10 +222,12 @@ async def _generate(rt, case, messages, intel, current):
         report, source = await _model_report(rt, case, case_id, instructions, payload)
         if not isinstance(report, dict) or not report.get("summary"):
             raise ValueError("empty report")
-    latest = await rt.store.get_case(case_id)
-    latest_messages = await rt.store.list_messages(case_id)
-    latest_intel = check_amounts(await rt.store.list_intel(case_id), latest_messages)
-    if not latest or current != await revision(rt.store, latest, latest_messages, latest_intel):
+    async with snapshot(rt.store):
+        latest = await rt.store.get_case(case_id)
+        latest_messages = await rt.store.list_messages(case_id)
+        latest_intel = check_amounts(await rt.store.list_intel(case_id), latest_messages)
+        changed = not latest or current != await revision(rt.store, latest, latest_messages, latest_intel)
+    if changed:
         await _emit(case, {"report_status": "outdated", "report_error": "case_changed", "report": None})
         return {}
     # Duplicate requests for the same revision share this attempt. A changed revision is rerun above.
@@ -232,6 +248,9 @@ async def _generate(rt, case, messages, intel, current):
     out_dir = Path("out") / "reports" / case_id
     out_dir.mkdir(parents=True, exist_ok=True)
     version = 1 + sum(1 for e in await rt.store.list_evidence(case_id) if e.get("kind") == "report")
+    # An interrupted write may have left a file before its evidence row committed.
+    while (out_dir / f"report_v{version}.json").exists():
+        version += 1
     report["version"] = version
     path = out_dir / f"report_v{version}.json"
     body = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")

@@ -6,18 +6,25 @@ detail adds "state", the same snapshot the case.state events carry. GET /api/v1/
 snapshot with the transition history; GET /api/v1/sessions/active lists the open sessions with their dimensions."""
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Optional
+from weakref import WeakValueDictionary
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.evidence import intel_with_source
 
 router = APIRouter()
 
 CASE_ID_RE = re.compile(r"^c_[0-9a-f]{12}$")
-MAX_TURNS = 20
 CASE_EVENT_LIMIT = 2000
+
+
+def max_turns() -> int:
+    from app.runtime import get_runtime
+    return getattr(get_runtime().settings, "max_turns", 20)
 
 
 def _store():
@@ -50,31 +57,32 @@ async def case_events(case_id: str, limit: int = CASE_EVENT_LIMIT) -> list:
         cursor = batch[-1].id
 
 
-def intel_with_source(intel: list[dict], events: list) -> list[dict]:
-    """intel_items rows plus the extraction source (regex, persona, call_batch) from intel.extracted events."""
-    src = {}
-    for e in events:
-        if e.type == "intel.extracted":
-            src.setdefault((e.data.get("kind"), e.data.get("value")), e.data.get("source"))
-    return [{**row, "source": src.get((row.get("kind"), row.get("value")))} for row in intel]
-
-
 async def case_detail(case_id: str) -> dict:
+    from app.report.state import snapshot
+    async with snapshot(_store()):
+        return await _case_detail(case_id)
+
+
+async def _case_detail(case_id: str) -> dict:
     store = _store()
     case = await load_case(case_id)
     events = await case_events(case_id)
     messages = await store.list_messages(case_id)
-    from app.evidence import check_amounts
+    from app.evidence import annotate_intel, build_records, check_amounts, list_evidence_reviews
     from app.report.state import load_state
     intel = intel_with_source(check_amounts(await store.list_intel(case_id), messages), events)
     report = await load_state(store, case, messages, intel, events)
+    item_reviews = await list_evidence_reviews(store, case_id)
+    records = build_records(case, messages, intel, item_reviews)
+    intel = annotate_intel(intel, records)
     evidence = await store.list_evidence(case_id) if hasattr(store, "list_evidence") else []
     reviews = await store.list_reviews(case_id) if hasattr(store, "list_reviews") else []
     turns = sum(1 for m in messages if m.get("role") == "scammer")
     return {
         "case": case, "messages": messages, "intel": intel, "evidence": evidence, "reviews": reviews,
-        "events": [e.model_dump() for e in events], "turns": turns, "max_turns": MAX_TURNS,
+        "events": [e.model_dump() for e in events], "turns": turns, "max_turns": max_turns(),
         "state": case_state(case), "report_state": report,
+        "evidence_records": records, "item_reviews": item_reviews,
     }
 
 
@@ -105,7 +113,7 @@ async def list_cases(channel: Optional[str] = None, limit: int = 100, with_evide
         r["turns"] = await store.count_messages(r["id"], "scammer")
         if with_evidence:
             r["evidence"] = await store.list_evidence(r["id"])
-    return {"cases": rows, "max_turns": MAX_TURNS}
+    return {"cases": rows, "max_turns": max_turns()}
 
 
 @router.get("/api/v1/cases/{case_id}")
@@ -179,6 +187,34 @@ async def finish_case(case_id: str) -> dict:
         raise HTTPException(status_code=503, detail="Could not finish this case. Please retry.") from exc
 
 
+_manual_reports: dict[str, asyncio.Task] = {}
+
+
+async def _generate_report(case_id: str) -> dict:
+    from app.report import _running, write_case_report
+    try:
+        if case_id not in _running:
+            await write_case_report(case_id)
+        return (await case_detail(case_id))["report_state"]
+    finally:
+        _manual_reports.pop(case_id, None)
+
+
+class ReportRequest(BaseModel):
+    revision: Optional[str] = Field(default=None, max_length=64)
+
+
+@router.post("/api/v1/cases/{case_id}/report/regenerate")
+async def regenerate_report(case_id: str, body: Optional[ReportRequest] = None) -> dict:
+    """Manual generation shares the completion pipeline. Concurrent clicks await the same attempt."""
+    state = (await case_detail(case_id))["report_state"]
+    if body and body.revision and body.revision != state["revision"]:
+        raise HTTPException(status_code=409, detail="The case changed. Refresh before generating a report.")
+    if case_id not in _manual_reports:
+        _manual_reports[case_id] = asyncio.create_task(_generate_report(case_id))
+    return {"report_state": await asyncio.shield(_manual_reports[case_id])}
+
+
 class EvidenceReviewIn(BaseModel):
     kind: str = Field(max_length=40, description="intel kind of the record, as listed in the case's intel")
     value: str = Field(max_length=500, description="the identifier as recorded (any duplicate of it works)")
@@ -187,23 +223,44 @@ class EvidenceReviewIn(BaseModel):
     reviewer: str = Field(default="", max_length=80)
 
 
+_review_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+
 @router.post("/api/v1/cases/{case_id}/evidence/review")
 async def review_evidence_item(case_id: str, body: EvidenceReviewIn) -> dict:
+    async with _review_locks.setdefault(case_id, asyncio.Lock()):
+        return await _review_item(case_id, body)
+
+
+async def _review_item(case_id: str, body: EvidenceReviewIn) -> dict:
     """A person's decision on one identifier of a case (app.evidence.review_evidence): confirmed (it is in the
     transcript as recorded) or rejected (not evidence; left out of suspect fields and networks). Only an identifier
     the case actually has can be reviewed. The latest decision for a record wins; the next evidence package shows it.
     Each decision also writes an audit_log record (reviewer, decision, kind; not the value or the note)."""
     from app.evidence import EVIDENCE_DECISIONS, list_evidence_reviews, record_key, review_evidence
     from app.privacy import audit
-    await load_case(case_id)
+    from app.models import Event
+    from app.runtime import get_runtime
+    from app.evidence import confirmable
+    detail = await case_detail(case_id)
     if body.decision not in EVIDENCE_DECISIONS:
         raise HTTPException(status_code=422, detail="decision must be one of " + ", ".join(EVIDENCE_DECISIONS))
     key = record_key(body.kind, body.value)
     store = _store()
-    if not any(record_key(i["kind"], i["value"]) == key for i in await store.list_intel(case_id)):
+    record = next((r for r in detail["evidence_records"] if (r["kind"], r["norm"]) == key and r["intel_ids"]), None)
+    if not record:
         raise HTTPException(status_code=404, detail="no such identifier in this case")
-    row = await review_evidence(store, case_id, body.kind, body.value, body.decision, body.reviewer.strip(),
-                                body.note.strip())
+    if body.decision == "confirmed" and not confirmable(record):
+        raise HTTPException(status_code=422, detail="Confirmation requires a supported transcript reference.")
+    history = detail["item_reviews"]
+    last = next((r for r in reversed(history) if (r["kind"], r["norm"]) == key), None)
+    signature = body.decision, body.reviewer.strip(), body.note.strip()
+    if last and (last["decision"], last["reviewer"], last["note"]) == signature:
+        return {"review": last, "item_reviews": history}
+    row = await review_evidence(store, case_id, body.kind, record["value"], *signature,
+                                source_message_id=record["message_id"] if body.decision == "confirmed" else None)
+    await get_runtime().bus.emit(Event(type="evidence.reviewed", case_id=case_id, channel=detail["case"]["channel"],
+                                       data={"review_id": row["id"], "decision": body.decision, "kind": key[0]}))
     await audit(store, "evidence.reviewed", case_id, actor=body.reviewer.strip(),
                 detail={"decision": body.decision, "kind": key[0], "note_given": bool(body.note.strip()),
                         "review_id": (row or {}).get("id")})
