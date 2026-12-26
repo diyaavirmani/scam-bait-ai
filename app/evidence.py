@@ -127,6 +127,22 @@ def find_source(kind: str, value: str, messages: Iterable[dict]) -> Optional[int
     return d.message_id if d else None
 
 
+def intel_with_source(intel: list[dict], events: list) -> list[dict]:
+    """intel_items rows plus the extraction source (regex, persona, call_batch) from intel.extracted events."""
+    src = {}
+    for e in events:
+        if e.type == "intel.extracted":
+            src.setdefault((e.data.get("kind"), e.data.get("value")), e.data.get("source"))
+    return [{**row, "source": src.get((row.get("kind"), row.get("value")))} for row in intel]
+
+
+async def sourced_intel(store, case_id: str) -> list[dict]:
+    rows = await store.list_intel(case_id)
+    if not hasattr(store, "extraction_events"):
+        return rows
+    return intel_with_source(rows, await store.extraction_events(case_id))
+
+
 def check_amounts(intel: Iterable[dict], messages: Iterable[dict]) -> list[dict]:
     """Revalidate amounts against their cited sender message, including pre-fix
     integer prefixes. Never edit persisted history or upgrade a model suggestion."""
@@ -355,7 +371,12 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
                       else "reported by a model; no message from the sender contains it")
             if kind == "amount":
                 reason = "no matching monetary expression in the cited sender message"
-            place(rec, "unverified", "", [], reason)
+            if src == "spoken" and sp and sp.status == "unverified":
+                spans = {s.message_id: (s.start, s.end) for s in sp.sources}
+                refs = _source_refs(cid, senders, sp.message_ids, spans, sp.method)
+                place(rec, "unverified", sp.method, refs, reason)
+            else:
+                place(rec, "unverified", "", [], reason)
             continue
         if kind == "amount":
             mid = row["message_id"]
@@ -418,8 +439,8 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
             continue
         rec["review"] = {k: r.get(k) for k in ("decision", "reviewer", "note", "created_at")}
         if r["decision"] == "confirmed" and rec["category"] != "rejected":
-            if rec["kind"] == "amount" and rec["basis"] == "unverified":
-                continue  # retain the review without treating a partial reading as evidence
+            if not confirmable(rec):
+                continue  # a reviewer may check spoken digits, but cannot manufacture a source
             rec["category"] = "human_reviewed"
         elif r["decision"] == "rejected":
             rec["category"], rec["reason"] = "rejected", "rejected by a reviewer"
@@ -439,8 +460,28 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
     return out
 
 
+def confirmable(record: dict) -> bool:
+    """Only a real source can be confirmed. Spoken readings may need a person to verify completeness."""
+    if not record["sources"] or record["basis"] == "rejected":
+        return False
+    return record["basis"] in SUPPORTED or bool({"spoken", "transcript"} & set(record["reported_by"]))
+
+
+def annotate_intel(intel: list[dict], records: list[dict]) -> list[dict]:
+    """Attach current decisions without erasing provenance or historical suggestions."""
+    by_key = {(r["kind"], r["norm"]): r for r in records}
+    result = []
+    for row in intel:
+        rec = by_key[record_key(row["kind"], row["value"])]
+        verified = rec["category"] == "human_reviewed" and confirmable(rec)
+        result.append({**row, "category": rec["category"], "review": rec["review"],
+                       "message_id": rec["message_id"] if verified else row.get("message_id"),
+                       "grounded": int(verified or (bool(row.get("grounded", 1)) and rec["category"] in SUPPORTED))})
+    return result
+
+
 async def review_evidence(store, case_id: str, kind: str, value: str, decision: str, reviewer: str = "",
-                          note: str = "") -> dict:
+                          note: str = "", *, source_message_id: Optional[int] = None) -> dict:
     """A person's decision on one identifier of a case: confirmed (it is in the transcript as recorded) or rejected
     (it is not evidence). Stored in evidence_reviews; the latest decision for the record wins."""
     from app.models import utc_now
@@ -448,8 +489,8 @@ async def review_evidence(store, case_id: str, kind: str, value: str, decision: 
         raise ValueError("decision must be one of " + ", ".join(EVIDENCE_DECISIONS))
     _kind, norm = record_key(kind, value)
     rid = await store._write(
-        "INSERT INTO evidence_reviews (case_id, kind, norm, value, decision, reviewer, note, created_at) "
-        "VALUES (?,?,?,?,?,?,?,?)", (case_id, kind, norm, value, decision, reviewer, note, utc_now()))
+        "INSERT INTO evidence_reviews (case_id, kind, norm, value, decision, reviewer, note, created_at, source_message_id) "
+        "VALUES (?,?,?,?,?,?,?,?,?)", (case_id, kind, norm, value, decision, reviewer, note, utc_now(), source_message_id))
     return await store._one("SELECT * FROM evidence_reviews WHERE id=?", (rid,))
 
 

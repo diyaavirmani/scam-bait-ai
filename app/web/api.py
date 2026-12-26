@@ -169,6 +169,16 @@ async def review_case(case_id: str, body: ReviewIn) -> dict:
     return {"review": row, "case": await _store().get_case(case_id)}
 
 
+@router.post("/api/v1/cases/{case_id}/finish")
+async def finish_case(case_id: str) -> dict:
+    from app.orchestrator import finish_investigation
+    await load_case(case_id)
+    try:
+        return {"case": await finish_investigation(case_id)}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="Could not finish this case. Please retry.") from exc
+
+
 class EvidenceReviewIn(BaseModel):
     kind: str = Field(max_length=40, description="intel kind of the record, as listed in the case's intel")
     value: str = Field(max_length=500, description="the identifier as recorded (any duplicate of it works)")

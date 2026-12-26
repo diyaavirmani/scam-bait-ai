@@ -753,6 +753,11 @@ def _corrected(base: _Occ, kind: str, digits: str, how: str, mid, idx: int, text
     return occ
 
 
+def may_correct_identifier(text: str) -> bool:
+    """A correction can retract a previous reading without yielding a new identifier."""
+    return any(item.type != "cand" for item in _parse(text[:MAX_TEXT_CHARS]))
+
+
 def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW) -> list[SpokenCandidate]:
     """Candidates read from the sender's messages ({id, role, text}; persona lines are ignored), oldest first,
     with corrections applied. Each (kind, value) appears once; its status is the one from its latest mention."""

@@ -61,9 +61,9 @@ CaseStatus = Literal["watching", "engaged", "closed"]
 VerdictLabel = Literal["scam", "not_scam", "unknown"]
 EventType = Literal[
     "message.received", "persona.reply", "scam.detected", "intel.extracted", "case.summary",
-    "transcript.partial", "transcript.final", "call.status", "metrics.speed",
+    "transcript.partial", "transcript.final", "transcript.committed", "call.status", "metrics.speed",
     "ratelimit.status", "task.retrying", "network.updated", "message.delivery",
-    "case.reviewed",
+    "case.reviewed", "evidence.reviewed", "network.invalidated",
     # v3 (docs/foundation/ARCHITECTURE.md): emitted only after the matching store write committed
     "case.state",              # one dimension changed: {revision, dimension, from, to, reason_code, explanation, ...}
     "interaction.classified",  # app.domain.InteractionAssessment for the session so far

@@ -80,6 +80,9 @@ CREATE INDEX IF NOT EXISTS idx_evidence_reviews_case ON evidence_reviews(case_id
 
 # v3 columns on cases: one per independent state dimension (app/domain.py). Additive; defaults keep old rows valid.
 CASE_V3_COLUMNS = (
+    ("completion_reason", "TEXT NOT NULL DEFAULT ''"),
+    ("completed_at", "TEXT"),
+    ("imported", "INTEGER NOT NULL DEFAULT 0"),
     ("assistance_kind", "TEXT NOT NULL DEFAULT ''"),
     ("interaction_type", "TEXT NOT NULL DEFAULT 'unknown'"),
     ("automation_kind", "TEXT NOT NULL DEFAULT 'unknown'"),
@@ -96,6 +99,16 @@ CASE_FIELDS = {"channel", "external_id", "status", "scam_type", "verdict", "summ
 LEGACY_VERDICT_TO_FRAUD = {"scam": "suspected", "not_scam": "legitimate", "unknown": "unknown"}
 LEGACY_STATUS_TO_MODE = {"closed": "closed", "engaged": "persona", "watching": "neutral"}
 NORM_VERSION = 2  # 2: links on shared platforms keep their query; bare shared hosts never link
+
+
+# An item's latest human decision applies to all representations of its canonical value in that case.
+REVIEW_JOIN = """LEFT JOIN evidence_reviews er ON er.id=(
+    SELECT r.id FROM evidence_reviews r WHERE r.case_id=i.case_id AND r.kind=i.kind
+    AND r.norm=COALESCE(NULLIF(i.norm,''),lower(trim(i.value))) ORDER BY r.id DESC LIMIT 1) """
+
+
+SUPPORTED_ITEM = ("(i.grounded=1 OR (er.decision='confirmed' AND er.source_message_id IS NOT NULL)) "
+                  "AND COALESCE(er.decision,'')!='rejected'")
 
 
 class Store:
@@ -120,7 +133,12 @@ class Store:
         await self._db.executescript(SCHEMA)
         await self._migrate()
         await self._db.execute("CREATE INDEX IF NOT EXISTS idx_intel_norm ON intel_items(kind, norm)")
+        await self._db.execute("CREATE INDEX IF NOT EXISTS idx_item_reviews ON evidence_reviews(case_id,kind,norm,id)")
         await self._db.commit()
+
+    def snapshot(self) -> asyncio.Lock:
+        """Keep related reads together on this service's single SQLite connection. No model or file IO inside."""
+        return self._lock
 
     async def _migrate(self) -> None:
         """Older databases: add missing intel_items columns and recompute normalised values when the rules change
@@ -134,6 +152,9 @@ class Store:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN grounded INTEGER NOT NULL DEFAULT 1")
         if "role" not in cols:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN role TEXT NOT NULL DEFAULT 'unspecified'")
+        async with self._db.execute("PRAGMA table_info(evidence_reviews)") as cur:
+            if "source_message_id" not in {r[1] for r in await cur.fetchall()}:
+                await self._db.execute("ALTER TABLE evidence_reviews ADD COLUMN source_message_id INTEGER")
         async with self._db.execute("PRAGMA table_info(cases)") as cur:
             ccols = {r[1] for r in await cur.fetchall()}
         if "victim_report" not in ccols:
@@ -155,6 +176,10 @@ class Store:
                                    "WHERE victim_report = 1 AND status != 'closed'")  # a closed case stays closed
         async with self._db.execute("PRAGMA table_info(messages)") as cur:
             mcols = {r[1] for r in await cur.fetchall()}
+        if "provenance" not in mcols:
+            await self._db.execute("ALTER TABLE messages ADD COLUMN provenance TEXT NOT NULL DEFAULT 'channel'")
+        if "source_timestamp" not in mcols:
+            await self._db.execute("ALTER TABLE messages ADD COLUMN source_timestamp TEXT")
         if "received_chars" not in mcols:
             await self._db.execute("ALTER TABLE messages ADD COLUMN received_chars INTEGER NOT NULL DEFAULT 0")
         if "delivery" not in mcols:
@@ -211,11 +236,19 @@ class Store:
             (case_id, channel, external_id, "watching", now, now))
         return await self.get_case(case_id)
 
-    async def current_case(self, channel: str, external_id: str) -> Optional[dict]:
-        """A closed latest session is a boundary, even if an older session was left open."""
-        row = await self._one(
+    async def latest_detection(self, case_id: str) -> Optional[dict]:
+        row = await self._one("SELECT data FROM events WHERE case_id=? AND type='scam.detected' ORDER BY id DESC LIMIT 1",
+                              (case_id,))
+        return json.loads(row["data"]) if row else None
+
+    async def latest_case(self, channel: str, external_id: str) -> Optional[dict]:
+        return await self._one(
             "SELECT * FROM cases WHERE channel=? AND external_id=? ORDER BY rowid DESC LIMIT 1",
             (channel, external_id))
+
+    async def current_case(self, channel: str, external_id: str) -> Optional[dict]:
+        """A closed latest session is a boundary, even if an older session was left open."""
+        row = await self.latest_case(channel, external_id)
         return row if row and row["status"] != "closed" else None
 
     async def get_or_create_case(self, channel: str, external_id: str) -> dict:
@@ -309,7 +342,7 @@ class Store:
             "SELECT c.*, "
             "(SELECT COUNT(*) FROM messages m WHERE m.case_id = c.id AND m.role = 'scammer') AS turns, "
             "(SELECT COUNT(*) FROM messages m WHERE m.case_id = c.id) AS message_count, "
-            "(SELECT COUNT(*) FROM intel_items i WHERE i.case_id = c.id AND i.grounded = 1 "
+            f"(SELECT COUNT(*) FROM intel_items i {REVIEW_JOIN} WHERE i.case_id = c.id AND {SUPPORTED_ITEM} "
             "AND (i.kind != 'amount' OR supports_amount(i.value, (SELECT text FROM messages m WHERE m.id=i.message_id "
             "AND m.case_id=i.case_id AND m.role='scammer')))) AS intel_count, "
             "(SELECT MAX(m.ts) FROM messages m WHERE m.case_id = c.id) AS last_message_at "
@@ -330,15 +363,15 @@ class Store:
             "COALESCE(SUM(fraud_assessment IN ('unknown','needs_review') AND victim_report = 0 AND EXISTS (SELECT 1 FROM messages m "
             "WHERE m.case_id = cases.id AND m.role = 'scammer')), 0) AS needs_review FROM cases")
         intel = await self._one(
-            "SELECT COALESCE(SUM(i.grounded = 1 AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report=0 "
+            f"SELECT COALESCE(SUM({SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report=0 "
             "AND CASE WHEN i.kind='amount' THEN supports_amount(i.value, (SELECT text FROM messages m WHERE m.id=i.message_id "
             "AND m.case_id=i.case_id AND m.role='scammer')) ELSE 1 END), 0) AS identifiers_from_sender, "
-            "COALESCE(SUM(i.grounded = 0), 0) AS model_only_suggestions "
-            "FROM intel_items i JOIN cases c ON c.id = i.case_id")
+            "COALESCE(SUM(i.grounded = 0 AND er.source_message_id IS NULL AND COALESCE(er.decision,'')!='rejected'), 0) AS model_only_suggestions "
+            f"FROM intel_items i JOIN cases c ON c.id = i.case_id {REVIEW_JOIN}")
         replies = await self._one(
             "WITH seq AS (SELECT m.role, m.ts, LAG(m.role) OVER w AS prev_role, LAG(m.ts) OVER w AS prev_ts, "
             "LAG(m.delivery) OVER w AS prev_delivery FROM messages m JOIN cases c ON c.id = m.case_id "
-            "WHERE c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0 WINDOW w AS (PARTITION BY m.case_id ORDER BY m.id)), "
+            "WHERE c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0 AND c.imported=0 WINDOW w AS (PARTITION BY m.case_id ORDER BY m.id)), "
             "gaps AS (SELECT (julianday(ts) - julianday(prev_ts)) * 86400.0 AS gap FROM seq "
             "WHERE role = 'scammer' AND prev_role = 'persona' AND prev_delivery != 'failed') "
             "SELECT COUNT(*) AS sender_replies, "
@@ -354,27 +387,46 @@ class Store:
         if not case_ids:
             return []
         marks = ",".join("?" * len(case_ids))
+        from collections import defaultdict
+        from app.evidence import annotate_intel, build_records, check_amounts, record_key
+
         rows = await self._all(
-            "SELECT i.*, c.verdict, c.fraud_assessment, c.victim_report, m.text, m.role AS author "
-            "FROM intel_items i JOIN cases c ON c.id = i.case_id "
-            "LEFT JOIN messages m ON i.kind='amount' AND m.id=i.message_id AND m.case_id=i.case_id "
+            "SELECT i.*, c.verdict, c.fraud_assessment, c.victim_report, er.decision, er.reviewer, er.note, er.created_at "
+            f"FROM intel_items i JOIN cases c ON c.id=i.case_id {REVIEW_JOIN}"
             f"WHERE i.case_id IN ({marks}) ORDER BY i.id", tuple(case_ids))
-        from app.evidence import check_amounts
-        messages = [{"id": r["message_id"], "text": r.pop("text"), "role": r.pop("author")} for r in rows]
-        rows = check_amounts(rows, messages)
-        events = await self._all(
-            f"SELECT case_id, data FROM events WHERE type = 'intel.extracted' AND case_id IN ({marks}) ORDER BY id",
-            tuple(case_ids))
-        src: dict = {}
-        for e in events:
-            d = json.loads(e["data"])
-            src.setdefault((e["case_id"], d.get("kind"), d.get("value")), d.get("source"))
-        return [{**r, "source": src.get((r["case_id"], r["kind"], r["value"]))} for r in rows]
+        # One batch for the complete sender context, including later corrections and source events.
+        context = await self._all(
+            f"SELECT case_id, id, text, NULL AS data FROM messages WHERE role='scammer' AND case_id IN ({marks}) "
+            f"UNION ALL SELECT case_id, id, NULL, data FROM events WHERE type='intel.extracted' "
+            f"AND case_id IN ({marks}) ORDER BY id", tuple(case_ids + case_ids))
+        messages, items, decisions = defaultdict(list), defaultdict(list), defaultdict(list)
+        src = {}
+        for row in context:
+            cid = row["case_id"]
+            if row["data"] is None:
+                messages[cid].append({**row, "role": "scammer"})
+            else:
+                d = json.loads(row["data"])
+                src.setdefault((cid, d.get("kind"), d.get("value")), d.get("source"))
+        for row in rows:
+            cid = row["case_id"]
+            review = {k: row.pop(k) for k in ("decision", "reviewer", "note", "created_at")}
+            if review["decision"]:
+                key = record_key(row["kind"], row["value"])
+                decisions[cid].append({**review, "kind": key[0], "norm": key[1]})
+            row["source"] = src.get((cid, row["kind"], row["value"]))
+            items[cid].append(row)
+        result = []
+        for cid, group in items.items():
+            checked = check_amounts(group, messages[cid])
+            records = build_records({**group[0], "id": cid}, messages[cid], checked, decisions[cid])
+            result.extend(annotate_intel(checked, records))
+        return sorted(result, key=lambda r: r["id"])
 
     async def recent_messages(self, limit: int) -> list[dict]:
         """The newest messages of all cases, oldest first."""
         rows = await self._all(
-            "SELECT m.id, m.case_id, m.role, m.text, m.ts, m.delivery, m.received_chars, c.channel, c.verdict, c.fraud_assessment, c.victim_report "
+            "SELECT m.id, m.case_id, m.role, m.text, m.ts, m.delivery, m.received_chars, m.provenance, m.source_timestamp, c.channel, c.verdict, c.fraud_assessment, c.victim_report "
             "FROM messages m JOIN cases c ON c.id = m.case_id ORDER BY m.id DESC LIMIT ?", (limit,))
         return rows[::-1]
 
@@ -385,7 +437,7 @@ class Store:
 
     # ---------- messages ----------
     async def add_message(self, case_id: str, role: str, text: str, received_chars: Optional[int] = None,
-                          delivery: str = "") -> int:
+                          delivery: str = "", *, provenance: str = "channel", source_timestamp: Optional[str] = None) -> int:
         """Keeps up to MAX_STORED_CHARS of the text. received_chars is the length that arrived (default: len(text));
         a stored text shorter than it is a truncated record, and exports say so. delivery (persona replies):
         pending until the channel reports sent, failed, unknown or returned; spoken for call audio."""
@@ -394,8 +446,8 @@ class Store:
             raise ValueError("role must be scammer or persona")
         received = len(text) if received_chars is None else received_chars
         return await self._write(
-            "INSERT INTO messages (case_id, role, text, ts, received_chars, delivery) VALUES (?,?,?,?,?,?)",
-            (case_id, role, text[:MAX_STORED_CHARS], utc_now(), max(received, 0), delivery))
+            "INSERT INTO messages (case_id, role, text, ts, received_chars, delivery, provenance, source_timestamp) VALUES (?,?,?,?,?,?,?,?)",
+            (case_id, role, text[:MAX_STORED_CHARS], utc_now(), max(received, 0), delivery, provenance, source_timestamp))
 
     async def set_delivery(self, message_id: int, delivery: str) -> None:
         await self._write("UPDATE messages SET delivery=? WHERE id=?", (delivery, message_id))
@@ -435,6 +487,10 @@ class Store:
             await self.db.commit()
             return cur.rowcount == 1
 
+    async def intel_identity(self, case_id: str, kind: str, value: str) -> dict:
+        return await self._one("SELECT id, first_seen FROM intel_items WHERE case_id=? AND kind=? AND value=?",
+                               (case_id, kind, value)) or {}
+
     async def list_intel(self, case_id: str) -> list[dict]:
         return await self._all("SELECT * FROM intel_items WHERE case_id=? ORDER BY id", (case_id,))
 
@@ -443,9 +499,10 @@ class Store:
         Cases that are legitimate or undecided never take part: sharing a website with a scam is not a link. A victim
         report never takes part either: the person who reported a loss is not a suspect."""
         return await self._all(
-            "WITH eligible AS (SELECT i.case_id, i.kind, i.norm, i.first_seen, i.message_id, c.scam_type, "
-            "c.created_at, c.fraud_assessment FROM intel_items i JOIN cases c ON c.id = i.case_id "
-            "WHERE i.norm != '' AND i.grounded = 1 AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0) "
+            "WITH eligible AS (SELECT i.case_id, i.kind, i.norm, i.first_seen, "
+            "COALESCE(i.message_id,er.source_message_id) AS message_id, c.scam_type, c.created_at, c.fraud_assessment "
+            f"FROM intel_items i JOIN cases c ON c.id = i.case_id {REVIEW_JOIN}"
+            f"WHERE i.norm != '' AND {SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0) "
             "SELECT * FROM eligible WHERE (kind, norm) IN ("
             "SELECT kind, norm FROM eligible GROUP BY kind, norm HAVING COUNT(DISTINCT case_id) >= 2)")
 
@@ -465,8 +522,12 @@ class Store:
         return [Event(id=r["id"], ts=r["ts"], case_id=r["case_id"], channel=r["channel"], type=r["type"],
                       data=json.loads(r["data"])) for r in rows]
 
+    async def extraction_events(self, case_id: str) -> list[Event]:
+        rows = await self._all("SELECT * FROM events WHERE case_id=? AND type='intel.extracted' ORDER BY id", (case_id,))
+        return [Event(**{**row, "data": json.loads(row["data"])}) for row in rows]
+
     async def report_events_after(self, case_id: str, cursor: int) -> list[Event]:
-        rows = await self._all("SELECT * FROM events WHERE case_id=? AND type='case.summary' AND id>? ORDER BY id",
+        rows = await self._all("SELECT * FROM events WHERE case_id=? AND type IN ('case.summary','intel.extracted','transcript.final') AND id>? ORDER BY id",
                                (case_id, cursor))
         return [Event(**{**row, "data": json.loads(row["data"])}) for row in rows]
 

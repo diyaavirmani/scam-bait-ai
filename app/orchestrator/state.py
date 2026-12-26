@@ -63,6 +63,7 @@ class CaseState:
     intel_kinds: set = field(default_factory=set)
     last_scammer_mid: int = 0
     answered_upto: int = 0
+    termination_pending: str = ""
     moderation_flagged: bool = False
     assist_latch: str = ""  # reason for protection even if committing the assistance transition failed
     loss_claim_pending: str = ""  # reason for the guidance needed by the turn that answers this burst
@@ -275,6 +276,9 @@ async def _write(st: CaseState, plan: Plan, snap: Snapshot, rows: list[dict]) ->
     """True committed, False revision conflict, None database error."""
     store = get_runtime().store
     cols = {**session.columns(snap), **plan.fields}
+    for row in rows:
+        if row["dimension"] == "mode" and row["to_value"] == "closed":
+            cols.update(completion_reason=row["reason_code"], completed_at=row["ts"])
     write = getattr(store, "commit_state", None)
     try:
         if write is None:  # test fakes without SQL transactions

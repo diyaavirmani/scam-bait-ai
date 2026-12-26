@@ -44,6 +44,16 @@ class Bus:
         if event.type == "intel.extracted":
             from app.networks import on_intel_extracted
             await on_intel_extracted(self, event)  # cheap SQL + union-find; emits network.updated; never raises
+        state_change = event.type == "case.state" and (
+            event.data.get("dimension") == "fraud" or event.data.get("to") == "assistance")
+        correction = event.type == "transcript.committed" and event.data.get("correction")
+        if event.type == "message.received" and event.data.get("role") == "scammer":
+            from app.extraction.spoken import may_correct_identifier
+            correction = may_correct_identifier(event.data.get("text") or "")
+        if event.id and (correction or state_change or event.type in ("case.reviewed", "evidence.reviewed", "intel.extracted")):
+            # An empty graph has no network.updated payload. Invalidate on relevant commits, including removals.
+            await self.emit(Event(type="network.invalidated", case_id=event.case_id, channel=event.channel,
+                                  data={"cause": event.type, "event_id": event.id}))
         return event
 
     def subscribe(self) -> asyncio.Queue:

@@ -213,11 +213,13 @@ async def process_update(update: dict[str, Any]) -> None:
             await asyncio.gather(typing, return_exceptions=True)
 
         async with chat.lock:
-            if chat.epoch != epoch:
-                return
-            if orchestrator.assistance_pending(case["id"]) and (reply is None or reply.mode != "guidance"):
+            if chat.epoch != epoch or (reply is not None and orchestrator.reply_superseded(reply)):
+                if reply and reply.message_id:
+                    await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, "failed")
                 return
             if reply is None:
+                if orchestrator.assistance_pending(case["id"]) or orchestrator.is_goodbye(text):
+                    return
                 await api.send_message(chat_id, FALLBACK_REPLY)  # in character; the error is logged above
                 return
             if reply.coalesced or not reply.text.strip():

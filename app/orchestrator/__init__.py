@@ -21,7 +21,7 @@ from app.domain import InteractionAssessment, TurnObservation
 from app.guidance import GUIDANCE, assistance_kind, guidance
 from app.models import (MAX_STORED_CHARS, MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind,
                         PersonaTurn, Reply)
-from app.orchestrator import policy, session, state
+from app.orchestrator import completion, policy, session, state
 from app.orchestrator.policy import DetectorResult, Plan
 from app.orchestrator.session import Change
 from app.orchestrator.state import (CallListener, CaseState, _call_listeners, _states, _tasks, current_mode,
@@ -39,8 +39,6 @@ log = logging.getLogger(__name__)
 
 WINDOW_TURNS = 4  # opening detection window
 RECHECK_EVERY = 3  # scammer messages between background re-checks after confirmation
-CLOSE_AT = 20
-GOODBYE_MIN = 15
 WANTED_INTEL = ("phone", "upi", "bank_account", "url", "name")
 CALL_WRAP_UP_TURNS = 15
 EXTRACT_TIMEOUT_S = 2.0
@@ -53,7 +51,6 @@ PREFILTER_JUMP = 0.3  # a regex prefilter score rise this big asks for an immedi
 LATE_REPORT_DELAY_S = 1.0  # late lines within this window share one new report version
 MAX_OBSERVATIONS = 200
 
-_GOODBYE_RE = re.compile(r"\b(?:bye|goodbye|good\s+bye|alvida|tata|bye\s+bye)\b", re.IGNORECASE)
 _WORD_RE = re.compile(r"[a-z\u0900-\u097f]+")
 FILLERS = frozenset({
     "haan", "han", "ha", "haa", "hmm", "hm", "hmmm", "ok", "okay", "ji", "haanji", "hanji", "accha", "acha", "achha",
@@ -76,7 +73,7 @@ def reset_state() -> None:
 
 
 def is_goodbye(text: str) -> bool:
-    return bool(_GOODBYE_RE.search(text or ""))
+    return bool(completion.termination(text or ""))
 
 
 def is_filler(text: str) -> bool:
@@ -115,8 +112,9 @@ async def _apply_now(st: CaseState, build: Any, source: str, close_reason: str, 
     was_closed = st.closed
     rows = await _commit(st, build, source, reconcile=reconcile, data=data)
     if rows and side_effects:
-        if not was_closed and st.closed:
-            await _on_closed(st, close_reason)
+        closing = next((r for r in rows if r["dimension"] == "mode" and r["to_value"] == "closed"), None)
+        if closing:
+            await _on_closed(st, close_reason or closing["reason_code"])
         elif was_closed and any(r["dimension"] == "fraud" for r in rows):
             await _late_verdict(st)
     return rows
@@ -140,7 +138,7 @@ def _result_from(fv: Optional[FinalVerdict], kind: str, seq: int, source: str, r
 
 
 async def _apply_detector(st: CaseState, r: DetectorResult,
-                          outcome: Optional[dict] = None) -> Optional[list[dict]]:
+                          outcome: Optional[dict] = None, *, reconcile: bool = True) -> Optional[list[dict]]:
     """Run the authoritative resolver against the committed state and commit what it decides. outcome, when given,
     receives the resolver's discard reason ("" when the result was not discarded)."""
     def build(cs: CaseState) -> Plan:
@@ -152,7 +150,7 @@ async def _apply_detector(st: CaseState, r: DetectorResult,
             log.info("%s result from %s (seq %d) discarded on %s: %s", r.kind, r.source, r.seq, cs.case_id,
                      plan.discarded)
         return plan
-    return await _apply(st, build, "detector")
+    return await _apply(st, build, "detector", reconcile=reconcile)
 
 
 async def _confirm(st: CaseState, fv: FinalVerdict) -> None:
@@ -251,6 +249,8 @@ async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: O
                          st.case_id)
             data = {"kind": c.kind, "value": c.value, "message_id": mid, "source": c.source,
                     "grounded": grounded, "role": role}
+            if hasattr(store, "intel_identity"):
+                data.update(await store.intel_identity(st.case_id, c.kind, c.value))
             if c.kind == "amount" and grounded and source_text:
                 data["span"] = literal_span(c.kind, c.value, source_text)
             await _emit(st, "intel.extracted", data)
@@ -384,11 +384,8 @@ def _schedule_report(case_id: str, st: Optional[CaseState] = None) -> None:
 async def close_quiet_cases(now: Optional[datetime] = None) -> list[tuple[str, str]]:
     """Close the cases whose sender has gone quiet, so they get their report and stop counting as active.
 
-    A goodbye only closes a case at once from message GOODBYE_MIN on; before that the persona answers it (the sender
-    may come back). Without this sweep a sender who said goodbye earlier, or just stopped writing, left the case
-    engaged for ever with no report. Here a case closes GOODBYE_CLOSE_MINUTES after a goodbye at any message count
-    (close_reason sender_left) and IDLE_CLOSE_HOURS after any other last message (close_reason inactive). A new
-    message after that opens a new case for the same chat. Returns [(case_id, reason)]."""
+    The shorter goodbye timeout recovers historical cases and interrupted closes. Ordinary
+    inactivity still uses IDLE_CLOSE_HOURS. A newer message always defeats the sweep."""
     rt = get_runtime()
     now = now or datetime.now(timezone.utc)
     goodbye_s = rt.settings.goodbye_close_minutes * 60
@@ -527,6 +524,16 @@ def assistance_pending(case_id: str) -> bool:
     return bool(st and (st.loss_claim_pending or st.assist_latch or st.snap.victim))
 
 
+def reply_superseded(reply: Reply) -> bool:
+    """Check again at channel delivery, after waits such as typing and metadata lookup."""
+    st = _states.get(reply.case_id)
+    if st is None:
+        return False
+    if not reply.closed and (st.closed or st.termination_pending):
+        return True
+    return reply.mode != "guidance" and assistance_pending(reply.case_id)
+
+
 def _combine_help(*kinds: str) -> str:
     """A follow-up or a coalesced message must not erase an earlier loss claim."""
     return next((k for k in ("reported_loss", "possible_loss", "help") if k in kinds), "")
@@ -564,16 +571,54 @@ async def _dispute_loss_claim(st: CaseState) -> bool:
 # ---------------------------------------------------------------------------------------------------------------
 # Chat
 # ---------------------------------------------------------------------------------------------------------------
+async def finish_investigation(case_id: str) -> dict:
+    """Commit a manual closure through the existing state lock, including during a pending reply."""
+    store = get_runtime().store
+    row = await store.get_case(case_id)
+    st = await _state(case_id, row["channel"])
+    if not st.closed:
+        st.termination_pending = "reviewer_finished"
+        await _close(st, "reviewer_finished", source="reviewer")
+        if not st.closed:
+            st.termination_pending = ""
+            raise RuntimeError("closure did not commit")
+        _cancel_investigations(st)
+    return await store.get_case(case_id)
+
+
+async def _end_text(st: CaseState, decision: completion.Completion) -> Reply:
+    """Never enter the persona for a stop. A natural farewell may receive one brief acknowledgment."""
+    reason = decision.reason
+    text = "Goodbye." if reason == "goodbye" and st.channel == "api" else ""
+    mid = None
+    if text:
+        mid = await _remember(st, "persona", text, delivery="pending")
+        await _emit(st, "persona.reply", {"text": text, "message_id": mid, "turn": st.scammer_count,
+                                           "mode": "wrap_up", "degraded": False, "language": "en"})
+    _cancel_investigations(st)
+    await _close(st, reason)
+    return Reply(case_id=st.case_id, text=text, mode="wrap_up", message_id=mid, closed=st.closed,
+                 turn=st.scammer_count, verdict=st.verdict, scam_type=st.scam_type)
+
+
 async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     context = await _sender_context(case_id)
     stored, text, received = _inbound(text, context)  # OTPs and PINs never reach the store or a model
     st = await _state(case_id, channel)
+    ending = completion.termination(text)
+    if ending and st.closed:
+        return Reply(case_id=case_id, text="", closed=True, turn=st.scammer_count,
+                     verdict=st.verdict, scam_type=st.scam_type, mode="wrap_up")
+    if ending:
+        st.termination_pending = ending
     try:
         mid = await _remember(st, "scammer", stored, received)
     except Exception:
+        if ending:
+            st.termination_pending = ""
         log.exception("persisting scammer message failed for %s", case_id)
         st.degraded_count += 1
-        return Reply(case_id=case_id, text=fallback_reply(text), degraded=True, turn=st.scammer_count,
+        return Reply(case_id=case_id, text="" if ending else fallback_reply(text), degraded=True, turn=st.scammer_count,
                      verdict=st.verdict, scam_type=st.scam_type)  # type: ignore[arg-type]
     st.scammer_count += 1
     my_turn = st.scammer_count
@@ -594,7 +639,8 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     # claim is disputed and their message is still extracted; a person with no suspicion on them is not
     disputed = kind and _disputable(st, kind) and policy.scam_signal(st.snap, st.basis)
     if not st.closed:
-        _spawn(_moderate(st, text))
+        if not ending:
+            _spawn(_moderate(st, text))
         if not (st.snap.victim or st.assist_latch or (kind and not disputed)):
             await _extract_and_store(st, stored, mid)
 
@@ -604,6 +650,14 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
                          verdict=st.verdict, scam_type=st.scam_type)  # type: ignore[arg-type]
         st.answered_upto = st.last_scammer_mid
         pending, st.loss_claim_pending = st.loss_claim_pending, ""
+        if st.termination_pending and st.closed:
+            return await _suppress_reply(st)
+        if not st.closed:
+            decision = await completion.decide(st, text, (await memory.get(case_id))["history"])
+            if decision.complete and decision.reason not in ("turn_limit", "legit_close"):
+                if pending and not st.snap.victim and not policy.scam_signal(st.snap, st.basis):
+                    await _enter_assistance(st, pending)
+                return await _end_text(st, decision)
         if st.snap.victim or st.assist_latch or (pending and not _disputable(st, pending)):
             return await _guidance_turn(st, text, pending)
         if pending and not st.closed:
@@ -614,7 +668,7 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
             out, _ = reply_guard(fallback_reply(text, mode="wrap_up"), detect_language(text))
             return Reply(case_id=case_id, text=out, closed=True, turn=st.scammer_count, verdict=st.verdict,
                          scam_type=st.scam_type, mode="wrap_up")  # type: ignore[arg-type]
-        return await _turn(st, text)
+        return await _turn(st, text, decision)
 
 
 async def _guidance_turn(st: CaseState, latest: str, kind: str = "reported_loss") -> Reply:
@@ -622,19 +676,10 @@ async def _guidance_turn(st: CaseState, latest: str, kind: str = "reported_loss"
     The text is fixed and vetted, so it skips the persona reply guard (which would mask the portal link)."""
     first = not (st.snap.victim or st.assist_latch)
     await _enter_assistance(st, kind)
+    if st.termination_pending:
+        return await _suppress_reply(st)
     language = detect_language(latest)
-    text = guidance(language, first)
-    try:
-        pmid = await _remember(st, "persona", text, delivery="pending")
-    except Exception:
-        log.exception("persisting guidance reply failed for %s", st.case_id)
-        pmid = None
-    await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": "guidance",
-                                      "degraded": False, "language": language,
-                                      "assistance_kind": st.assist_latch})
-    return Reply(case_id=st.case_id, text=text, closed=st.closed, turn=st.scammer_count,
-                 verdict=st.verdict, scam_type=st.scam_type, mode="guidance",  # type: ignore[arg-type]
-                 message_id=pmid)
+    return await _send_guidance(st, guidance(language, first), language, {"assistance_kind": st.assist_latch})
 
 
 async def _loss_claim_turn(st: CaseState, latest: str) -> Reply:
@@ -647,15 +692,27 @@ async def _loss_claim_turn(st: CaseState, latest: str) -> Reply:
     language = detect_language(latest, previous=st.last_language or None)
     text = guidance(language, st.loss_claims == 0)
     st.loss_claims += 1
+    return await _send_guidance(st, text, language, {"loss_claim_disputed": True})
+
+
+async def _send_guidance(st: CaseState, text: str, language: str, detail: dict) -> Reply:
+    if st.termination_pending:
+        return await _suppress_reply(st)
     try:
         pmid = await _remember(st, "persona", text, delivery="pending")
     except Exception:
         log.exception("persisting guidance reply failed for %s", st.case_id)
         pmid = None
+    if st.termination_pending:
+        return await _suppress_reply(st, pmid)
     await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": "guidance",
-                                      "degraded": False, "language": language, "loss_claim_disputed": True})
+                                      "degraded": False, "language": language, **detail})
+    if st.termination_pending:
+        return await _suppress_reply(st, pmid)
+    if not st.closed and st.scammer_count >= getattr(get_runtime().settings, "max_turns", 20):
+        await _close(st, "turn_limit")
     return Reply(case_id=st.case_id, text=text, closed=st.closed, turn=st.scammer_count,
-                 verdict=st.verdict, scam_type=st.scam_type, mode="guidance",  # type: ignore[arg-type]
+                 verdict=st.verdict, scam_type=st.scam_type, mode="guidance",
                  message_id=pmid)
 
 
@@ -693,7 +750,10 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
     final, reason = await _detect(ensemble.detect_opening(window, st.case_id, on_fast), "detection")
     shown = final or FinalVerdict(verdict="unknown", stage="final", decided_by="none")
     st.decisions_available = shown.decisions_available
-    await _emit_detection(st, _verdict_data(shown))
+    detection = _verdict_data(shown)
+    if final is None:
+        detection["failure_reason"] = reason or "detector_unavailable"
+    await _emit_detection(st, detection)
     await _apply_detector(st, _result_from(final, "final", seq, "chat_final", reason))
 
 
@@ -705,7 +765,7 @@ async def _suppress_reply(st: CaseState, mid: Optional[int] = None) -> Reply:
                  verdict=st.verdict, scam_type=st.scam_type)
 
 
-async def _turn(st: CaseState, latest: str) -> Reply:
+async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> Reply:
     rt = get_runtime()
     mem = await memory.get(st.case_id)
     language = detect_language(latest, previous=st.last_language or None)
@@ -715,9 +775,7 @@ async def _turn(st: CaseState, latest: str) -> Reply:
     def persona_args(mode: str) -> tuple:
         return (list(mem["history"]), list(mem["key_facts"]), language, mode, _missing(st))
 
-    close_now = (st.scammer_count >= CLOSE_AT or (st.scammer_count >= GOODBYE_MIN and is_goodbye(latest))
-                 or st.legit_close)
-    if close_now:
+    if decision.complete:
         mode = "wrap_up"
     else:
         if _chat_detection_due(st, latest):
@@ -741,7 +799,7 @@ async def _turn(st: CaseState, latest: str) -> Reply:
             task.cancel()
         turn, err = await _run_persona(st, *persona_args(mode))
 
-    if assistance_pending(st.case_id):
+    if st.termination_pending or assistance_pending(st.case_id):
         return await _suppress_reply(st)
     withdrawn = mode == "bait" and st.snap.mode != "persona"
     if withdrawn:  # a reviewer or a newer verdict withdrew engagement while the reply was generated
@@ -768,17 +826,16 @@ async def _turn(st: CaseState, latest: str) -> Reply:
     except Exception:
         log.exception("persisting persona reply failed for %s", st.case_id)
         pmid = None
-    if assistance_pending(st.case_id):
+    if st.termination_pending or assistance_pending(st.case_id):
         return await _suppress_reply(st, pmid)
     await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": mode,
                                       "degraded": degraded, "language": language})
-    if turn is not None and not assistance_pending(st.case_id):
+    if turn is not None and not st.termination_pending and not assistance_pending(st.case_id):
         await _after_persona(st, turn, mode)
-    if assistance_pending(st.case_id):
+    if st.termination_pending or assistance_pending(st.case_id):
         return await _suppress_reply(st, pmid)
-    if close_now:
-        code = "legit_close" if st.legit_close else ("turn_limit" if st.scammer_count >= CLOSE_AT else "goodbye")
-        await _close(st, code=code)
+    if decision.complete:
+        await _close(st, code=decision.reason)
     return Reply(case_id=st.case_id, text=text, degraded=degraded, closed=st.closed, turn=st.scammer_count,
                  verdict=st.verdict, scam_type=st.scam_type, mode=mode, message_id=pmid)  # type: ignore[arg-type]
 
@@ -1071,6 +1128,11 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
             await _extract_and_store(st, stored, mid)
         await _late_line(st, role, stored, mid)
         return None
+    if mid is not None:
+        # The bridge announces a final caption before its outbox persists the line.
+        from app.extraction.spoken import may_correct_identifier
+        await _emit(st, "transcript.committed", {"message_id": mid, "speaker": role,
+                                                 "correction": caller and may_correct_identifier(stored)})
     if st.snap.transport in ("", "created", "connecting"):
         await _apply(st, Plan(changes=[Change("transport", "live", "call_live", "first transcript line")]),
                      "transport", reconcile=False)

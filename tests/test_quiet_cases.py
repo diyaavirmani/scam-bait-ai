@@ -33,8 +33,10 @@ OPENING = ["Hello sir, I am from the SEBI desk, you won a trading bonus.", "Pay 
 async def test_early_goodbye_closes_after_the_wait(tmp_path, fakes):
     rt = await install(tmp_path, persona_handler)
     cid = await _new_case(rt)
-    await _chat(rt, cid, OPENING + ["ok bye, busy now"])
-    assert (await rt.store.get_case(cid))["status"] == "engaged"  # message 3: the persona still answers
+    await _chat(rt, cid, OPENING)
+    # Model a legacy row where the process exited between storing the goodbye and closing.
+    await rt.store.add_message(cid, "scammer", "ok bye, busy now")
+    assert (await rt.store.get_case(cid))["status"] == "engaged"
     await _age(rt, cid, 30)
     assert await orch.close_quiet_cases() == []  # 30 minutes: the sender may come back
     await _age(rt, cid, 61)
@@ -61,7 +63,8 @@ async def test_silence_closes_after_a_day_and_a_returning_sender_gets_a_new_case
 async def test_a_new_message_keeps_the_case_open(tmp_path, fakes, monkeypatch):
     rt = await install(tmp_path, persona_handler)
     cid = await _new_case(rt)
-    await _chat(rt, cid, OPENING + ["bye"])
+    await _chat(rt, cid, OPENING)
+    await rt.store.add_message(cid, "scammer", "bye")
     await _age(rt, cid, 90)
     real = rt.store.quiet_open_cases
 

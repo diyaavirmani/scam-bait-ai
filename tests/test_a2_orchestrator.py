@@ -157,12 +157,13 @@ async def test_demo_chat_end_to_end(tmp_path, fakes):
     assert {c["model"] for c in rt.cerebras.calls if c["step"] == "persona"} == {rt.settings.persona_model}
 
 
-async def test_goodbye_before_15_does_not_close(tmp_path):
+async def test_goodbye_before_15_closes_without_further_engagement(tmp_path):
     rt = await install(tmp_path, persona_handler)
     cid = await _new_case(rt)
     await orch.handle_message(cid, "api", DEMO[0])
     r = await orch.handle_message(cid, "api", "ok bye")
-    assert not r.closed and (await rt.store.get_case(cid))["status"] == "engaged"
+    assert r.closed and (await rt.store.get_case(cid))["status"] == "closed"
+    assert r.mode == "wrap_up" and (await rt.store.get_case(cid))["completion_reason"] == "goodbye"
 
 
 async def test_hard_close_at_20(tmp_path):
