@@ -461,7 +461,8 @@ class Store:
         from app.evidence import annotate_intel, build_records, check_amounts, record_key
 
         rows = await self._all(
-            "SELECT i.*, c.verdict, c.fraud_assessment, c.victim_report, er.decision, er.reviewer, er.note, er.created_at "
+            "SELECT i.*, c.verdict, c.fraud_assessment, c.victim_report, er.decision, er.reviewer, er.note, er.created_at, "
+            "er.source_message_id, er.corrected_value "
             f"FROM intel_items i JOIN cases c ON c.id=i.case_id {REVIEW_JOIN}"
             f"WHERE i.case_id IN ({marks}) ORDER BY i.id", tuple(case_ids))
         # One batch for the complete sender context, including later corrections and source events.
@@ -480,10 +481,11 @@ class Store:
                 src.setdefault((cid, d.get("kind"), d.get("value")), d.get("source"))
         for row in rows:
             cid = row["case_id"]
-            review = {k: row.pop(k) for k in ("decision", "reviewer", "note", "created_at")}
+            review = {k: row.pop(k) for k in ("decision", "reviewer", "note", "created_at",
+                                               "corrected_value", "source_message_id")}
             if review["decision"]:
                 key = record_key(row["kind"], row["value"])
-                decisions[cid].append({**review, "kind": key[0], "norm": key[1]})
+                decisions[cid].append({**review, "kind": key[0], "norm": key[1], "value": row["value"]})
             row["source"] = src.get((cid, row["kind"], row["value"]))
             items[cid].append(row)
         result = []

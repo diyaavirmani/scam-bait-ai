@@ -159,3 +159,34 @@ def test_alerts_and_speculation_do_not_supply_harm(text):
 def test_inbound_mistaken_payment_is_not_an_outbound_loss():
     previous = "Aapke account mein galti se paise chale gaye."
     assert not interpret("Paise wapas karna please.", previous).kind
+
+
+@pytest.mark.parametrize("message", [
+    "The caller said my balance fell.",
+    "She told me I had already transferred the fee.",
+    "A text says my payment was reversed.",
+    "My dad received a message saying his card was debited twice.",
+    "Kisi ne bola ki paise kat gaye.",
+    "उन्होंने बताया कि मेरे पैसे कट गए।",
+])
+def test_unquoted_relay_is_not_the_senders_transaction(message):
+    signal = interpret(message)
+    assert signal.reported and signal.kind == "help" and not signal.transaction
+
+
+def test_senders_independent_admission_survives_a_reported_claim():
+    signal = interpret("The text said my money was safe, but I paid a fake broker yesterday.")
+    assert signal.kind == "reported_loss" and signal.transaction == "reported_paid"
+
+
+def test_credential_precaution_does_not_hide_a_later_demand():
+    for caution in ("We never ask you to share a PIN.", "Never disclose your password.", "Do not share your OTP."):
+        assert interpret(caution).intent == Intent.ORDINARY
+        assert interpret(caution + " Send me your OTP now.").intent == Intent.ATTEMPT
+
+
+def test_disclosing_a_secret_can_cause_harm_without_a_payment():
+    signal = interpret("My brother got tricked and shared his password with a fake agent.")
+    assert signal.intent == Intent.RECOVERY and signal.transaction == "possible_harm"
+    assert interpret("I never shared my password with anyone.").intent != Intent.RECOVERY
+    assert interpret("We sent an ID card to the office.").intent != Intent.RECOVERY

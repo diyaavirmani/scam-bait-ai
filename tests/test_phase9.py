@@ -57,3 +57,30 @@ async def test_related_playground_is_one_visitor_only(v3):
         assert matches[0]["shared"][0]["kind"] == "url"
         assert (await bob.get("/cases/" + c)).status_code == 404
         assert not (await case_detail(b))["related"]
+
+
+async def test_reordered_content_bridge_survives_without_identifier_ownership(v3):
+    rt, _ = v3
+    store = rt.store
+    left, _ = await seed(store, "api", "The contractor desk.", "first@okaxis")
+    middle, _ = await seed(store, "sms", "Your amber locker delivery requires a second postal insurance receipt.",
+                           "first@okaxis")
+    relay, _ = await seed(store, "telegram", "A second postal insurance receipt is required for your amber locker delivery.",
+                          "second@okaxis")
+    right, _ = await seed(store, "call", "Activate shipment.", "second@okaxis")
+    leads = {r["case_id"]: r for r in (await case_detail(left))["related"]}
+    assert leads[right]["relationship"] == "indirect" and leads[right]["via"] == middle
+    assert not leads[right]["network"] and not leads[right]["shared"] and not leads[right]["script"]
+    await review_evidence(store, relay, "upi", "second@okaxis", "rejected")
+    assert {r["case_id"] for r in (await case_detail(left))["related"]} == {middle, relay}
+    assert not (await case_detail(right))["related"]
+
+
+def test_common_landing_page_does_not_bridge_distinct_payment_groups():
+    from app.networks import build_networks
+    rows = [dict(case_id=cid, kind="url", norm="portal.invalid/login", first_seen="2026-01-01")
+            for cid in ("a", "b", "c")]
+    assert not build_networks(rows)
+    rows.extend(dict(row, norm="portal.invalid/merchant/fictional") for row in rows[:2])
+    groups = build_networks(rows)
+    assert [group["case_ids"] for group in groups] == [["a", "b"]]

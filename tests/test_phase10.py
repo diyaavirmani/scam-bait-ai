@@ -38,6 +38,9 @@ async def test_review_history_revises_effective_evidence_and_links(v3):
     rows = {r["value"]: r for r in (await case_detail(cid))["evidence_records"]}
     assert rows[a]["category"] == "rejected" and rows[a]["superseded_by"] == b
     assert rows[b]["history"][-1]["message_id"] == mid
+    # The paged dashboard rebuilds records separately from case detail.
+    page = {r["value"]: r for r in await rt.store.intel_for_cases([cid])}
+    assert page[a]["category"] == "rejected"
     assert rows[b]["category"] != "human_reviewed"
     with pytest.raises(HTTPException) as stale:
         await save("rejected", 1)

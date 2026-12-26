@@ -110,7 +110,17 @@ def build_networks(rows: list[dict], *, visitor_only: bool = False) -> list[dict
         case_info[r["case_id"]] = {"provisional": r.get("fraud_assessment") != "confirmed",
                                    "scam_type": r.get("scam_type") or "unknown", "created_at": r.get("created_at") or ""}
     uf = _UnionFind()
-    shared_keys = {k: cases for k, cases in by_key.items() if len(cases) >= 2}
+    shared_keys = {}
+    for key, cases in by_key.items():
+        _, kind, norm = key
+        if len(cases) < 2:
+            continue
+        # Widely recurring generic landing pages can bridge unrelated cases.
+        # Suppress that edge only, retaining independent handles and deep links.
+        if kind == "url" and len(cases) >= 3 and norm.partition("/")[2].casefold() in {
+                "", "home", "login", "index", "index.html", "info", "start", "signin", "help", "support"}:
+            continue
+        shared_keys[key] = cases
     for cases in shared_keys.values():
         ids = sorted(cases)
         for other in ids[1:]:
