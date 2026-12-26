@@ -32,6 +32,8 @@ class Bus:
                 event.id = await self.store.add_event(event)
             except Exception:  # the pipeline must keep going even if the DB write fails
                 log.exception("event store failed for type=%s", event.type)
+                if "participant" in event.data:
+                    return event  # never publish an uncommitted interpretation
         for q in list(self._subs):
             try:
                 q.put_nowait(event)

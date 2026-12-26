@@ -106,7 +106,12 @@ export interface ReportState {
   generated_at?: string | null;
   error?: string | null;
 }
+interface Observation { intent: string; reason: string; message_id: number }
+export interface ParticipantState extends Observation {
+  mode: string; warning_signs: boolean; clarify: boolean; transaction: string | null; history: Observation[];
+}
 export interface CaseData {
+  participant?: ParticipantState | null;
   report_state?: ReportState;
   evidence_records?: EvidenceRecord[];
   item_reviews?: ItemReview[];

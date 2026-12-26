@@ -1,3 +1,4 @@
+import { Participant } from '../components/Participant';
 import { useEffect, useMemo } from 'react';
 import { ChannelBadge, ChannelFilter, CommunicationStats, Completion, Reference } from '../components/Communication';
 import { sortedRows, useCaseDetail, type Store } from '../lib/store';
@@ -64,6 +65,7 @@ export const Cases = ({ store, channel, filter, selected, message, select }: Cas
             <div key={cd.case.id} className="col-span-12 lg:col-span-8 min-w-0 break-words space-y-6">
               <Panel title={'Case ' + cd.case.id} right={<VerdictBadge c={cd.case} />}>
                 <ModeNote c={cd.case} />
+                <Participant data={cd} jump={mid => select(cd.case.id, mid)} />
                 <CommunicationStats item={cd.case} />
                 <Completion cd={cd} store={store} />
                 <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">

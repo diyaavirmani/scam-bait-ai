@@ -18,10 +18,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from app.domain import InteractionAssessment, TurnObservation
-from app.guidance import GUIDANCE, assistance_kind, guidance
+from app.guidance import GUIDANCE, guidance
 from app.models import (MAX_STORED_CHARS, MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind,
                         PersonaTurn, Reply, Verdict)
-from app.orchestrator import completion, policy, session, state
+from app.orchestrator import completion, intent, policy, session, state
 from app.orchestrator.policy import DetectorResult, Plan
 from app.orchestrator.session import Change
 from app.orchestrator.state import (CallListener, CaseState, _call_listeners, _states, _tasks, current_mode,
@@ -578,6 +578,15 @@ def reply_superseded(reply: Reply) -> bool:
     return reply.mode != "guidance" and assistance_pending(reply.case_id)
 
 
+def _protect(st: CaseState, signal: intent.Signal) -> str:
+    if signal.kind:
+        st.assistance_intent = signal.intent
+        st.corrected_loss = signal.transaction in ("failed", "denied")
+        if st.corrected_loss:
+            st.loss_claim_pending = ""
+    return signal.kind
+
+
 def _combine_help(*kinds: str) -> str:
     """A follow-up or a coalesced message must not erase an earlier loss claim."""
     return next((k for k in ("reported_loss", "possible_loss", "help") if k in kinds), "")
@@ -585,7 +594,7 @@ def _combine_help(*kinds: str) -> str:
 
 async def _enter_assistance(st: CaseState, kind: str) -> None:
     """Latch protection immediately. Persist a new reason even if guidance is already active."""
-    st.assist_latch = _combine_help(st.snap.assistance_kind, st.assist_latch, kind)
+    st.assist_latch = "help" if st.corrected_loss else _combine_help(st.snap.assistance_kind, st.assist_latch, kind)
     if not st.closed and (not st.snap.victim or st.snap.assistance_kind != st.assist_latch):
         await _apply(st, lambda cs: policy.resolve_assistance(cs.snap, cs.assist_latch), "orchestrator")
     _cancel_investigations(st)
@@ -670,7 +679,8 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     st.scammer_count += 1
     my_turn = st.scammer_count
     st.last_scammer_mid = max(st.last_scammer_mid, mid)
-    kind = assistance_kind(text, context)
+    signal = intent.interpret(text, context)
+    kind = _protect(st, signal) if not st.closed and not ending else ""
     if kind:
         # set with last_scammer_mid, before any await: the turn that answers this message (its own, or an earlier
         # one it is coalesced into) sees the claim and decides it against the committed state
@@ -681,6 +691,8 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     received_data = {"role": "scammer", "text": stored, "message_id": mid, "turn": my_turn}
     if len(stored) > len(text) or received > len(stored):
         received_data.update(analysed_chars=len(text), stored_chars=len(stored), received_chars=received)
+    if not st.closed and not ending:
+        received_data["participant"] = signal.observation()
     await _emit(st, "message.received", received_data)
     # a sender already suspected of fraud does not become a victim by claiming a loss (policy.scam_signal): the
     # claim is disputed and their message is still extracted; a person with no suspicion on them is not
@@ -726,8 +738,10 @@ async def _guidance_turn(st: CaseState, latest: str, kind: str = "reported_loss"
     await _enter_assistance(st, kind)
     if st.termination_pending:
         return await _suppress_reply(st)
-    language = detect_language(latest)
-    return await _send_guidance(st, guidance(language, first), language, {"assistance_kind": st.assist_latch})
+    language = detect_language(latest, previous=st.last_language or None)
+    st.last_language = language
+    advice = intent.advice(st.assistance_intent, language, first, st.assist_latch)
+    return await _send_guidance(st, advice, language, {"assistance_kind": st.assist_latch})
 
 
 async def _loss_claim_turn(st: CaseState, latest: str) -> Reply:
@@ -1247,7 +1261,10 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
                      end_ms: Optional[int], delivery: Optional[str]) -> Optional[str]:
     caller = role == "caller"
     late = st.call_ended or st.closed
-    kind = assistance_kind(text, (await _sender_contexts(st.case_id))[1]) if caller and not late else ""
+    signal = intent.interpret(text, (await _sender_contexts(st.case_id))[1]) if caller and not late else None
+    if signal and completion.termination(text):
+        signal = None
+    kind = _protect(st, signal) if signal else ""
     try:  # a persona line on a call is the transcript of audio GPT-Live generated; delivery says what was heard
         mid = await _remember(st, "scammer" if caller else "persona", stored, received,
                               delivery="" if caller else (delivery or "spoken"))
@@ -1263,6 +1280,7 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
         # The bridge announces a final caption before its outbox persists the line.
         from app.extraction.spoken import may_correct_identifier
         await _emit(st, "transcript.committed", {"message_id": mid, "speaker": role,
+                                                 **({"participant": signal.observation()} if signal else {}),
                                                  "correction": caller and may_correct_identifier(stored)})
     if st.snap.transport in ("", "created", "connecting"):
         await _apply(st, Plan(changes=[Change("transport", "live", "call_live", "first transcript line")]),
@@ -1330,7 +1348,7 @@ async def _call_assistance(st: CaseState, text: str, kind: str) -> Optional[str]
     if not first or _call_listeners.get(st.case_id):
         return None
     lang = detect_language(text)
-    nudge = ASSIST_NUDGE + GUIDANCE.get(lang, GUIDANCE["en"])
+    nudge = ASSIST_NUDGE + intent.advice(st.assistance_intent, lang, True, st.assist_latch)
     st.last_nudge = nudge
     return nudge
 

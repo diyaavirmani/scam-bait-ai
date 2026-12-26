@@ -1,3 +1,4 @@
+import { Participant } from '../components/Participant';
 import { useEffect, useMemo, useState } from 'react';
 import { sortedRows, useCaseDetail, type DetailState, type Store } from '../lib/store';
 import type { Case, CaseData, Health } from '../lib/types';
@@ -54,6 +55,7 @@ export const DetectionPanel = ({ cd, health }: { cd: CaseData; health: Health | 
     || (!provider?.decisions_state && provider?.state === 'unavailable' && !health?.checks.decisions?.available);
   return (
     <Panel title="Detection (model opinions)" right={decisionsDown ? <span className="text-xs font-semibold px-2 py-1 rounded bg-yellow-50 text-yellow-700 border border-yellow-200">Decisions unavailable</span> : undefined}>
+      <Participant data={cd} />
       {rows.length === 0 ? <Empty text="No verdict yet" /> : (
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {rows.slice(-8).map((e, i) => (

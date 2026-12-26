@@ -269,7 +269,7 @@ async def _turn(row: dict) -> None:
         return
     later = await store._all("SELECT action,body FROM sms_inbox WHERE ref=? AND id>? AND state='queued'", (ref,row["id"]))
     if orch.reply_superseded(reply) or any(m["action"] == "STOP" or termination(m["body"]) or
-                                            orch.assistance_kind(m["body"], row["body"]) for m in later):
+                                            orch.intent.interpret(m["body"], row["body"]).kind for m in later):
         if reply.message_id:
             await orch.record_delivery(cid, "sms", reply.message_id, "canceled")
         return

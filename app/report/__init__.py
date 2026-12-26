@@ -257,6 +257,9 @@ async def _generate(rt, case, messages, intel, current):
                   interaction_type=case.get("interaction_type"), review_status=case.get("review_status") or "unreviewed",
                   victim_assistance=bool(case.get("victim_report")), provenance="imported" if case.get("imported") else "channel",
                   communication_stats=stats)
+    if hasattr(rt.store, "events_for_case"):
+        from app.orchestrator.intent import project
+        report["participant"] = project(case, messages, await rt.store.events_for_case(case_id, 2000))
     report["input_revision"] = current
     report["fraud_assessment"] = assessment(case)
     report["provisional"] = suspect and assessment(case) == "suspected"

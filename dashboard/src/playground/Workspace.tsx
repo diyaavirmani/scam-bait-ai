@@ -1,3 +1,4 @@
+import { Participant } from '../components/Participant';
 import { useEffect, useRef, useState } from 'react';
 import { Activity, FileText, ListChecks, MessagesSquare, Play, FileSearch } from 'lucide-react';
 import { modeLabels, time, words, type Snapshot, type Choose } from './api';
@@ -115,6 +116,7 @@ export function Workspace({ ctrl, choose }: { ctrl: Controller; choose: Choose }
     </section>
     <aside className="pg-findings" aria-label="Investigation findings" ref={panel}>
       {tab !== 'report' && <Assessment data={data} />}
+      {tab !== 'report' && <Participant data={data} jump={jump} />}
       {(tab === 'evidence' || tab === 'chat') && <EvidenceList data={data} jump={jump} />}
       {tab === 'activity' && <Timeline data={data} jump={jump} />}
       {tab === 'report' && <Report ctrl={ctrl} back={() => select('chat')} choose={choose} />}

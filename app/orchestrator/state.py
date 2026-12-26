@@ -66,6 +66,8 @@ class CaseState:
     answered_upto: int = 0
     termination_pending: str = ""
     moderation_flagged: bool = False
+    assistance_intent: str = ""
+    corrected_loss: bool = False
     assist_latch: str = ""  # reason for protection even if committing the assistance transition failed
     loss_claim_pending: str = ""  # reason for the guidance needed by the turn that answers this burst
     loss_claims: int = 0  # disputed loss claims answered with the guidance text

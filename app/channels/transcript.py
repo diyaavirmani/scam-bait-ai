@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 import app.orchestrator as orch
 from app.channels.decision import case_decision
 from app.detection import ensemble
-from app.guidance import assistance_kind
+from app.orchestrator import intent
 from app.models import MAX_TEXT_CHARS, FinalVerdict
 from app.persona.safety import chain_context, redact_secrets
 from app.runtime import get_runtime
@@ -74,7 +74,8 @@ def _prepare(body: Transcript, *, mask: Callable[[str], str] | None = None) -> t
             text = mask(text)
         history[msg.role].append(text)
         if msg.role == "sender":
-            kind = orch._combine_help(kind, assistance_kind(text, previous))
+            signal = intent.interpret(text, "\n".join(history["sender"][:-1][-6:]))
+            kind = signal.kind if signal.transaction in ("denied", "failed") else orch._combine_help(kind, signal.kind)
         lines.append({"role": "scammer" if msg.role == "sender" else "persona",
                       "text": text, "source_timestamp": msg.timestamp})
     return lines, kind
@@ -83,9 +84,14 @@ def _prepare(body: Transcript, *, mask: Callable[[str], str] | None = None) -> t
 async def _assess(st: orch.CaseState, lines: list[dict], kind: str) -> None:
     # This case already holds the complete imported history. Observe the claimed roles in order.
     st.observations.clear()
+    previous = []
     for msg in lines:
         if msg["role"] == "scammer":
             st.last_scammer_mid = msg["id"]
+            signal = intent.interpret(msg["text"], "\n".join(previous[-6:]))
+            previous.append(msg["text"][:600])
+            await orch._emit(st, "transcript.committed", {"message_id": msg["id"], "speaker": "sender",
+                                                         "participant": signal.observation()})
             await orch._classify(st, msg["text"], None, None, reconcile=False)
         else:
             st.observations.append(orch.TurnObservation(role="persona", text=msg["text"]))

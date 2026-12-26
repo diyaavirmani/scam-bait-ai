@@ -45,6 +45,7 @@ export interface Evidence {
   suspect: boolean;
 }
 export interface Snapshot {
+  participant?: import('../lib/types').ParticipantState | null;
   case: Investigation & {
     step: number;
     completed_at?: string | null;
