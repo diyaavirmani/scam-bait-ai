@@ -1,5 +1,7 @@
 # SCAM-BAIT (old) - Phase 1 audit
 
+> Historical original audit. See the [current documentation](../README.md) for setup, scope and release verification.
+
 | | |
 |---|---|
 | Repo audited | `diyaavirmani/SCAM-BAIT` (private), cloned read-only to `~/Projects/scambait/scambait-old/` |

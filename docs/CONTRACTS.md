@@ -1,5 +1,7 @@
 # Contracts
 
+> Historical earlier contracts. See the [current documentation](../README.md) for setup, scope and release verification.
+
 These are fixed before the parallel tracks start. Code lives in `app/models.py` (types), `app/runtime.py` (dependencies) and the stub modules. If a track needs a change here, the integrator makes it.
 
 ## Process model

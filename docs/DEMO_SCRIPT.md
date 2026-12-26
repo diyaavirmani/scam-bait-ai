@@ -1,6 +1,8 @@
-# SCAM-BAIT demo script (phone test)
+# Historical phone test script
 
-Run this after Claude Code says the build is done and the app runs locally with `PUBLIC_BASE_URL` (ngrok) set. Open the dashboard `/chats` on your laptop and Telegram on your phone, side by side. All values below are fake on purpose (reserved `.example` domains, a `+91 90000` test number, a made-up account and IFSC). Never use real ones.
+This document records the synthetic fixtures behind the original phone and chat tests. The following steps involve external services. For the current, local-only demonstration use the [playground walkthrough](demo.md).
+
+All values below are fake on purpose (reserved `.example` domains, a `+91 90000` test number, a made-up account and IFSC). Never use real ones.
 
 ## A. Telegram chat (about 10 minutes)
 Send each line as one message. Wait for the persona's reply before sending the next one. "Watch" says what should appear on `/chats`.

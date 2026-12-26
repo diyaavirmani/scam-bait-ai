@@ -1,5 +1,7 @@
 # Build plan (1 Nov 2026, IST)
 
+> Historical original plan. See the [current documentation](../README.md) for setup, scope and release verification.
+
 Spec: `docs/REBUILD_REPORT.md`. Audit: `docs/AUDIT.md`. Contracts: `docs/CONTRACTS.md`. User test: `docs/DEMO_SCRIPT.md`.
 
 | Time | Who | Commits |

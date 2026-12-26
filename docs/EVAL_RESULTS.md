@@ -1,5 +1,7 @@
 # Evaluation results
 
+> Historical earlier results. See the [current documentation](../README.md) for setup, scope and release verification.
+
 Measured numbers only. Anything that did not run says "not run" and why.
 
 | Run | Value |

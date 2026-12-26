@@ -50,3 +50,9 @@ venv/
 .idea/
 .vscode/
 .DS_Store
+
+# Local browser verification and demonstration captures
+playwright-report/
+test-results/
+*.webm
+*.mp4

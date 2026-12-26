@@ -1,5 +1,7 @@
 # SCAM-BAIT rebuild report
 
+> Historical earlier implementation report. See the [current documentation](../README.md) for setup, scope and release verification.
+
 Old vs new: what the Feb–Sep 2026 SCAM-BAIT repo does, what the rebuild replaces it with on OpenAI and Cerebras only, and how and why. Cerebras-first, with a Cerebras + Decisions detection ensemble. For DevDay Exchange New Delhi, Sun 1 Nov 2026 (8 AM–8 PM IST). Updated 1 Nov 2026, 12:40 IST (simplified: one call mode, simple per-model rate limiter).
 
 ## Summary
