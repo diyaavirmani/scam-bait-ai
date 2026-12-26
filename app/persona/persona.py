@@ -190,6 +190,11 @@ async def persona_turn(case_id: str, history: list[dict], key_facts: list[str], 
         # Disclosure wording is fixed, independent of provider availability.
         reply, _ = conversation.finalize_reply(state, "", lang, mode)
         return PersonaTurn(reply=reply, reply_source="policy")
+    if rt.settings.offline_demo:
+        latest = next((t["text"] for t in reversed(history) if t["role"] == "scammer"), "")
+        reply = fallback_reply(latest, lang, mode, history=history)
+        reply, _ = conversation.finalize_reply(state, reply, lang, mode)
+        return PersonaTurn(reply=reply, reply_source="fallback")
     synthetic = rt.settings.app_mode == "synthetic_demo"
     messages = build_messages(history, key_facts, lang, mode, missing_intel, state=state,
                               disengage_reason=reason, synthetic=synthetic)

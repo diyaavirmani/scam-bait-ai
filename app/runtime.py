@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Optional
 
 from app.config import Settings
@@ -16,6 +18,11 @@ class Runtime:
     cerebras: Any = None  # app.providers.cerebras.CerebrasClient
     openai: Any = None  # app.providers.openai_client.OpenAIClient
     health: ProviderHealth = field(default_factory=ProviderHealth)
+    demo_reports: Optional[TemporaryDirectory] = None
+
+    @property
+    def report_root(self) -> Path:
+        return Path(self.demo_reports.name) if self.demo_reports is not None else Path("out/reports")
 
 
 _runtime: Optional[Runtime] = None
@@ -30,3 +37,8 @@ def get_runtime() -> Runtime:
     if _runtime is None:
         raise RuntimeError("Runtime not initialised; create_app() lifespan or a test fixture must call set_runtime()")
     return _runtime
+
+
+def is_offline_demo() -> bool:
+    """The ensemble can also run standalone, with no application runtime installed."""
+    return _runtime is not None and _runtime.settings.offline_demo

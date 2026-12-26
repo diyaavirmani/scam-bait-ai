@@ -12,7 +12,6 @@ import hashlib
 import json
 import logging
 import re
-from pathlib import Path
 from typing import Optional
 
 from app.domain import assessment
@@ -369,7 +368,7 @@ async def _generate(rt, case, messages, intel, current, records, facts, refresh)
                                    "source": i.get("source"), "category": i.get("category"),
                                    "message_id": i.get("message_id"), **({"span": i["span"]} if i.get("span") else {})}
                                   for i in intel if i.get("grounded", 1) and suspect]
-    out_dir = Path("out") / "reports" / case_id
+    out_dir = rt.report_root / case_id
     out_dir.mkdir(parents=True, exist_ok=True)
     version = 1 + sum(1 for e in await rt.store.list_evidence(case_id) if e.get("kind") == "report")
     # An interrupted write may have left a file before its evidence row committed.

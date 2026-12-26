@@ -15,6 +15,7 @@ import logging
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from tempfile import TemporaryDirectory
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -45,11 +46,10 @@ VOICE_SCOPE = ("Configuration check only: no call is placed and no provider API 
 
 
 def startup_problems(settings: Settings) -> list[str]:
-    """Reasons startup must stop (names only). Model keys are required in every mode; live mode adds the
-    access-control checks of Settings.live_problems()."""
+    """Check model credentials or the isolated offline configuration, then apply the live guards."""
     missing = settings.missing_required()
     problems = [f"Missing required settings: {', '.join(missing)} (see .env.example)"] if missing else []
-    return problems + settings.live_problems()
+    return problems + settings.offline_problems() + settings.live_problems()
 
 
 async def start_runtime(settings: Settings) -> Runtime:
@@ -65,7 +65,7 @@ async def start_runtime(settings: Settings) -> Runtime:
     from app.privacy import ensure_audit_table, install_store_hooks
     await ensure_audit_table(store)
     install_store_hooks(store)  # synthetic marking in synthetic_demo mode, audit records for reviews
-    cerebras, openai_client = build_clients(settings)
+    cerebras, openai_client = (None, None) if settings.offline_demo else build_clients(settings)
     rt = Runtime(settings=settings, store=store, bus=Bus(store), cerebras=cerebras, openai=openai_client)
     set_runtime(rt)
     # M-01: fail loudly at startup if the pinned models are not served
@@ -73,6 +73,10 @@ async def start_runtime(settings: Settings) -> Runtime:
     _reset_status()
     _selftest.clear()
     _selftest.update(ok=False, detail="not run")
+    if settings.offline_demo:
+        rt.demo_reports = TemporaryDirectory(prefix="synthetic-reports-")
+        log.info("Offline synthetic demo: model providers disabled")
+        return rt
     start = time.monotonic()
     try:
         checked = await cerebras.self_test()
@@ -116,10 +120,15 @@ async def close_runtime(rt: Runtime) -> None:
     if getattr(rt.openai, "http", None) is not None:
         await rt.openai.http.aclose()
     await rt.store.close()
+    if rt.demo_reports is not None:
+        rt.demo_reports.cleanup()
 
 
 def config_check(settings: Settings) -> dict:
     """Configuration completeness for readiness: names of what is missing or unsafe, never values."""
+    if settings.offline_demo:
+        problems = settings.offline_problems()
+        return {"ok": not problems, "mode": settings.app_mode, "missing": [], "problems": problems}
     missing = [n for n, v in (("OPENAI_API_KEY", settings.openai_api_key),
                               ("CEREBRAS_API_KEY", settings.cerebras_api_key)) if not v]
     problems = settings.live_problems()
@@ -234,7 +243,7 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
     app = FastAPI(title="SCAM-BAIT AI", version="2.0.0", lifespan=lifespan)
     app.state.settings = settings
     from app.web.access import DashboardAccess, authorised
-    app.add_middleware(DashboardAccess, token=settings.dashboard_token)  # no-op unless DASHBOARD_TOKEN is set
+    app.add_middleware(DashboardAccess, token=settings.dashboard_token, offline_demo=settings.offline_demo)
     app.add_middleware(SafeErrors)  # outermost of ours: also covers errors raised inside DashboardAccess
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.include_router(events_router)
@@ -270,6 +279,8 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         decisions = providers["openai"]["decisions_state"]
         ok = (db_ok and models["ok"] and decisions != "unavailable"
               and providers["openai"]["state"] not in ("unavailable", "not_configured"))
+        if settings.offline_demo:
+            ok = db_ok and not settings.offline_problems()
         body = {"status": "ok" if ok else "degraded",
                 "checks": {"database": db_ok, "models": models, "decisions": {
                     "available": decisions == "healthy", "reason": "" if decisions == "healthy" else decisions}},
@@ -279,6 +290,8 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
                              "telegram": bool(settings.telegram_bot_token and settings.telegram_webhook_secret
                                               and settings.public_base_url)},
                 "dashboard_auth": bool(settings.dashboard_token), "mode": settings.app_mode}
+        if settings.offline_demo:
+            body.update(offline_demo=True, provider="simulated")
         return JSONResponse(body, status_code=200 if ok else 503, headers={"Cache-Control": "no-store"})
 
     @app.get("/health/live")
@@ -292,9 +305,13 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         config = config_check(settings)
         providers = provider_snapshot()
         ok = db_ok and bool(_selftest["ok"]) and config["ok"] and providers["cerebras"]["state"] != "unavailable"
+        if settings.offline_demo:
+            ok = db_ok and config["ok"]
         body = {"status": "ready" if ok else "not_ready",
                 "checks": {"database": db_ok, "model_self_test": bool(_selftest["ok"]), "config": config},
                 "providers": providers}
+        if settings.offline_demo:
+            body.update(offline_demo=True, provider="simulated")
         return JSONResponse(body, status_code=200 if ok else 503)
 
     @app.get("/health/voice")

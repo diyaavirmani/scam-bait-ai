@@ -289,6 +289,8 @@ async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]
 
 
 async def _moderate(st: CaseState, text: str) -> None:
+    if get_runtime().settings.offline_demo:
+        return
     try:
         res = await get_runtime().openai.moderate(text, case_id=st.case_id)
         if res and res.get("flagged"):

@@ -9,6 +9,7 @@ Operating modes (APP_MODE):
 from __future__ import annotations
 
 import os
+import secrets
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -63,7 +64,8 @@ class Settings:
     api_key: str = field(default_factory=lambda: os.getenv("API_KEY", ""))
     dashboard_token: str = field(default_factory=lambda: os.getenv("DASHBOARD_TOKEN", ""))
     demo_mode: bool = field(default_factory=lambda: os.getenv("DEMO_MODE", "0") == "1")
-    # "" resolves in __post_init__: synthetic_demo when demo_mode, else local_dev
+    offline_demo: bool = field(default_factory=lambda: _flag("OFFLINE_DEMO"))
+    # The isolated offline demo requires an explicit APP_MODE.
     app_mode: str = field(default_factory=lambda: os.getenv("APP_MODE", "").strip().lower())
     # None = auto: voice counts as enabled when any Twilio setting is present
     voice_enabled: Optional[bool] = field(default_factory=lambda: _optional_flag("VOICE_ENABLED"))
@@ -78,7 +80,7 @@ class Settings:
     # a case whose sender went quiet is closed (and reported): after a goodbye at any message count, or after silence
     goodbye_close_minutes: int = field(default_factory=lambda: _int("GOODBYE_CLOSE_MINUTES", 60))
     idle_close_hours: int = field(default_factory=lambda: _int("IDLE_CLOSE_HOURS", 24))
-    db_path: str = field(default_factory=lambda: os.getenv("DB_PATH", "scambait.db"))
+    db_path: Optional[str] = field(default_factory=lambda: os.getenv("DB_PATH"))
     # data protection (docs/foundation/PRIVACY.md)
     retention_days: int = field(default_factory=lambda: _int("RETENTION_DAYS", 90))
     recording_enabled: bool = field(default_factory=lambda: _flag("RECORDING_ENABLED"))  # no recorder exists
@@ -88,15 +90,43 @@ class Settings:
     consent_notice_url: str = field(default_factory=lambda: os.getenv("CONSENT_NOTICE_URL", "").strip())
 
     def __post_init__(self) -> None:
+        if self.db_path is None:
+            object.__setattr__(self, "db_path", ":memory:" if self.offline_demo else "scambait.db")
         if not self.app_mode:
-            object.__setattr__(self, "app_mode", "synthetic_demo" if self.demo_mode else "local_dev")
+            synthetic = self.demo_mode and not self.offline_demo
+            object.__setattr__(self, "app_mode", "synthetic_demo" if synthetic else "local_dev")
+        if self.offline_demo and self.app_mode == "synthetic_demo":
+            # The middleware needs its token before the ASGI lifespan opens the store.
+            for field_name in ("dashboard_token", "api_key"):
+                if not getattr(self, field_name).strip():
+                    object.__setattr__(self, field_name, secrets.token_urlsafe(32))
         if self.voice_enabled is None:
             auto = bool(self.twilio_phone_number or (not self.twilio_sms_enabled and
                            (self.twilio_account_sid or self.twilio_auth_token)))
             object.__setattr__(self, "voice_enabled", auto)
 
+    def offline_problems(self) -> list[str]:
+        """An offline process must never open a configured database or inherit live integrations."""
+        if not self.offline_demo:
+            return []
+        problems = []
+        if self.app_mode != "synthetic_demo":
+            problems.append("OFFLINE_DEMO requires APP_MODE=synthetic_demo")
+        if self.db_path != ":memory:":
+            problems.append("OFFLINE_DEMO requires DB_PATH=:memory: or unset")
+        forbidden = ("openai_api_key", "cerebras_api_key", "telegram_bot_token", "telegram_webhook_secret",
+                     "twilio_account_sid", "twilio_auth_token", "twilio_phone_number", "twilio_sms_enabled",
+                     "twilio_sms_number", "twilio_messaging_service_sid", "voice_enabled", "recording_enabled",
+                     "training_reuse_enabled")
+        present = [name.upper() for name in forbidden if getattr(self, name)]
+        if present:
+            problems.append("OFFLINE_DEMO forbids " + ", ".join(present))
+        return problems
+
     def missing_required(self) -> list[str]:
         """Names of required settings that are empty (values are never returned)."""
+        if self.offline_demo:
+            return []
         return [name for name in REQUIRED_FOR_RUNTIME if not os.getenv(name, "").strip()]
 
     @property

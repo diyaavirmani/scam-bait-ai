@@ -331,7 +331,8 @@ async def delete_playground_session(store, digest: str) -> None:
             raise
 
     # The public adapter returns in-memory exports. Only the report writer creates files.
-    root = Path(REPORT_DIR).resolve()
+    from app.runtime import get_runtime
+    root = get_runtime().report_root.resolve()
     for cid in ids:
         folder = (root / cid).resolve()
         if folder.parent != root or folder.name != cid:

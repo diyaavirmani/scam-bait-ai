@@ -11,7 +11,7 @@ from app.web import api
 
 def provider() -> str:
     rt = get_runtime()
-    if getattr(rt.cerebras, "simulated", False):
+    if rt.settings.offline_demo or getattr(rt.cerebras, "simulated", False):
         return "simulated"
     health = rt.health.snapshot(rt.settings)
     primary, secondary = health["cerebras"], health["openai"]
@@ -141,6 +141,8 @@ async def case_snapshot(owned: dict) -> dict:
     fields = ("completion_reason", "completed_at", "interaction_type", "conversation_mode",
               "assistance_kind", "scam_type")
     explanation = _EXPLANATIONS.get(decision.reason, "The assessment needs more information.")
+    if latest.get("decided_by") == "offline_rules" and decision.reason == "no_scores":
+        explanation = "Local rules assessed the sender’s messages. No model score is available."
     if provider() == "simulated" and decision.reason in {"one_strong_score", "strong_agreement"}:
         explanation = "This estimate comes from a local simulation. Check the supporting messages."
     return {

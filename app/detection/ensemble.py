@@ -12,6 +12,7 @@ from app.detection.decisions import decisions_status, decisions_verdict
 from app.detection.flag import cerebras_flag
 from app.detection.prefilter import prefilter
 from app.models import MAX_TEXT_CHARS, FinalVerdict, Verdict
+from app.runtime import is_offline_demo
 
 log = logging.getLogger(__name__)
 
@@ -154,6 +155,8 @@ async def detect_opening(window: list[dict], case_id: str,
                          on_fast: Optional[Callable[[FinalVerdict], Awaitable[None]]] = None) -> FinalVerdict:
     """Parallel on sensitive material. Only skip the second check on a low-risk, strong negative."""
     window = decision_context(window)
+    if is_offline_demo():
+        return _offline_assessment(window)
     cfg = load_config()
     regex_score = prefilter(_latest_scammer_text(window))["score"]
     second = asyncio.create_task(decisions_verdict(window, case_id)) if requires_opinion(window) else None
@@ -179,6 +182,8 @@ async def detect_opening(window: list[dict], case_id: str,
 
 async def recheck(window: list[dict], case_id: str) -> FinalVerdict:
     """A single Decisions estimate, including uncertainty on the per-utterance voice path."""
+    if is_offline_demo():
+        return _offline_assessment(decision_context(window))
     dec = await decisions_verdict(decision_context(window), case_id)
     return contextualize(adjudicate(None, dec, 0.0, load_config()), window)
 
@@ -254,3 +259,31 @@ def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
         return fv.model_copy(update={"verdict": "unknown", "reason_code": "conflicting_context",
                                      "decided_by": "none", "scam_type": "unknown"})
     return fv
+
+
+def _offline_assessment(window: list[dict]) -> FinalVerdict:
+    """Only sender text can support a local assessment. No provider estimates or probabilities."""
+    from app.orchestrator import intent
+
+    turns = [t["text"] for t in window if t["role"] == "scammer"]
+    context = "\n".join(turns)
+    neutral = FinalVerdict(verdict="unknown", stage="final", decided_by="offline_rules",
+                           decisions_available=False, reason_code="insufficient_context")
+    for index, text in enumerate(turns):
+        signal = intent.interpret(text, "\n".join(turns[:index]))
+        hits = set(prefilter(text)["hits"])
+        if signal.intent != intent.Intent.ATTEMPT or signal.reported or _PROTECTIVE.search(text):
+            continue
+        sensitive = hits & {"credential_ask", "remote_access", "guaranteed_returns"}
+        pressure = hits & {"threat", "urgency", "hinglish_urgency"} or _LEVERAGE.search(context)
+        demand = hits & {"payment_ask", "kyc", "install_ask", "link", "upi"}
+        if sensitive or (demand and pressure):
+            return neutral.model_copy(update={"verdict": "scam", "scam_type": "other",
+                                              "reason_code": "sensitive_demand"})
+    # A low or zero prefilter score never establishes legitimacy.
+    receipt = any(_ACCOUNT.search(t) and _STATUS.search(t) and (_REFERENCE.search(t) or re.search(r"\d", t))
+                  for t in turns)
+    if receipt and not (_HAZARD.search(context) or _LEVERAGE.search(context) or _SECRET.search(context)):
+        return neutral.model_copy(update={"verdict": "not_scam", "scam_type": "not_a_scam",
+                                          "reason_code": "transaction_status"})
+    return neutral

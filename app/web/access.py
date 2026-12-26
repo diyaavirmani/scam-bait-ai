@@ -20,6 +20,8 @@ import base64
 import binascii
 import hmac
 
+from fastapi.responses import RedirectResponse
+
 from app.web.pages import ASSET_RE
 
 PUBLIC_PATHS = frozenset({"/playground", "/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
@@ -53,7 +55,8 @@ def authorised(header: str, token: str) -> bool:
 
 
 class DashboardAccess:
-    def __init__(self, app, token: str) -> None:
+    def __init__(self, app, token: str, offline_demo: bool = False) -> None:
+        self.offline_demo = offline_demo
         self.app = app
         self.token = token or ""
 
@@ -63,6 +66,10 @@ class DashboardAccess:
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
         if authorised(headers.get("authorization", ""), self.token):
             return await self.app(scope, receive, send)
+        if (self.offline_demo and scope["type"] == "http" and scope["path"] == "/"
+                and scope["method"] in ("GET", "HEAD") and not headers.get("authorization")):
+            landing = RedirectResponse("/playground", headers={"Cache-Control": "no-store"})
+            return await landing(scope, receive, send)
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
