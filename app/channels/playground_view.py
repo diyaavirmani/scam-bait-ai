@@ -133,6 +133,7 @@ async def case_snapshot(owned: dict) -> dict:
     return {
         "case": {**summary({**owned, **case, "turns": detail["turns"]}), **{k: case[k] for k in fields},
                  "step": owned["step"], "duration_seconds": duration},
+        "related": detail["related"],
         "provider": provider(), "participant": detail["participant"], "checklist": detail["checklist"],
         "decision": {"confidence": decision.confidence, "reason": decision.reason, "uncertain": decision.uncertain,
                      "explanation": explanation},

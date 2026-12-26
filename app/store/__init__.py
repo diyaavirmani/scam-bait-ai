@@ -571,17 +571,23 @@ class Store:
     async def list_intel(self, case_id: str) -> list[dict]:
         return await self._all("SELECT * FROM intel_items WHERE case_id=? ORDER BY id", (case_id,))
 
-    async def network_rows(self) -> list[dict]:
+    async def network_rows(self, *, visitor_case: Optional[str] = None) -> list[dict]:
         """Every (field, normalised value) shared by 2 or more suspected or confirmed cases, joined with case facts.
         Cases that are legitimate or undecided never take part: sharing a website with a scam is not a link. A victim
         report never takes part either: the person who reported a loss is not a suspect."""
+        scope = "c.channel != 'playground'"
+        if visitor_case:
+            scope = """c.channel='playground' AND c.synthetic=1 AND c.id IN
+                        (SELECT case_id FROM playground_cases WHERE digest=
+                         (SELECT digest FROM playground_cases WHERE case_id=?))"""
         return await self._all(
             "WITH eligible AS (SELECT i.case_id, i.kind, i.norm, i.first_seen, "
             "COALESCE(i.message_id,er.source_message_id) AS message_id, c.scam_type, c.created_at, c.fraud_assessment, c.channel, c.synthetic "
             f"FROM intel_items i JOIN cases c ON c.id = i.case_id {REVIEW_JOIN}"
-            f"WHERE i.norm != '' AND {SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0 AND c.channel!='playground') "
+            f"WHERE i.norm != '' AND {SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0 AND {scope}) "
             "SELECT * FROM eligible WHERE (synthetic,kind,norm) IN ("
-            "SELECT synthetic,kind,norm FROM eligible GROUP BY synthetic,kind,norm HAVING COUNT(DISTINCT case_id) >= 2)")
+            "SELECT synthetic,kind,norm FROM eligible GROUP BY synthetic,kind,norm HAVING COUNT(DISTINCT case_id) >= 2)",
+            (visitor_case,) if visitor_case else ())
 
     # ---------- events ----------
     async def add_event(self, event: Event) -> int:

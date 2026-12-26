@@ -92,14 +92,14 @@ class _UnionFind:
             self.parent[max(ra, rb)] = min(ra, rb)
 
 
-def build_networks(rows: list[dict]) -> list[dict]:
+def build_networks(rows: list[dict], *, visitor_only: bool = False) -> list[dict]:
     """rows: {case_id, kind, norm, first_seen, scam_type, created_at, message_id}. Returns networks, largest
     first. Each shared identifier carries its evidence: the case and source message of every occurrence."""
     by_key: dict[tuple[bool, str, str], dict[str, str]] = {}
     sources: dict[tuple[str, str, str], Optional[int]] = {}
     case_info: dict[str, dict] = {}
     for r in rows:
-        if r.get("channel") == "playground" or r["kind"] not in LINK_KINDS or not r["norm"]:
+        if (r.get("channel") == "playground") != visitor_only or r["kind"] not in LINK_KINDS or not r["norm"]:
             continue
         # Separate before union-find. A synthetic case must never bridge two private networks.
         seen = by_key.setdefault((bool(r.get("synthetic")), r["kind"], r["norm"]), {})

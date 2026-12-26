@@ -1,3 +1,4 @@
+import { Related } from '../components/Related';
 import { Participant } from '../components/Participant';
 import { useEffect, useMemo } from 'react';
 import { ChannelBadge, ChannelFilter, CommunicationStats, Completion, Reference } from '../components/Communication';
@@ -80,7 +81,8 @@ export const Cases = ({ store, channel, filter, selected, message, select }: Cas
                   <p className="text-sm text-slate-600 mt-4"><b>Rolling summary (model-written)</b> {summary}</p>
                 )}
               </Panel>
-              <ReviewTranscript cd={cd} message={message} loading={state === 'loading'} />
+              <Related rows={cd.related || []} jump={mid => select(cd.case.id, mid)} />
+      <ReviewTranscript cd={cd} message={message} loading={state === 'loading'} />
               <EvidencePanel cd={cd} store={store} open={mid => {
                 if (String(mid) !== message) select(cd.case.id, mid);
                 else {

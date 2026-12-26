@@ -1,3 +1,4 @@
+import { Related } from '../components/Related';
 import { Participant } from '../components/Participant';
 import { useEffect, useRef, useState } from 'react';
 import { Activity, FileText, ListChecks, MessagesSquare, Play, FileSearch } from 'lucide-react';
@@ -118,6 +119,7 @@ export function Workspace({ ctrl, choose }: { ctrl: Controller; choose: Choose }
       {tab !== 'report' && <Assessment data={data} />}
       {tab !== 'report' && <Participant data={data} jump={jump} />}
       {(tab === 'evidence' || tab === 'chat') && <EvidenceList data={data} jump={jump} />}
+      {tab === 'evidence' || tab === 'chat' ? <Related rows={data.related || []} jump={jump} open={ctrl.open} /> : null}
       {tab === 'activity' && <Timeline data={data} jump={jump} />}
       {tab === 'report' && <Report ctrl={ctrl} back={() => select('chat')} choose={choose} />}
       {tab !== 'report' && ctrl.closed &&

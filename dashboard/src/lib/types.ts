@@ -114,7 +114,13 @@ export interface ChecklistState {
   category: string | null; review: boolean; next_action: string; established: number; applicable: number;
   objectives: { id: string; observation: string; status: string; message_ids: number[]; evidence_ids: number[] }[];
 }
+export interface RelatedCase {
+  case_id: string; channel: string | null; relationship: 'shared' | 'similar' | 'both' | 'indirect';
+  shared: {kind: string; here: number; there: number}[];
+  script: {similarity: number; sources: number[][]} | null;
+}
 export interface CaseData {
+  related?: RelatedCase[];
   checklist?: ChecklistState;
   participant?: ParticipantState | null;
   report_state?: ReportState;
