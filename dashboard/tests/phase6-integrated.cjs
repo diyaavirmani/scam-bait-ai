@@ -219,7 +219,14 @@ async function runAll() {
     await capture(page, '10-complete');
     await showReport(page);
     await capture(page, '11-report');
-    return { ...record(data), pdf_bytes: await download(page, 'PDF'), csv_bytes: await download(page, 'CSV') };
+    const completed = { ...record(data), pdf_bytes: await download(page, 'PDF'), csv_bytes: await download(page, 'CSV') };
+    await reset(page);
+    assert.deepEqual((await get(page, '/session')).cases, []);
+    await get(page, '/cases/' + id, 404);
+    await get(page, '/cases/' + id + '/export.pdf', 404);
+    assert.equal(await page.locator('.pg-bubble, .pg-evidence').count(), 0);
+    await capture(page, '11-reset');
+    return { ...completed, reset: true };
   });
 
   await run('C. Guided controls', async page => {
@@ -385,10 +392,18 @@ async function runAll() {
     await button(page, 'Take control').click();
     const after = await message(page, 'The interview deposit is refundable.');
     await capture(page, '12-mobile');
-    await finished(page, after);
+    const closed = await finished(page, after);
     await showReport(page);
     await capture(page, '12-mobile-report');
     assert.equal(await page.evaluate(() => document.querySelector('.pg').scrollWidth <= innerWidth + 1), true);
+    await button(page, 'Return to conversation').click();
+    await button(page, 'View report').waitFor();
+    assert.equal(await button(page, 'Chat').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await page.locator('.pg-chat [data-message-id]').evaluateAll(
+      rows => rows.map(row => Number(row.dataset.messageId))), closed.messages.map(m => m.id));
+    assert.equal(await page.evaluate(() => document.querySelector('.pg').scrollWidth <= innerWidth + 1), true);
+    await capture(page, '12-mobile-return');
+    return { ...record(closed), returnedToChat: true };
   }, mobile);
 
   await run('N. All guided scenarios', async page => {

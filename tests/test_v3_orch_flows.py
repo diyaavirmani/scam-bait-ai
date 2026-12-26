@@ -244,6 +244,22 @@ async def test_loss_claim_during_an_active_persona_call_is_disputed(v3, line):
     orch.unregister_call_listener(cid, listener)
 
 
+async def test_disputed_recovery_followup_keeps_review_until_an_explicit_correction(v3):
+    rt, sc = v3
+    sc.opening = "scam"
+    cid = await new_case(rt, "api", "api:dispute")
+    await orch.handle_message(cid, "api", SCAM_LINE)
+    await orch.handle_message(cid, "api", LOSS_LINES[0])
+    reply = await orch.handle_message(cid, "api", "How can I get my money back?")
+    assert reply.mode == "guidance"
+    case = await assert_agree(rt, cid)
+    assert (case["fraud_assessment"], case["conversation_mode"], case["victim_report"]) == (
+        "needs_review", "neutral", 0)
+    reply = await orch.handle_message(cid, "api", "Actually, I was quoting the message. I haven't paid.")
+    assert reply.mode == "guidance"
+    assert (await assert_agree(rt, cid))["conversation_mode"] == "assistance"
+
+
 async def test_assistance_on_a_call_without_a_listener_gets_the_vetted_guidance(v3):
     rt, _sc = v3
     cid = await new_case(rt, "call", "call:as2")

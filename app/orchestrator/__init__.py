@@ -605,7 +605,10 @@ async def _enter_assistance(st: CaseState, kind: str) -> None:
 def _disputable(st: CaseState, kind: str) -> bool:
     # Keep the existing dispute path for a loss claim after suspicion. A help request can instead
     # clarify a forwarded demand, unless a reviewer already identified the sender as the offender.
-    return kind == "reported_loss" or st.snap.review == "confirmed_by_reviewer"
+    # A request to recover that same loss can carry the broader "help" subtype.
+    # Keep guidance and review active until a correction or a final decision.
+    follow_up = st.basis == "disputed" and st.assistance_intent == intent.Intent.RECOVERY
+    return kind == "reported_loss" or follow_up or st.snap.review == "confirmed_by_reviewer"
 
 
 async def _dispute_loss_claim(st: CaseState) -> bool:
