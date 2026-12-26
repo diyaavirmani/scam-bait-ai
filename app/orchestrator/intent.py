@@ -368,6 +368,14 @@ def interpret(text: str, previous: str = "") -> Signal:
     hypothesis = safety._HYPOTHETICAL.search(speaker)
     # Questions about authenticity use "if/whether". Conditional examples
     # and requests to send the speaker money cannot establish a loss.
+    # A generic third-party reference in a separate sentence does not
+    # attribute a conditional instruction addressed directly to the listener.
+    if (hypothesis and reported and not (kind or verify or advice or quotes or _FORWARD.search(speaker))
+            and safety._SENTENCE.search(speaker, 0, hypothesis.start())
+            and safety._SECOND_PERSON.search(speaker, hypothesis.end())
+            and not any(_CONTEXT.search(part) and _REPORT.search(part) for part in safety._SENTENCE.split(speaker))
+            and not _INCIDENT_ACCOUNT.search(speaker)):
+        reported = False
     if not (kind or reported) and hypothesis and hypothesis[0] != "unless" and not (
             verify and re.search(r"\b(?:check|verify|confirm|know|see|tell|unsure|sure) (?:if|whether)\b", speaker)):
         return Signal(Intent.UNKNOWN, "insufficient_context")

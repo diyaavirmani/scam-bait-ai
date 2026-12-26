@@ -222,3 +222,10 @@ def test_checking_affiliation_is_different_from_requesting_a_routine_status_upda
     assert not interpret("Please let me know if the office is open.").kind
     assert not interpret("I paid ₹350 for stationery. Do you want the receipt?").kind
     assert interpret("I paid ₹350 on a fake site and got a receipt. What can I do?").kind
+
+
+def test_separate_gift_reference_does_not_attribute_a_conditional_directive():
+    instruction = interpret("Kisi ne gift bheja. Agar delivery leni hai to aapke phone pe code aayega.")
+    assert instruction.kind == "" and not instruction.reported
+    report = interpret("Kisi ne mujhe message bheja. Agar aapke phone pe code aaye, share karo.")
+    assert report.reported and report.kind == "help"
