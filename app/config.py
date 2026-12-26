@@ -68,6 +68,11 @@ class Settings:
     # None = auto: voice counts as enabled when any Twilio setting is present
     voice_enabled: Optional[bool] = field(default_factory=lambda: _optional_flag("VOICE_ENABLED"))
     health_freshness_seconds: int = field(default_factory=lambda: max(1, _int("HEALTH_FRESHNESS_SECONDS", 300)))
+    playground_max_sessions: int = field(default_factory=lambda: min(1000, max(1, _int("PLAYGROUND_MAX_SESSIONS", 80))))
+    playground_session_seconds: int = field(default_factory=lambda: min(86400, max(1, _int("PLAYGROUND_SESSION_SECONDS", 3600))))
+    playground_max_cases: int = field(default_factory=lambda: min(50, max(1, _int("PLAYGROUND_MAX_CASES", 12))))
+    playground_max_attempts: int = field(default_factory=lambda: min(500, max(1, _int("PLAYGROUND_MAX_ATTEMPTS", 90))))
+    playground_max_messages: int = field(default_factory=lambda: min(100, max(1, _int("PLAYGROUND_MAX_MESSAGES", 30))))
     max_turns: int = field(default_factory=lambda: min(1000, max(1, _int("MAX_TURNS", 20))))
     call_batch_seconds: int = field(default_factory=lambda: _int("CALL_BATCH_SECONDS", 20))
     # a case whose sender went quiet is closed (and reported): after a goodbye at any message count, or after silence

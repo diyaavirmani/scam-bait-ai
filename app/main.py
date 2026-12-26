@@ -21,7 +21,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.channels import router as channels_router
-from app.channels import sms, telegram as telegram_channel
+from app.channels import playground, sms, telegram as telegram_channel
 from app.config import Settings, get_settings
 from app.events import Bus
 from app.events.sse import router as events_router
@@ -214,6 +214,7 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
             await start_runtime(settings)
             from app.voice.state import recover_interrupted_calls
             await recover_interrupted_calls()
+            await playground.expire_sessions()
             await sms.recover()
             from app.orchestrator import quiet_case_sweeper
             # closes cases whose sender went quiet; a crash is logged, not lost
@@ -238,6 +239,7 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
     app.include_router(events_router)
     app.include_router(voice_router)
     app.include_router(channels_router)
+    app.include_router(playground.router)
     app.include_router(web_router)
     app.include_router(alt_router)
     app.include_router(usage_router)

@@ -499,7 +499,10 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     pdf.set_font(family, size=16)
     pdf.multi_cell(0, 9, clean(f"SCAM-BAIT evidence pack: case {c['id']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(family, size=9)
-    para(f"Generated {pack['generated_at']}. For filing on cybercrime.gov.in (NCRP) or with 1930.")
+    if c["channel"] == "playground":
+        para(f"Generated {pack['generated_at']}. Demonstration only. No complaint was filed.")
+    else:
+        para(f"Generated {pack['generated_at']}. For filing on cybercrime.gov.in (NCRP) or with 1930.")
     if not font:
         para("Note: no Unicode font was found, so non Latin-1 characters are transliterated or shown as '?'. "
              "The CSV and the transcript (see the SHA-256 values below) hold the exact text.")
@@ -593,7 +596,9 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
 
     heading("Network leads")
     net = pack.get("network")
-    if not suspect:
+    if c["channel"] == "playground":
+        para("Private demonstration sessions are excluded from shared network leads.")
+    elif not suspect:
         para("No suspect attribution. Excluded from network leads.")
     elif net:
         para(f"Network {net['network_id']} (a lead for review, not a finding): {len(net['case_ids'])} eligible "

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { SystemStatus } from '../lib/health';
-import { LayoutDashboard, MessagesSquare, PhoneCall, ShieldAlert, Network, FolderArchive, Cpu } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, PhoneCall, ShieldAlert, Network, FolderArchive, Cpu, FlaskConical } from 'lucide-react';
 
 export const NAV = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
@@ -43,6 +43,9 @@ export const Layout = ({ children, path, navigate, systemStatus, banner }: Layou
             {item.label}
           </button>
         ))}
+        <a href="/playground" className="flex items-center gap-1 lg:gap-3 px-2 lg:px-4 py-2 lg:py-3 rounded-lg text-xs lg:text-sm font-semibold text-blue-700 hover:bg-blue-50">
+          <FlaskConical size={18} /> Playground
+        </a>
       </nav>
       <div className="flex items-center justify-between px-3 py-2 lg:p-4 border-t border-slate-100">
         <span className="lg:hidden font-bold text-sm text-slate-800">ScamBait AI</span>

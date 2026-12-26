@@ -188,7 +188,7 @@ async def _load(st: CaseState) -> None:
         st.snap = session.snapshot_from_row(case)
         st.scam_type = case.get("scam_type") or "unknown"
         st.summary = case.get("summary") or ""
-        if case.get("channel") in ("telegram", "sms", "api", "call"):
+        if case.get("channel") in ("telegram", "sms", "api", "call", "playground"):
             st.channel = case["channel"]
         if st.closed:
             st.closed_at = time.monotonic()

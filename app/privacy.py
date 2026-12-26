@@ -101,7 +101,8 @@ def training_reuse_allowed(case: dict, settings=None) -> bool:
     """Whether a case may be reused for training or evaluation sets. Off unless TRAINING_REUSE_ENABLED=1, and then
     only for synthetic cases: no per-case consent is collected, so real cases are never eligible in this build."""
     s = settings or current_settings()
-    return bool(s.training_reuse_enabled and case.get("synthetic"))
+    # Even in synthetic mode visitors can paste untrusted third-party material.
+    return bool(s.training_reuse_enabled and case.get("synthetic") and case.get("channel") != "playground")
 
 
 # ---------------------------------------------------------------- audit records
@@ -168,7 +169,7 @@ def install_store_hooks(store) -> None:
 
 
 # ---------------------------------------------------------------- retention and deletion
-CASE_TABLES = ("sms_inbox", "messages", "intel_items", "events", "case_transitions", "usage_records", "campaign_members",
+CASE_TABLES = ("playground_requests", "playground_cases", "sms_inbox", "messages", "intel_items", "events", "case_transitions", "usage_records", "campaign_members",
                "reviews", "evidence", "evidence_reviews")
 REPORT_DIR = "out/reports"  # app.report writes out/reports/<case_id>/report_v<n>.json under the app's directory
 Kind = Literal["all", "synthetic", "real"]
@@ -294,3 +295,48 @@ def purge_cases(db_path: str, *, retention_days: Optional[int] = None, case_id: 
         return result
     finally:
         con.close()
+
+
+async def delete_playground_session(store, digest: str) -> None:
+    """Purge a revoked visitor under its operation lock, without crossing case boundaries."""
+    import asyncio
+    from app.orchestrator import state
+    from app.persona.memory import memory
+
+    cases = await store._all(
+        "SELECT c.id FROM cases c JOIN playground_cases p ON p.case_id=c.id "
+        "WHERE p.digest=? AND c.channel='playground' AND c.synthetic=1", (digest,))
+    ids = [row["id"] for row in cases]
+    for cid in ids:
+        st = state._states.get(cid)
+        if st:
+            st.termination_pending = "session_reset"
+        work = [task for task in state._tasks if task.get_name() == "playground:" + cid]
+        for task in work:
+            task.cancel()
+        await asyncio.gather(*work, return_exceptions=True)
+        state._states.pop(cid, None)
+        memory.forget(cid)
+
+    async with store.snapshot():
+        try:
+            for cid in ids:
+                for table in CASE_TABLES:
+                    await store.db.execute(f"DELETE FROM {table} WHERE case_id=?", (cid,))
+                await store.db.execute("DELETE FROM cases WHERE id=? AND channel='playground'", (cid,))
+            await store.db.execute("DELETE FROM playground_sessions WHERE digest=?", (digest,))
+            await store.db.commit()
+        except BaseException:
+            await store.db.rollback()
+            raise
+
+    # The public adapter returns in-memory exports. Only the report writer creates files.
+    root = Path(REPORT_DIR).resolve()
+    for cid in ids:
+        folder = (root / cid).resolve()
+        if folder.parent != root or folder.name != cid:
+            continue
+        for path in folder.glob("report_v*.json"):
+            path.unlink(missing_ok=True)
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()

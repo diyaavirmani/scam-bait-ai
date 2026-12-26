@@ -401,6 +401,8 @@ def _schedule_recheck(st: CaseState) -> None:
         finally:
             st.recheck_running = False
     st.recheck_task = _spawn(run())
+    if st.channel == "playground":
+        st.recheck_task.set_name("playground:" + st.case_id)
 
 
 def _schedule_report(case_id: str, st: Optional[CaseState] = None) -> None:
@@ -416,7 +418,9 @@ def _schedule_report(case_id: str, st: Optional[CaseState] = None) -> None:
             log.warning("case report not implemented yet")
         except Exception:
             log.exception("case report failed for %s", case_id)
-    _spawn(run())
+    task = _spawn(run())
+    if st and st.channel == "playground":
+        task.set_name("playground:" + case_id)
 
 
 async def close_quiet_cases(now: Optional[datetime] = None) -> list[tuple[str, str]]:
@@ -547,6 +551,8 @@ async def quiet_case_sweeper() -> None:
     """Background loop started with the app (app/main.py): closes quiet cases and evicts finished case state."""
     while True:
         try:
+            from app.channels.playground import expire_sessions
+            await expire_sessions()
             await close_quiet_cases()
             evict_states()
         except asyncio.CancelledError:
@@ -609,14 +615,16 @@ async def _dispute_loss_claim(st: CaseState) -> bool:
 # ---------------------------------------------------------------------------------------------------------------
 # Chat
 # ---------------------------------------------------------------------------------------------------------------
-async def finish_investigation(case_id: str) -> dict:
+async def finish_investigation(case_id: str, *, guided: bool = False) -> dict:
     """Commit a manual closure through the existing state lock, including during a pending reply."""
     store = get_runtime().store
     row = await store.get_case(case_id)
     st = await _state(case_id, row["channel"])
     if not st.closed:
-        st.termination_pending = "reviewer_finished"
-        await _close(st, "reviewer_finished", source="reviewer")
+        visitor = st.channel == "playground"
+        reason = ("scenario_complete" if guided else "visitor_finished") if visitor else "reviewer_finished"
+        st.termination_pending = reason
+        await _close(st, reason, source="orchestrator" if visitor else "reviewer")
         if not st.closed:
             st.termination_pending = ""
             raise RuntimeError("closure did not commit")
@@ -680,7 +688,9 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     if not st.closed:
         if not ending:
             await _classify(st, text, None, None, reconcile=not kind)
-            _spawn(_moderate(st, text))
+            moderation = _spawn(_moderate(st, text))
+            if st.channel == "playground":
+                moderation.set_name("playground:" + st.case_id)
         if not (st.snap.victim or st.assist_latch or (kind and not disputed)):
             await _extract_and_store(st, stored, mid)
 
@@ -792,7 +802,13 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
         if fv.verdict == "scam" and "task" not in early and _persona_possible(st):
             early["task"] = asyncio.create_task(start_bait())
 
-    final, reason = await _detect(ensemble.detect_opening(window, st.case_id, on_fast), "detection")
+    try:
+        final, reason = await _detect(ensemble.detect_opening(window, st.case_id, on_fast), "detection")
+    except asyncio.CancelledError:
+        if task := early.pop("task", None):
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        raise
     if st.closed or mid != st.last_scammer_mid or assistance_pending(st.case_id) or st.termination_pending:
         early["obsolete"] = True
         return

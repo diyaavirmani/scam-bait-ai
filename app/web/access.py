@@ -1,7 +1,7 @@
 """Optional access control for case data (review P0 7).
 
 The hackathon demo runs with an open dashboard on purpose (docs/CHANGES.md A-03), so it must only ever hold
-synthetic data. Setting DASHBOARD_TOKEN closes everything that shows case data: the dashboard pages and assets, the
+synthetic data. Setting DASHBOARD_TOKEN closes everything that shows case data: the operator dashboard pages, the
 case and network APIs, the SSE stream, the exports and the API docs. Browsers get an HTTP Basic prompt (any user
 name, the token as the password; the browser then sends it with every same-origin request, the SSE stream
 included); scripts can send "Authorization: Bearer <token>".
@@ -20,13 +20,17 @@ import base64
 import binascii
 import hmac
 
-PUBLIC_PATHS = frozenset({"/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
+from app.web.pages import ASSET_RE
+
+PUBLIC_PATHS = frozenset({"/playground", "/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
                           "/api/v1/honeypot", "/sms/incoming", "/sms/status"})
-PUBLIC_PREFIXES = ("/voice/",)
+PUBLIC_PREFIXES = ("/voice/", "/api/v1/playground/")
 REALM = 'Basic realm="SCAM-BAIT case data", charset="UTF-8"'
 
 
 def is_public(path: str) -> bool:
+    if path.startswith("/assets/"):
+        return ASSET_RE.fullmatch(path.removeprefix("/assets/")) is not None
     return path in PUBLIC_PATHS or path.startswith(PUBLIC_PREFIXES)
 
 

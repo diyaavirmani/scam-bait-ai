@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, Response
 router = APIRouter()
 
 DIST = Path(__file__).parent / "dist"
-SPA_ROUTES = ("/", "/overview", "/chats", "/calls", "/intel", "/networks", "/cases", "/export", "/system")
+SPA_ROUTES = ("/", "/playground", "/overview", "/chats", "/calls", "/intel", "/networks", "/cases", "/export", "/system")
 ASSET_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}\.(js|css)$")
 NO_STORE = {"Cache-Control": "no-store"}
 

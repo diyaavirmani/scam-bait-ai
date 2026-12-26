@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Download, FileText } from 'lucide-react';
+import { type Choose, BASE, modeLabels, time, words } from './api';
+import { Assessment } from './Details';
+import type { Controller } from './useInvestigation';
+
+function Downloads({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController>();
+  useEffect(() => () => request.current?.abort(), []);
+  const download = async (format: 'csv' | 'pdf') => {
+    if (busy) return;
+    const ctrl = new AbortController();
+    request.current = ctrl;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await fetch(BASE + '/cases/' + encodeURIComponent(id) + '/export.' + format,
+        { signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(30000)]), credentials: 'same-origin', cache: 'no-store' });
+      if (!result.ok || !result.headers.get('content-type')?.includes(format)) throw new Error();
+      const blob = await result.blob();
+      if (ctrl.signal.aborted || !blob.size) throw new Error();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = id + '.' + format;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      if (!ctrl.signal.aborted) setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <>
+    <div className="flex flex-wrap gap-2">
+      <button className="pg-btn pg-primary" disabled={busy} onClick={() => download('pdf')}><Download />Download PDF</button>
+      <button className="pg-btn" disabled={busy} onClick={() => download('csv')}><Download />Download CSV</button>
+    </div>
+    {failed && <p className="pg-banner mt-2" role="alert">Download failed. Check the session and try again.</p>}
+  </>;
+}
+
+export function Report({ ctrl, back, choose }: { ctrl: Controller; back: () => void; choose: Choose }) {
+  const data = ctrl.snapshot!;
+  const { case: c, report_state: { status, report, generated_at: at } } = data;
+  const current = status === 'available' && report;
+  const grounded = data.evidence.filter(e => e.superseded_by == null &&
+    !['unverified', 'rejected'].includes(e.category) && (e.message_id || e.sources?.length));
+  return <section>
+    <h2 className="pg-heading"><FileText />Investigation report</h2>
+    <p role="status" className="pg-copy mb-3">
+      {current ? 'Available · Version ' + report.version + (at ? ' · ' + time(at, true) : '') :
+        status === 'failed' ? 'Generation failed. Your messages and evidence are still available.' :
+        status === 'outdated' ? 'Outdated. A change to this investigation requires a new report.' :
+        status === 'generating' ? 'Generating report…' :
+        ctrl.closed ? 'No report has been generated yet.' : 'Finish the investigation to prepare a report.'}
+    </p>
+    {current ? <Downloads id={c.id} /> : ctrl.closed && status !== 'generating' &&
+      <button className="pg-btn" disabled={!!ctrl.busy || !ctrl.canSend} onClick={() => ctrl.send({ type: 'report' })}>
+        {ctrl.busy === 'report' ? 'Requesting report…' : 'Regenerate report'}
+      </button>}
+    {ctrl.closed && <>
+      <dl className="pg-facts mb-4">
+        <dt>Investigation</dt><dd>{c.id}</dd>
+        <dt>Mode</dt><dd>{modeLabels[c.mode]}</dd>
+        <dt>Started</dt><dd>{time(c.created_at, true)}</dd>
+        {c.completed_at && <><dt>Completed</dt><dd>{time(c.completed_at, true)}</dd></>}
+        {c.duration_seconds != null && <><dt>Duration</dt><dd>{c.duration_seconds}s</dd></>}
+        <dt>Sender turns</dt><dd>{c.turns}</dd>
+        <dt>Linked findings</dt><dd>{grounded.length}</dd>
+        <dt>Reason</dt><dd>{words(c.completion_reason)}</dd>
+      </dl>
+      <Assessment data={data} />
+      {current && <div className="space-y-3 leading-relaxed whitespace-pre-wrap">
+        {report.summary && <p>{report.summary}</p>}
+        {report.risk && <p><b>Reported risk</b> {words(report.risk)}</p>}
+        {report.key_points?.length ? <ul className="list-disc pl-4">{report.key_points.map((item, i) => <li key={i}>{item}</li>)}</ul> : null}
+        {report.modus_operandi && <p>{report.modus_operandi}</p>}
+        {report.recommended_action && <p><b>Suggested next steps</b> {report.recommended_action}</p>}
+      </div>}
+      {grounded.filter(e => e.kind === 'amount').map((e, i) => <p key={i} className="mt-2"><b>{e.value}</b> · {words(e.role || 'amount')}</p>)}
+      <button className="pg-btn mt-5" onClick={() => choose()}>Start new investigation</button>
+    </>}
+    <p className="mt-4"><button className="pg-link" onClick={back}><ArrowLeft />Return to conversation</button></p>
+  </section>;
+}

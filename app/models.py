@@ -75,7 +75,7 @@ class JudgeResponse(BaseModel):
 
 
 # ---------- Internal contract ----------
-Channel = Literal["telegram", "sms", "api", "call"]
+Channel = Literal["telegram", "sms", "api", "call", "playground"]
 Role = Literal["scammer", "persona"]
 CaseStatus = Literal["watching", "engaged", "closed"]
 VerdictLabel = Literal["scam", "not_scam", "unknown"]

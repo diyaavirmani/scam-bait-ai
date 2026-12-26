@@ -90,6 +90,22 @@ CREATE TABLE IF NOT EXISTS evidence_reviews (
     note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_evidence_reviews_case ON evidence_reviews(case_id, id);
+CREATE TABLE IF NOT EXISTS playground_sessions (
+    digest TEXT PRIMARY KEY, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_playground_expiry ON playground_sessions(expires);
+CREATE TABLE IF NOT EXISTS playground_cases (
+    case_id TEXT PRIMARY KEY REFERENCES cases(id) ON DELETE CASCADE,
+    digest TEXT NOT NULL REFERENCES playground_sessions(digest) ON DELETE CASCADE,
+    mode TEXT NOT NULL, scenario TEXT NOT NULL DEFAULT '', step INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_playground_owner ON playground_cases(digest);
+CREATE TABLE IF NOT EXISTS playground_requests (
+    case_id TEXT NOT NULL REFERENCES playground_cases(case_id) ON DELETE CASCADE,
+    digest TEXT NOT NULL REFERENCES playground_sessions(digest) ON DELETE CASCADE,
+    client_id TEXT NOT NULL, fingerprint TEXT NOT NULL, before_turns INTEGER NOT NULL,
+    complete INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(digest, client_id)
+);
 """
 
 # v3 columns on cases: one per independent state dimension (app/domain.py). Additive; defaults keep old rows valid.
@@ -243,6 +259,33 @@ class Store:
             return dict(row) if row else None
 
     # ---------- cases ----------
+    async def reserve_playground_request(self, digest: str, client_id: str, fingerprint: str,
+                                         case_id: Optional[str], mode: str, scenario: str,
+                                         before_turns: int, charge: bool) -> str:
+        """The channel holds the session lock. Commit the command and any new case together before model work."""
+        async with self._lock:
+            try:
+                if not case_id:
+                    case_id, now = "c_" + secrets.token_hex(6), utc_now()
+                    await self.db.execute(
+                        "INSERT INTO cases(id,channel,external_id,status,created_at,updated_at,synthetic,imported) "
+                        "VALUES (?, 'playground', ?, 'watching', ?, ?, 1, ?)",
+                        (case_id, "playground:" + case_id, now, now, int(mode == "imported")))
+                    await self.db.execute(
+                        "INSERT INTO playground_cases(case_id,digest,mode,scenario) VALUES(?,?,?,?)",
+                        (case_id, digest, mode, scenario))
+                await self.db.execute(
+                    "INSERT INTO playground_requests(case_id,digest,client_id,fingerprint,before_turns) "
+                    "VALUES(?,?,?,?,?)", (case_id, digest, client_id, fingerprint, before_turns))
+                if charge:
+                    await self.db.execute("UPDATE playground_sessions SET attempts=attempts+1 WHERE digest=?",
+                                          (digest,))
+                await self.db.commit()
+            except BaseException:
+                await self.db.rollback()
+                raise
+        return case_id
+
     async def new_case(self, channel: str, external_id: str) -> dict:
         case_id = "c_" + secrets.token_hex(6)
         now = utc_now()

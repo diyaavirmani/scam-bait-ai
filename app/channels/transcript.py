@@ -10,7 +10,7 @@ import hashlib
 import json
 import weakref
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Callable, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -64,12 +64,14 @@ class Transcript(BaseModel):
         return self
 
 
-def _prepare(body: Transcript) -> tuple[list[dict], str]:
+def _prepare(body: Transcript, *, mask: Callable[[str], str] | None = None) -> tuple[list[dict], str]:
     history: dict[str, list[str]] = {"sender": [], "assistant": []}
     lines, kind = [], ""
     for msg in body.messages:
         previous = chain_context(history[msg.role])
         text, _ = redact_secrets(msg.text, previous)
+        if mask:
+            text = mask(text)
         history[msg.role].append(text)
         if msg.role == "sender":
             kind = orch._combine_help(kind, assistance_kind(text, previous))
@@ -110,13 +112,20 @@ async def _assess(st: orch.CaseState, lines: list[dict], kind: str) -> None:
             await orch._extract_and_store(st, msg["text"], msg["id"])
 
 
-async def _import(lines: list[dict], kind: str) -> dict:
+async def _import(lines: list[dict], kind: str, *, case_id: str | None = None) -> dict:
     store = get_runtime().store
     # A separate namespace cannot collide with any api:<sessionId>. Duplicate submissions after
     # restart find the same case. If interrupted, resume from its durable prefix without appending twice.
-    key = "import:" + hashlib.sha256(json.dumps(lines, sort_keys=True).encode()).hexdigest()
+    # Public imports already have their own case. Equal transcripts in different sessions must stay independent.
+    key = "playground:" + case_id if case_id else "import:" + hashlib.sha256(
+        json.dumps(lines, sort_keys=True).encode()).hexdigest()
     async with _import_locks.setdefault(key, asyncio.Lock()):
-        case = await store.latest_case("api", key) or await store.new_case("api", key)
+        if case_id:
+            case = await store.get_case(case_id)
+            if not case or case["channel"] != "playground" or not case["imported"] or not case["synthetic"]:
+                raise HTTPException(404, "Investigation not found")
+        else:
+            case = await store.latest_case("api", key) or await store.new_case("api", key)
         cid = case["id"]
         duplicate = case["status"] == "closed"
         if not duplicate:
@@ -128,7 +137,7 @@ async def _import(lines: list[dict], kind: str) -> dict:
             for msg in lines[len(existing):]:
                 await store.add_message(cid, **msg, provenance="imported",
                                         delivery="imported" if msg["role"] == "persona" else "")
-            st = await orch._state(cid, "api")
+            st = await orch._state(cid, case["channel"])
             await _assess(st, await store.list_messages(cid), kind)
             await orch._close(st, "transcript_imported")
             if not st.closed:

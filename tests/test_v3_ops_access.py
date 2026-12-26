@@ -19,6 +19,7 @@ from app.web.access import PUBLIC_PATHS, PUBLIC_PREFIXES, is_public
 TOKEN = "walk-token"
 # documented public routes and the check each one carries instead of the dashboard token
 DOCUMENTED_PUBLIC = {
+    "/playground": "static browser entry only",
     "/health": "names and booleans only",
     "/health/live": "names and booleans only",
     "/health/ready": "names and booleans only",
@@ -48,8 +49,8 @@ async def app_and_client(tmp_path):
 
 
 def test_the_public_list_is_the_documented_one():
-    assert PUBLIC_PATHS == set(DOCUMENTED_PUBLIC) and PUBLIC_PREFIXES == (DOCUMENTED_PUBLIC_PREFIX,)
-    for near in ("/health/diagnostics", "/healthz", "/api/v1/honeypot/x", "/api/v1/honeypotx", "/telegram/other"):
+    assert PUBLIC_PATHS == set(DOCUMENTED_PUBLIC) and PUBLIC_PREFIXES == (DOCUMENTED_PUBLIC_PREFIX, "/api/v1/playground/")
+    for near in ("/playground/private", "/api/v1/playground-other/", "/assets/other.json", "/health/diagnostics", "/healthz", "/api/v1/honeypot/x", "/api/v1/honeypotx", "/telegram/other"):
         assert not is_public(near), near
 
 
@@ -70,7 +71,7 @@ async def test_every_non_public_route_needs_the_token(app_and_client):
         assert isinstance(original, Route), type(original)
         path = concrete(route.path)
         if is_public(route.path):
-            assert route.path in DOCUMENTED_PUBLIC or route.path.startswith(DOCUMENTED_PUBLIC_PREFIX), route.path
+            assert route.path in DOCUMENTED_PUBLIC or route.path.startswith((DOCUMENTED_PUBLIC_PREFIX, "/api/v1/playground/")), route.path
             public.append(route.path)
             continue
         for method in sorted((route.methods or {"GET"}) - {"HEAD"}):

@@ -47,7 +47,7 @@ async def _channel_for(case_id: Optional[str]) -> str:
     try:
         from app.runtime import get_runtime
         case = await get_runtime().store.get_case(case_id)
-        if case and case.get("channel") in ("telegram", "sms", "api", "call"):
+        if case and case.get("channel") in ("telegram", "sms", "api", "call", "playground"):
             channel = case["channel"]
             _case_channels[case_id] = channel
     except Exception as e:  # store not ready or stubbed
