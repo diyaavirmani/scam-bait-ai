@@ -201,7 +201,10 @@ async def test_real_file_failure_remains_retryable(reports):
     assert (await saved(cid))["version"] == 1
 
 
-async def test_reviewer_correction_changes_revision_but_timing_and_replays_do_not(reports):
+async def test_reviewer_correction_changes_revision_but_timing_and_replays_do_not(reports, monkeypatch):
+    from app.web import export
+    from test_v3_evidence_integrity import _pdf_text
+
     rt, sc = reports
     cid, mid = await seed(rt.store, "api", "Pay ₹500. The fee is ₹350.")
     for value in ("INR 500", "INR 350"):
@@ -215,6 +218,11 @@ async def test_reviewer_correction_changes_revision_but_timing_and_replays_do_no
     current, = item["analytics"]["financial"]
     assert current["value"] == "INR 350" and current["correction_message_ids"] == [mid]
     assert "INR 500" not in str(item)
+    monkeypatch.setattr(export, "_find_font", lambda: None)
+    pack = await export.build_pack(cid)
+    pdf = _pdf_text(export.render_pdf(pack, "a" * 64, "b" * 64))
+    assert "Corrections made by a reviewer" in pdf and "Corrections made by the sender" not in pdf
+    assert any("reviewer selected" in export.history_text(row) for row in pack["records"])
     await rt.bus.emit(Event(type="metrics.speed", case_id=cid, channel="api", data={"ms": 78}))
     await rt.bus.emit(Event(type="network.invalidated", case_id=cid, channel="api"))
     await drain()
@@ -239,3 +247,11 @@ async def test_inflight_model_cannot_restore_a_rejected_identifier(reports):
     item = await saved(cid)
     assert item["version"] == sc.calls["report"] == 1
     assert item["generated_by"] == "deterministic" and "first@okaxis" not in str(item)
+
+def test_possible_account_compromise_is_not_a_reported_financial_loss():
+    from app.report import deterministic_report
+    from app.web.export import incident_details
+
+    case = dict(id="account", victim_report=True, assistance_kind="reported_loss")
+    for text in (deterministic_report(case, [])["summary"], incident_details(case, [], 1)):
+        assert "possible harm" in text and "reported a loss" not in text

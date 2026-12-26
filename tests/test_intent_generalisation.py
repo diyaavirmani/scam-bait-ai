@@ -205,3 +205,20 @@ def test_recipient_of_instruction_distinguishes_speaker_from_reporter(demand, re
 def test_ordinary_scheduling_and_support_offers_are_not_requests_for_protection():
     assert not interpret("Let me know if you have time for a meeting tomorrow.").kind
     assert not interpret("How can I help with your order?", "Your payment has arrived.").kind
+
+
+@pytest.mark.parametrize("text", [
+    "They made her transfer the deposit, can I help her stop another payment?",
+    "I was asked for my password. Can we get this transfer traced?",
+    "किसी ने मेरी माँ से पैसे माँगे। किसे बताऊँ?",
+    "Loan app ne bola meri photos leak karenge. Kaise bachun?",
+])
+def test_indirect_request_for_protection(text):
+    assert interpret(text).kind == "help"
+
+
+def test_checking_affiliation_is_different_from_requesting_a_routine_status_update():
+    assert interpret("Can we check whether that company is affiliated with the bank?").intent == Intent.VERIFY
+    assert not interpret("Please let me know if the office is open.").kind
+    assert not interpret("I paid ₹350 for stationery. Do you want the receipt?").kind
+    assert interpret("I paid ₹350 on a fake site and got a receipt. What can I do?").kind

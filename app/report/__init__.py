@@ -172,9 +172,9 @@ def deterministic_report(case: dict, messages: list[dict]) -> Optional[dict]:
                     "summary": "The sender requested assistance. Financial loss has not been established.",
                     "recommended_action": "Review the assistance request. Do not attribute suspect details to the sender."}
         return {**base, "scam_type": "unknown", "risk": "medium",
-                "summary": "The person reported a loss. The official reporting route is 1930, cybercrime.gov.in "
+                "summary": "The person reported possible harm. Financial loss is unverified. The official reporting route is 1930, cybercrime.gov.in "
                            "and their bank. Treat the sender as a person seeking assistance.",
-                "recommended_action": "Check that the person has reported the loss on 1930 or cybercrime.gov.in."}
+                "recommended_action": "Offer the official reporting options if the person needs them."}
     fraud = case.get("fraud_assessment") or "unknown"
     if case.get("interaction_type") == "automated" and fraud in ("unknown", "legitimate"):
         kind = (case.get("automation_kind") or "unknown").replace("_", " ")

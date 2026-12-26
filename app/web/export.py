@@ -155,7 +155,7 @@ def incident_details(case: dict, intel: list[dict], scammer_turns: int) -> str:
             return strip_banned(f"Case {case.get('id')} is an assistance case. Loss has not been established. "
                                 "The sender is not a suspect and no suspect identifiers are listed.")
         return strip_banned(
-            f"Case {case.get('id')} over {case.get('channel')} is an assistance case. The sender reported a loss. "
+            f"Case {case.get('id')} over {case.get('channel')} is an assistance case. The sender reported possible harm. Financial loss is unverified. "
             f"The official reporting route is 1930 and cybercrime.gov.in. The sender is not a suspect and "
             f"no suspect identifiers are listed. Messages from the sender: {scammer_turns}.")
     if not is_suspect_case(case):
@@ -337,7 +337,8 @@ def reference(rec: dict) -> str:
 
 
 def history_text(rec: dict) -> str:
-    return "; ".join(f"message {h['message_id']}: {h['previous']} -> {h['new']}" for h in rec.get("history") or [])
+    return "; ".join(("reviewer selected " if h.get("how") == "review" else "")
+                     + f"message {h['message_id']}: {h['previous']} -> {h['new']}" for h in rec.get("history") or [])
 
 
 def record_note(rec: dict) -> str:
@@ -579,13 +580,13 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
                for r in found], (22, 34, 22, 24, 30, 48))
     else:
         para("No intel items were extracted.")
-    if corrected:
-        heading("Corrections made by the sender")
-        para("The sender corrected these values. The corrected value is the one used above; the earlier one is "
-             "kept here and in the CSV.")
-        table([["Kind", "Previous", "New", "Corrected in"]] +
-              [[r["kind"], h["previous"], h["new"], f"message {h['message_id']}"] for r in corrected
-               for h in r["history"]], (25, 55, 55, 45))
+    for reviewer in (False, True):
+        changes = [[r["kind"], h["previous"], h["new"], f"message {h['message_id']}"]
+                   for r in corrected for h in r["history"] if (h.get("how") == "review") == reviewer]
+        if changes:
+            heading("Corrections made by a reviewer" if reviewer else "Corrections made by the sender")
+            para("Earlier values remain in the audit history. The reference identifies the source of the replacement.")
+            table([["Kind", "Previous", "New", "Source"]] + changes, (25, 55, 55, 45))
     if unverified:
         heading("Unverified suggestions (not evidence)")
         para("A model reported these values without a sender message that contains them, or the sender's words "

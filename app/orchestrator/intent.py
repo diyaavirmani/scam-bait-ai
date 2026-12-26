@@ -32,11 +32,17 @@ _INQUIRY = re.compile(
     r"(?<!this )(?<!it )(?<!that )(?<!he )(?<!she )\b(?:is|are|was|could|would|do|does|did) (?:this|that|it|the|they|these|he|she|such|an?|you think)\b"
     r"|\b(?:kya|kaise|kaisa|hai na|how (?:do|can)|if|whether)\b|क्या|कैसे|कहीं")
 _VERIFY = re.compile(
-    r"\b(?:can|could|should|do) (?:i|we|he|she) (?:trust|believe|verify|authenticate)\b"
+    r"\b(?:is|was|are|were) (?:this|that|it|these|they) (?:really|actually) (?:an?|the|from|with|part of)\b"
+    r"|\b(?:does|would) .{0,45}\b(?:mean|prove|show)\b.{0,40}(?:legit\w*|genuine|real|official|fake|approved)\b"
+    r"|\b(?:genuine|asli|sahi|sach|real|legit) (?:hai[nm]?|tha|thi) (?:ya|ki|kya)\b"
+    r"|\b(?:verify|confirm|check|tasalli) kar[nw]\w* (?:hai|tha|thi)\b"
+    r"|(?:जांच|जाँच|पुष्टि|तस्दीक) (?:कर|चाह)|क्या.{0,24}(?:मैसेज|संदेश|पत्र|लिंक|कॉल).{0,14}(?:आपका|आपकी|असली|नकली)"
+    r"|(?:है|हैं) या (?:अफवाह|धोखा|नकली)"
+    r"|\b(?:can|could|should|do) (?:i|we|he|she) (?:trust|believe|verify|authenticate)\b"
     r"|\b(?:how (?:do|can|should) (?:i|we)|(?:i|we) (?:want|need) to|please|can you|could you) "
     r"(?:verify|authenticate)\b(?! (?:your|our|kyc))"
     r"|\b(?:check|confirm) (?:the |this |that |their )?(?:sender|source|authenticity|identity|caller|legitimacy)\b"
-    r"|\b(?:check|verify|confirm|find out|know) (?:if|whether)\b(?=.{0,62}\b(?:authentic|registered|licensed|real|legit\w*|official|genuine|valid|fake|scam|fraud\w*|safe|trust\w*)\b)"
+    r"|\b(?:check|verify|confirm|find out|know) (?:if|whether)\b(?=.{0,62}\b(?:authentic|registered|licensed|affiliated|authori[sz]ed|real|legit\w*|official|genuine|valid|fake|scam|fraud\w*|safe|trust\w*)\b)"
     r"|\b(?:is|was|are|were) (?:this|that|these|those|the) (?:\w+ ){0,2}(?:messages?|emails?|texts?|calls?|links?) "
     r"(?:really )?from (?:you|your|the|them)\b"
     r"|\b(?:genuine|legit|real|asli|sahi|fake|scam|sach|official)(?: h(?:ai|e)?)?\s*(?:kya|[?])"
@@ -49,7 +55,7 @@ _ADVICE = re.compile(
     r"\b(?:what (?:should|can|do|shall) (?:i|we)|what now|should i|please (?:advise|guide)|(?<!you )need (?:your )?help|"
     r"(?:walk|guide|talk) (?:me|us) through|(?:help|advice) (?:needed|please)|"
     r"(?:privacy|security) settings? (?:kahan|kaise)|kya (?:nahi |nahin )?(?:share|jawab) (?:kar|doo?n)|"
-    r"i need to ask|(?:please|pls|plz) help(?=[.!?]|$)|(?:guide|advise) (?:me|us)|help (?:me|us) (?:understand|report|recover|block|stop|remove|protect|secure|prevent)|"
+    r"i need to ask|(?:please|pls|plz) help(?=[.!?]|$)|(?:guide|advise) (?:me|us)|help (?:me|us) (?:understand|report|recover|block|stop|remove|protect|secure|prevent|avoid|warn|check)|"
     r"how (?:do|can|should) (?:i|we) (?:report|recover|stop|block|protect|secure|remove|lock|prevent)|"
     r"kya (?:kar[uon]+|karna|kare[nm]?|kru|karein)|(?:help|madad|sahayata) (?:chahiye(?! thi)|ka?r\w*)|"
     r"samajh nahi aa|i am confused|(?:guide|madad|help) ka?r[eo]|sa?la+h (?:de|chahiye)|koi tips?|(?:raah|rasta|tareeka|upay) bata\w*)\b"
@@ -58,9 +64,22 @@ _ADVICE = re.compile(
     r"|\bkaise (?:bach\w*|rok\w*|saavdhaan|sikha\w*|samjha\w*)\b"
     r"|(?:सलाह|राय|सुझाव) (?:चाहिए|दे|दीजिए)|(?:सावधानी|बचाव|सुरक्षा) (?:रख|कर|के लिए)|कैसे (?:बच|रोक|हटा|छुपा|बंद|सुरक्षित)|क्या कर[ूंूँे]|(?:मदद|सहायता) (?:चाहि|कर|कीजि)|समझ नहीं|कहाँ शिकायत|(?:राह|रास्ता|तरीका|उपाय) बता")
 _PROTECTIVE = re.compile(
-    r"\b(?:how (?:do|can|should) (?:i|we)(?! (?:help|assist)(?: you| with|[ ?.]*$))|can you (?:help|guide|advise)|what (?:can|should) (?:she|he|they)|"
+    r"\b(?:who (?:can|could|will) help|can (?:i|we) (?:get|have) .{1,35}(?:traced|blocked|reversed|cancelled)|"
+    r"(?:can|could) i help (?:him|her|them) (?:stop|block|prevent|recover)|"
+    r"(?:safety |security |safe )?(?:\w+ )?(?:tips|precautions|bachav|niyam) (?:chahiye|loon|bata\w*|mil\w*))\b"
+    r"|(?:किसे|किसको) बता|कोई खतरा|क्या रास्ता|निपटना सिखा"
+    r"|\b(?:how (?:do|can|should) (?:i|we)(?! (?:help|assist)(?: you| with|[ ?.]*$))|can you (?:help|guide|advise)|what (?:can|should) (?:she|he|they)|"
     r"safe hai|scam ka doubt|(?:ab )?next kya|kaise|kaha+n|kisko|kisse|kiske paas|kya (?:samjha|bata|kar)\w*|(?:sikha|bata)\w* (?:do|dein))\b"
     r"|कैसे|किससे|किसको|कहाँ|कहां|किसके पास|क्या (?:कर|मुझे|मैं|हम)")
+_INCIDENT_ACCOUNT = re.compile(
+    r"\b(?:i|we) (?:saw|observed|noticed|witnessed|reported|flagged)\b.{0,50}(?:fraud|fake|scam|suspicious|forged|threat)"
+    r"|\b(?:flagging|reporting) (?:a |an )?(?:fake|fraudulent|suspicious|forged|phishing)\b"
+    r"|\b(?:my|our) \w+(?:'s| has| was)? (?:been )?(?:caught|tricked|scammed|duped|defrauded)\b"
+    r"|\b(?:they|someone|somebody|an? \w+) (?:made|forced|coerced|tricked) (?:him|her|me|us|them) (?:to |into )?(?:pay|send|transfer)"
+    r"|\b(?:kisi ne|unhone|usne|app ne) (?:mujhe )?(?:dhamkaya|(?:bola|kaha).{0,42}(?:leak|charge|otp|pay|jama|dost|paise))\b"
+    r"|\b(?:complaint|shika+yat) (?:ki|daali|dali|likhi)|(?:jhooth|fake|nakli|farzi|dhokh\w*) .{0,24}(?:nikl|darj|bech|bani)"
+    r"|(?:किसी ने|लोगों (?:को|से)|नाम से|खुद को).{0,50}(?:ठग|झूठ|नकली|वसूल|माँग|धमक|बताकर|बता रहा)"
+    r"|(?:धोखा|धोखाधड़ी|फर्जी|झाँसा|ठगी).{0,28}(?:हुआ|आशंका|भाग|किया|दिया)")
 _REPORT = re.compile(
     r"\b(?:i|we|my \w+)\s+(?:(?:just|have|had|also|was|were) ){0,2}(?:got|received|was sent|was asked|was told|got sent)\b"
     r"|\b(?:got|received) (?:an? |this |that )?(?:\w+ ){0,3}(?:text|message|call|mail|email|sms|threat)\b"
@@ -84,9 +103,9 @@ _COMPLAINT = re.compile(
     r"|(?:उसकी|इसकी|उनकी|की|मेरी) (?:शिकायत|रिपोर्ट) है|(?:शिकायत|रपट|रिपोर्ट|सूचना(?! देने वाली)) (?:करन|कर रह|की|लिख|देन|दे रह|दर्ज)|दर्ज (?:कर|कीजि)")
 _CONTEXT = re.compile(
     r"\b(?:banks?|kyc|accounts?|otp|fraud|scam|money|links?|calls?|sms|messages?|emails?|texts?|request|offer|payment|transfer|"
-    r"job|balance|deposit|fees?|rupees?|upi|password|suspicious|paise|paisa|dhan|rupay\w*|phone|pay|paid|khaa?t\w*|raka?m|"
+    r"job|balance|deposit|fees?|rupees?|upi|password|suspicious|fraudulent|scammed|suspicion|contacts?|loan|refund|debit|doubt|precautions|paise|paisa|dhan|rupay\w*|phone|pay|paid|khaa?t\w*|raka?m|"
     r"sender|access|karz|kagaz|sandesh\w*|safety|security|scammers?|suspect|spam|unsafe|stranger\w*|impersonat\w*|identity|threat\w*|invest\w*|dhamk\w*|thag\w*|nakli|farzi|chori)\b|₹|"
-    r"खात|बैंक|फोन|कॉल|मैसेज|संदेश|पैस|भुगतान|धमक|लिंक|नौकरी|ठग|धोख|चोरी|रकम|नुकसान|डरा|संदिग्ध|गलत इस्तेमाल|सुरक्षा")
+    r"खात|बैंक|फ़?ोन|नियंत्रण|कॉल|मैसेज|संदेश|पैस|भुगतान|धमक|लिंक|नौकरी|ठग|धोख|चोरी|रकम|नुकसान|डरा|संदिग्ध|गलत इस्तेमाल|सुरक्षा")
 _FORWARD = re.compile(r"^(?:fwd?|forwarded(?: message)?|quoted|फॉरवर्ड)\b")
 # Indirect speech often has no quotation marks. Remove the attributed
 # assertion only, preserving an independent admission later in the turn.
@@ -260,7 +279,7 @@ _THIRD_PARTY = re.compile(r"\b(?:usne|kisi ne|unhone|bola|kaha|bol rahe|keh rahe
 
 
 def _reported(speaker: str, context: bool, quoted_risk: bool) -> bool:
-    if _FORWARD.search(speaker) or quoted_risk:
+    if _FORWARD.search(speaker) or quoted_risk or _INCIDENT_ACCOUNT.search(speaker):
         return True
     if _DIRECT_RECIPIENT.search(speaker) and not _THIRD_PARTY.search(speaker):
         return False
@@ -304,6 +323,9 @@ def _harm(speaker: str, previous: str, kind: str, reported: bool, risk: bool) ->
             _CONTEXT.search(speaker) or _CONTEXT.search(previous) or _ADVICE.search(speaker)
             or re.search(r"theft|trick|misuse|fake|phish|stolen|chura|hack|locked out|गलत इस्तेमाल|धोखा", speaker))
         if not (debit or _COMPROMISE.search(speaker) or loss or exposure):
+            if paid and not debit and re.search(r"\b(?:receipt|invoice|reimburse\w*)\b", speaker + " " + previous):
+                if not (reported or risk or safety._FRAUD_CUE.search(speaker) or _ADVICE.search(speaker)):
+                    return None
             if not paid or re.search(r"prevention|electricity|to my \w+|your (?:number|account)|card block", speaker):
                 return None
             if not (safety._FRAUD_CUE.search(speaker) or _CONTEXT.search(previous)
@@ -328,8 +350,10 @@ def interpret(text: str, previous: str = "") -> Signal:
     quoted_risk = any(_risk(quote) for quote in quotes)
     risk = quoted_risk or _risk(speaker)
     reported = _reported(speaker, context, quoted_risk)
-    if quotes and not (kind or quoted_risk or _CONTEXT.search(speaker) or _FORWARD.search(speaker)):
+    if quotes and not (kind or _INCIDENT_ACCOUNT.search(line) or _INCIDENT_ACCOUNT.search(speaker) or quoted_risk or _CONTEXT.search(speaker) or _FORWARD.search(speaker)):
         reported = False
+    if quotes and _INCIDENT_ACCOUNT.search(line) and _THIRD_PARTY.search(speaker):
+        reported = True
     complaint = bool(_COMPLAINT.search(speaker))
     verify = _verification(speaker, context)
     advice = bool(_ADVICE.search(speaker) or context and _PROTECTIVE.search(speaker)
@@ -344,7 +368,7 @@ def interpret(text: str, previous: str = "") -> Signal:
     hypothesis = safety._HYPOTHETICAL.search(speaker)
     # Questions about authenticity use "if/whether". Conditional examples
     # and requests to send the speaker money cannot establish a loss.
-    if not kind and hypothesis and hypothesis[0] != "unless" and not (
+    if not (kind or reported) and hypothesis and hypothesis[0] != "unless" and not (
             verify and re.search(r"\b(?:check|verify|confirm|know|see|tell|unsure|sure) (?:if|whether)\b", speaker)):
         return Signal(Intent.UNKNOWN, "insufficient_context")
     if not kind and (safety._ASKS_MONEY.search(speaker) and not reported

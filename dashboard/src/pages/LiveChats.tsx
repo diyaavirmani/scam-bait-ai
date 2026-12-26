@@ -24,7 +24,7 @@ export const DetailStatus = ({ state, retry }: { state?: DetailState; retry: () 
 export const ModeNote = ({ c }: { c: Case }) => {
   if (c.victim_report) {
     const kind = c.assistance_kind === 'help' ? 'Help requested without a reported loss.'
-      : c.assistance_kind === 'possible_loss' ? 'Possible loss, awaiting clarification.' : 'Reported loss, not independently verified.';
+      : c.assistance_kind === 'possible_loss' ? 'Possible loss, awaiting clarification.' : 'Possible harm reported. Financial loss is unverified.';
     return <Notice tone="info">{kind} The sender is excluded from suspect reports and networks.</Notice>;
   }
   const fraud = assessment(c);
