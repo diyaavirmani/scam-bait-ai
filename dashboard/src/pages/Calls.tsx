@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { PhoneCall } from 'lucide-react';
 import { sortedRows, useCaseDetail, type Store } from '../lib/store';
-import { formatTime, lastReport } from '../lib/utils';
+import { ReportPanel } from '../components/ReportPanel';
+import { formatTime } from '../lib/utils';
 import { Empty, PageHeader, Panel } from '../components/Layout';
 import { IntelCard } from '../components/IntelCard';
 import { DetailStatus, DetectionPanel, LoadMore, ModeNote, VerdictBadge } from './LiveChats';
@@ -13,7 +14,6 @@ export const Calls = ({ store }: { store: Store }) => {
   const { cd, state } = useCaseDetail(store, row?.id);
   const statusEv = cd ? [...cd.events].reverse().find((e) => e.type === 'call.status') : undefined;
   const lines = cd ? cd.events.filter((e) => e.type === 'transcript.final') : [];
-  const report = cd ? lastReport(cd) : null;
   return (
     <div>
       <PageHeader title="Calls" subtitle="Live Twilio calls answered by the GPT-Live persona." connected={store.connected} />
@@ -60,15 +60,7 @@ export const Calls = ({ store }: { store: Store }) => {
             </Panel>
             <DetectionPanel cd={cd} />
             <Panel title="Extracted Intel"><IntelCard items={cd.intel} /></Panel>
-            <Panel title="End-of-Call Report" right={report ? <span className="text-xs text-slate-400">model-written</span> : undefined}>
-              {report ? (
-                <div className="text-sm text-slate-600 space-y-2">
-                  <p className="font-semibold text-slate-800">{report.summary}</p>
-                  <p>{report.modus_operandi}</p>
-                  <p className="text-xs text-slate-400">Risk: {report.risk}</p>
-                </div>
-              ) : <p className="text-sm text-slate-400">{cd.case.summary || 'The report appears when the call ends.'}</p>}
-            </Panel>
+            <ReportPanel cd={cd} title="End-of-Call Report" checking={state === 'loading'} />
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import type { Case, CaseData, Ev } from './types';
+import type { Assessment, CaseData, Ev, ReportState } from './types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -64,12 +64,26 @@ export function detections(cd: CaseData): Ev[] {
   return cd.events.filter((e) => e.type === 'scam.detected');
 }
 
-export function lastReport(cd: CaseData): any {
-  for (let i = cd.events.length - 1; i >= 0; i--) {
-    const e = cd.events[i];
-    if (e.type === 'case.summary' && e.data?.report) return e.data.report;
-  }
-  return null;
+// Older snapshots have only events. Preserve the last success without ignoring a later failed attempt.
+export function reportState(cd: CaseData): ReportState {
+  if (cd.report_state) return cd.report_state;
+  const attempts = cd.events.filter(e => e.type === 'case.summary'
+    && (e.data?.report || e.data?.report_error || e.data?.report_status));
+  const latest = attempts[attempts.length - 1]?.data;
+  const success = attempts.reverse().find(e => e.data.report);
+  const failed = latest?.report_error || latest?.report_status === 'failed';
+  return {
+    status: latest?.report_status === 'generating' ? 'generating' : failed ? (success ? 'outdated' : 'failed')
+      : latest?.report_status === 'outdated' ? 'outdated' : success ? 'available' : 'not_generated',
+    report: success?.data.report || null, generated_at: success?.ts, error: failed ? 'failed' : null,
+  };
+}
+
+// Older report writes also populated case.summary. Never redisplay that text as a rolling summary.
+export function rollingSummary(cd: CaseData) {
+  const summary = cd.case.summary;
+  if (!summary || reportState(cd).status !== 'not_generated') return '';
+  return cd.events.some(e => e.type === 'case.summary' && e.data?.report?.summary === summary) ? '' : summary;
 }
 
 export function ncrpCategory(scamType: string) {
@@ -90,14 +104,28 @@ export function isGrounded(i: { grounded?: number | boolean }) {
   return i.grounded === undefined || i.grounded === true || i.grounded === 1;
 }
 
-/** Badge for a case: the verdict, or why there is none. */
-export function caseLabel(c: Case): { text: string; tone: string } {
-  const by = c.review_status === 'confirmed_scam' || c.review_status === 'not_scam' ? ', reviewed' : '';
-  if (c.victim_report) return { text: 'victim report', tone: 'bg-amber-50 text-amber-800 border-amber-200' };
-  if (c.verdict === 'scam') return { text: 'scam' + by, tone: 'bg-red-50 text-red-700 border-red-200' };
-  if (c.verdict === 'not_scam') return { text: 'not scam' + by, tone: 'bg-green-50 text-green-700 border-green-200' };
-  if ((c.turns ?? 0) > 0) return { text: 'needs review', tone: 'bg-yellow-50 text-yellow-800 border-yellow-200' };
-  return { text: 'no verdict', tone: 'bg-slate-50 text-slate-500 border-slate-200' };
+// The legacy scam verdict covers both suspicion and confirmation. Never infer confirmation from it.
+export function assessment(c: Partial<Assessment>) {
+  if (c.fraud_assessment) return c.fraud_assessment;
+  if (c.review_status === 'confirmed_scam') return 'confirmed';
+  if (c.review_status === 'not_scam' || c.verdict === 'not_scam') return 'legitimate';
+  return c.verdict === 'scam' ? 'suspected' : 'unknown';
+}
+
+export function isLead(c: Partial<Assessment>, scope?: 'confirmed' | 'suspected') {
+  if (c.victim_report) return false;
+  const fraud = assessment(c);
+  return scope ? fraud === scope : fraud === 'confirmed' || fraud === 'suspected';
+}
+
+export function caseLabel(c: Partial<Assessment>): { text: string; tone: string } {
+  const fraud = assessment(c);
+  if (c.victim_report) return { text: 'assistance', tone: 'bg-amber-50 text-amber-800 border-amber-200' };
+  if (fraud === 'suspected') return { text: 'suspected scam', tone: 'bg-orange-50 text-orange-800 border-orange-200' };
+  if (fraud === 'confirmed') return { text: c.review_status === 'confirmed_scam' ? 'confirmed, reviewed' : 'confirmed scam', tone: 'bg-red-50 text-red-700 border-red-200' };
+  if (fraud === 'legitimate') return { text: c.review_status === 'not_scam' ? 'legitimate, reviewed' : 'legitimate', tone: 'bg-green-50 text-green-700 border-green-200' };
+  if (fraud === 'needs_review') return { text: 'needs review', tone: 'bg-yellow-50 text-yellow-800 border-yellow-200' };
+  return { text: 'unknown', tone: 'bg-slate-50 text-slate-500 border-slate-200' };
 }
 
 export const REVIEW_LABEL: Record<string, string> = {

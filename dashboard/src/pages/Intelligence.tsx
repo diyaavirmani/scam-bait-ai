@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Store } from '../lib/store';
-import { KIND_LABEL, ROLE_LABEL, formatTime, isGrounded } from '../lib/utils';
+import { KIND_LABEL, ROLE_LABEL, formatTime, isGrounded, isLead } from '../lib/utils';
 import { Empty, PageHeader, Panel } from '../components/Layout';
 import { IntelCard } from '../components/IntelCard';
 import { LoadMore, VerdictBadge } from './LiveChats';
@@ -12,13 +12,13 @@ const GROUPS = [
   { title: 'Names and References', kinds: ['name', 'organisation', 'employee_id', 'reference_code', 'amount'] },
 ];
 
-type Scope = 'scam' | 'all';
+type Scope = 'confirmed' | 'suspected' | 'all';
 
 export const Intelligence = ({ store }: { store: Store }) => {
-  const [scope, setScope] = useState<Scope>('scam');
+  const [scope, setScope] = useState<Scope>('confirmed');
   const [showModel, setShowModel] = useState(false);
   const rows = useMemo(() => Object.entries(store.intelByCase)
-    .filter(([id]) => store.rows[id] && (scope === 'all' || store.rows[id].verdict === 'scam'))
+    .filter(([id]) => store.rows[id] && (scope === 'all' || isLead(store.rows[id], scope)))
     .flatMap(([id, list]) => list.map((i) => ({ ...i, case_id: id })))
     .filter((i) => showModel || isGrounded(i))
     .sort((a, b) => (b.first_seen || '').localeCompare(a.first_seen || '')), [store.intelByCase, store.rows, scope, showModel]);
@@ -29,8 +29,12 @@ export const Intelligence = ({ store }: { store: Store }) => {
         subtitle="Identifiers the sender wrote, with what they were used for. Model-only suggestions are marked and never used as evidence."
         connected={store.connected} />
       <div className="flex flex-wrap items-center gap-2 mb-6">
-        <button onClick={() => setScope('scam')} className={`${toggle} ${scope === 'scam' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-slate-200 text-slate-600'}`}>Confirmed scams</button>
-        <button onClick={() => setScope('all')} className={`${toggle} ${scope === 'all' ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-slate-200 text-slate-600'}`}>All cases, including legitimate and undecided</button>
+        {(['confirmed', 'suspected', 'all'] as const).map(option => (
+          <button key={option} onClick={() => setScope(option)} aria-pressed={scope === option}
+            className={`${toggle} ${scope === option ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-slate-200 text-slate-600'}`}>
+            {option === 'confirmed' ? 'Confirmed scams' : option === 'suspected' ? 'Suspected scams' : 'All cases, including assistance'}
+          </button>
+        ))}
         <label className="ml-2 text-xs text-slate-600 flex items-center gap-1">
           <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> show model-only suggestions
         </label>

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Store } from '../lib/store';
-import { isGrounded } from '../lib/utils';
+import { isGrounded, isLead } from '../lib/utils';
 import { PageHeader, Panel } from '../components/Layout';
 import { StatsHeader } from '../components/StatsHeader';
 import { ScamVolumeChart } from '../components/ScamVolumeChart';
@@ -21,12 +21,16 @@ export const Overview = ({ store }: { store: Store }) => {
     return buckets;
   }, [store.scammerTimes]);
   const feed: FeedMsg[] = useMemo(
-    () => store.feed.map((m) => ({ ...m, verdict: store.rows[m.case_id]?.verdict ?? m.verdict })),
+    () => store.feed.map(m => {
+      const c = store.rows[m.case_id];
+      return c ? { ...m, verdict: c.verdict, fraud_assessment: c.fraud_assessment,
+        review_status: c.review_status, victim_report: c.victim_report } : m;
+    }),
     [store.feed, store.rows],
   );
   // identifiers the sender wrote in confirmed scam cases; model-only suggestions are on the Intelligence page
   const intel = useMemo(() => Object.entries(store.intelByCase)
-    .filter(([id]) => store.rows[id]?.verdict === 'scam')
+    .filter(([id]) => store.rows[id] && isLead(store.rows[id], 'confirmed'))
     .flatMap(([, list]) => list.filter(isGrounded))
     .sort((a, b) => (a.first_seen || '').localeCompare(b.first_seen || '')), [store.intelByCase, store.rows]);
 

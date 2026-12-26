@@ -1,4 +1,4 @@
-import { ShieldCheck, Reply, Fingerprint, MessagesSquare } from 'lucide-react';
+import { Reply, Fingerprint, MessagesSquare } from 'lucide-react';
 import type { Snapshot } from '../lib/types';
 
 const Tile = ({ icon: Icon, value, label, sub, tone, title }: any) => (
@@ -22,16 +22,35 @@ export const StatsHeader = ({ snapshot }: { snapshot: Snapshot | null }) => {
   const t = snapshot.totals;
   const def = snapshot.definitions;
   const gapMin = Math.round(snapshot.reply_gap_limit_s / 60);
+  const counts = [
+    ['suspected_scams', 'Suspected scams'], ['confirmed_scams', 'Confirmed scams'],
+    ['not_scam', 'Legitimate'], ['unknown', 'Unknown'], ['needs_review', 'Needs review'], ['victim_reports', 'Victim assistance'],
+    ['active_conversations', 'Active conversations'], ['closed_conversations', 'Closed conversations'],
+  ] as const;
   return (
-    <div className="flex flex-col md:flex-row gap-4 mb-6">
-      <Tile icon={ShieldCheck} value={t.confirmed_scams} label="Confirmed scams" tone="bg-blue-50 text-blue-600"
-        sub={`${t.needs_review} need review, ${t.not_scam} not scams`} title={def.confirmed_scams + ' ' + def.needs_review} />
-      <Tile icon={Reply} value={t.sender_replies} label="Scammer replies to the persona" tone="bg-purple-50 text-purple-500"
-        sub={`${t.reply_minutes} min of reply time; waits over ${gapMin} min not counted`} title={def.sender_replies + ' ' + def.reply_minutes} />
-      <Tile icon={Fingerprint} value={t.identifiers_from_sender} label="Identifiers the scammers wrote" tone="bg-mint-50 text-mint-600"
-        sub={`${t.model_only_suggestions} model-only suggestions, not evidence`} title={def.identifiers_from_sender + ' ' + def.model_only_suggestions} />
-      <Tile icon={MessagesSquare} value={t.active_engagements} label="Active engagements" tone="bg-pastelRed-50 text-pastelRed-500"
-        sub={`${t.victim_reports} victim reports, ${t.undelivered_replies} replies not delivered`} title={def.active_engagements + ' ' + def.undelivered_replies} />
+    <div className="space-y-4 mb-6">
+      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
+          {counts.map(([key, label]) => (
+            <div key={key} title={def[key]}>
+              <p className="text-2xl font-bold text-slate-900">{t[key] ?? 'n/a'}</p>
+              <p className="text-sm font-medium text-slate-600">{label}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500 mt-3">
+          Assistance is counted separately. Needs review includes unknown assessments with messages.
+          Active and closed are lifecycle counts across categories.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Tile icon={Reply} value={t.sender_replies} label="Sender replies to the persona" tone="bg-purple-50 text-purple-500"
+          sub={`${t.reply_minutes} min of reply time, excluding waits over ${gapMin} min`} title={def.sender_replies + ' ' + def.reply_minutes} />
+        <Tile icon={Fingerprint} value={t.identifiers_from_sender} label="Sender identifiers" tone="bg-mint-50 text-mint-600"
+          sub={`${t.model_only_suggestions} model-only suggestions, excluded from evidence`} title={def.identifiers_from_sender + ' ' + def.model_only_suggestions} />
+        <Tile icon={MessagesSquare} value={t.active_engagements} label="Active engagements" tone="bg-pastelRed-50 text-pastelRed-500"
+          sub={`${t.undelivered_replies} replies not delivered`} title={def.active_engagements + ' ' + def.undelivered_replies} />
+      </div>
     </div>
   );
 };

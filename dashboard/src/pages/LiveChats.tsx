@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { sortedRows, useCaseDetail, type DetailState, type Store } from '../lib/store';
 import type { Case, CaseData } from '../lib/types';
-import { caseLabel, deciderLabel, detections, formatTime, pct, personaMeta, seconds } from '../lib/utils';
+import { assessment, caseLabel, reportState, rollingSummary, deciderLabel, detections, formatTime, pct, personaMeta, seconds } from '../lib/utils';
 import { Empty, Notice, PageHeader, Panel } from '../components/Layout';
 import { LiveFeed } from '../components/LiveFeed';
+import { ReportPanel } from '../components/ReportPanel';
 import { IntelCard } from '../components/IntelCard';
 
 export const VerdictBadge = ({ c }: { c: Case }) => {
   const { text, tone } = caseLabel(c);
-  return <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border whitespace-nowrap ${tone}`}>{text}</span>;
+  return <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${tone}`}>{text}</span>;
 };
 
 /** Shown in place of a case that is loading or that failed to load (never an empty pane that looks like no data). */
@@ -18,11 +19,16 @@ export const DetailStatus = ({ state, retry }: { state?: DetailState; retry: () 
   ) : <Notice tone="info">Loading the case...</Notice>
 );
 
-/** Why the persona is or is not talking, for cases without a scam verdict. */
 export const ModeNote = ({ c }: { c: Case }) => {
-  if (c.victim_report) return <Notice tone="warn">The sender reported losing money. The persona stopped baiting and gave 1930, cybercrime.gov.in and bank guidance.</Notice>;
-  if (c.verdict === 'not_scam') return <Notice tone="info">Judged legitimate. This case is left out of networks and suspect reports.</Notice>;
-  if (c.verdict !== 'scam' && (c.turns ?? 0) > 0) return <Notice tone="warn">No verdict yet: the persona only gives neutral replies and asks for nothing. Needs review (record a decision on the Cases page).</Notice>;
+  if (c.victim_report) {
+    const kind = c.assistance_kind === 'help' ? 'Help requested without a reported loss.'
+      : c.assistance_kind === 'possible_loss' ? 'Possible loss, awaiting clarification.' : 'Reported loss, not independently verified.';
+    return <Notice tone="info">{kind} The sender is excluded from suspect reports and networks.</Notice>;
+  }
+  const fraud = assessment(c);
+  if (fraud === 'legitimate') return <Notice tone="info">Judged legitimate. This case is left out of networks and suspect reports.</Notice>;
+  if (fraud === 'suspected') return <Notice tone="warn">Provisional lead. Fraud has not been confirmed.</Notice>;
+  if (fraud !== 'confirmed' && (c.turns ?? 0) > 0) return <Notice tone="warn">No decision yet. Review this conversation on the Cases page.</Notice>;
   return null;
 };
 
@@ -44,7 +50,7 @@ export const DetectionPanel = ({ cd }: { cd: CaseData }) => {
   const rows = detections(cd);
   const decisionsDown = rows.some((e) => e.data?.decisions_available === false);
   return (
-    <Panel title="Detection" right={decisionsDown ? <span className="text-xs font-semibold px-2 py-1 rounded bg-yellow-50 text-yellow-700 border border-yellow-200">Decisions unavailable</span> : undefined}>
+    <Panel title="Detection (model opinions)" right={decisionsDown ? <span className="text-xs font-semibold px-2 py-1 rounded bg-yellow-50 text-yellow-700 border border-yellow-200">Decisions unavailable</span> : undefined}>
       {rows.length === 0 ? <Empty text="No verdict yet" /> : (
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {rows.slice(-8).map((e, i) => (
@@ -123,11 +129,13 @@ export const LiveChats = ({ store }: { store: Store }) => {
             <>
               <Panel title="Transcript" right={<span className="text-xs text-slate-500">{scammerTurns} of {maxTurns} sender messages</span>} className="col-span-12 lg:col-span-5 h-[700px] flex flex-col">
                 <ModeNote c={cd.case} />
-                <div className="flex-1 overflow-hidden"><LiveFeed messages={cd.messages.map((m) => ({ ...m, verdict: cd.case.verdict, meta: meta[m.id] }))} limit={200} /></div>
+                <div className="flex-1 overflow-hidden"><LiveFeed messages={cd.messages.map((m) => ({ ...m, fraud_assessment: cd.case.fraud_assessment, victim_report: cd.case.victim_report, verdict: cd.case.verdict, meta: meta[m.id] }))} limit={200} /></div>
               </Panel>
               <div className="col-span-12 lg:col-span-4 space-y-6">
                 <DetectionPanel cd={cd} />
-                <Panel title="Rolling Summary"><p className="text-sm text-slate-600">{cd.case.summary || 'No summary yet'}</p></Panel>
+                {reportState(cd).status === 'not_generated' && state !== 'loading'
+                  ? <Panel title="Rolling Summary"><p className="text-sm text-slate-600">{rollingSummary(cd) || 'No summary yet'}</p></Panel>
+                  : <ReportPanel cd={cd} checking={state === 'loading'} />}
                 <Panel title="Extracted Intel"><IntelCard items={cd.intel} /></Panel>
                 <SpeedPanel store={store} />
               </div>

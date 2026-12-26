@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Store } from '../lib/store';
 import type { CaseData } from '../lib/types';
 import { REVIEW_LABEL, formatDateTime } from '../lib/utils';
 import { Panel } from './Layout';
@@ -23,7 +24,7 @@ function saveName(name: string) {
 
 const ACTIONS = [
   { decision: 'confirmed_scam', label: 'Confirm scam', cls: 'bg-red-600 hover:bg-red-700 text-white',
-    help: 'Verdict scam. An open case is engaged: the persona baits from the next message.' },
+    help: 'Confirm the fraud assessment. A sender receiving assistance stays excluded from suspect reports.' },
   { decision: 'not_scam', label: 'Not a scam', cls: 'bg-green-600 hover:bg-green-700 text-white',
     help: 'Verdict not scam. The case closes and leaves networks and suspect fields.' },
   { decision: 'needs_more_info', label: 'Needs more information', cls: 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300',
@@ -31,27 +32,18 @@ const ACTIONS = [
 ];
 
 /** A person's decision on the case (POST /api/v1/cases/{id}/review). A human verdict beats later automatic ones. */
-export const ReviewPanel = ({ cd, onDone }: { cd: CaseData; onDone: () => void }) => {
+export const ReviewPanel = ({ cd, busy, save }: { cd: CaseData; busy: boolean; save: Store['saveReview'] }) => {
   const [note, setNote] = useState('');
   const [reviewer, setReviewer] = useState(savedName);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async (decision: string) => {
-    setBusy(true);
     setError('');
     try {
-      const r = await fetch(`/api/v1/cases/${cd.case.id}/review`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision, note, reviewer }),
-      });
-      if (!r.ok) throw new Error('review not saved (' + r.status + ')');
+      await save(cd.case.id, { decision, note, reviewer });
       saveName(reviewer);
       setNote('');
-      onDone();
     } catch (e: any) {
       setError(String(e?.message || e));
-    } finally {
-      setBusy(false);
     }
   };
   const latest = cd.reviews[cd.reviews.length - 1];
@@ -59,12 +51,12 @@ export const ReviewPanel = ({ cd, onDone }: { cd: CaseData; onDone: () => void }
     <Panel title="Human Review" right={<span className="text-xs text-slate-400">{latest ? 'latest: ' + (REVIEW_LABEL[latest.decision] || latest.decision) : 'not reviewed'}</span>}>
       <p className="text-xs text-slate-500 mb-3">
         Read the transcript and the identifiers, then record a decision. It goes into the evidence package with your name
-        and note, and no automatic check can overturn it.
+        and note. A confirmed or legitimate decision takes precedence over automatic checks.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-        <input value={reviewer} onChange={(e) => setReviewer(e.target.value.slice(0, 80))} placeholder="Your name or initials"
+        <input disabled={busy} value={reviewer} onChange={(e) => setReviewer(e.target.value.slice(0, 80))} placeholder="Your name or initials"
           className="px-3 py-2 rounded-lg border border-slate-200 text-sm" />
-        <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 2000))} placeholder="Note (why)"
+        <input disabled={busy} value={note} onChange={(e) => setNote(e.target.value.slice(0, 2000))} placeholder="Note (why)"
           className="px-3 py-2 rounded-lg border border-slate-200 text-sm" />
       </div>
       <div className="flex flex-wrap gap-2 mb-2">

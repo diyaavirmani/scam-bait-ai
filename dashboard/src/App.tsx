@@ -11,29 +11,36 @@ import { System } from './pages/System';
 
 const ALIASES: Record<string, string> = { '/overview': '/', '/export': '/cases' };
 
-function currentPath() {
-  const p = window.location.pathname.replace(/\/+$/, '') || '/';
+function currentPath(url: URL) {
+  const p = url.pathname.replace(/\/+$/, '') || '/';
   const path = ALIASES[p] || p;
   return NAV.some((n) => n.path === path) ? path : '/';
 }
 
 export default function App() {
   const store = useStore();
-  const [path, setPath] = useState(currentPath());
-  const [selectedCase, setSelectedCase] = useState<string | null>(new URLSearchParams(window.location.search).get('case'));
+  const [url, setUrl] = useState(() => new URL(window.location.href));
+  const path = currentPath(url);
   useEffect(() => {
-    const onPop = () => setPath(currentPath());
+    const onPop = () => setUrl(new URL(window.location.href));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
-  const navigate = (p: string) => {
-    window.history.pushState(null, '', p);
-    setPath(p);
+  const navigate = (target: string, replace = false) => {
+    const next = new URL(target, window.location.href);
+    if (next.href === window.location.href) return;
+    if (replace) window.history.replaceState(null, '', next);
+    else window.history.pushState(null, '', next);
+    setUrl(next);
   };
-  const openCase = (id: string) => {
-    setSelectedCase(id);
-    window.history.pushState(null, '', '/cases?case=' + id);
-    setPath('/cases');
+  const openCase = (id: string, replace = false) => {
+    const next = new URL('/cases', url);
+    if (path === '/cases') {
+      next.search = url.search;
+      next.hash = url.hash;
+    }
+    next.searchParams.set('case', id);
+    navigate(next.href, replace);
   };
   const banner = (
     <>
@@ -52,13 +59,13 @@ export default function App() {
     </>
   );
   return (
-    <Layout path={path} navigate={navigate} connected={store.connected} banner={banner}>
+    <Layout path={path} navigate={target => { if (target !== path) navigate(target); }} connected={store.connected} banner={banner}>
       {path === '/' && <Overview store={store} />}
       {path === '/chats' && <LiveChats store={store} />}
       {path === '/calls' && <Calls store={store} />}
       {path === '/intel' && <Intelligence store={store} />}
       {path === '/networks' && <Networks store={store} openCase={openCase} />}
-      {path === '/cases' && <Cases store={store} selected={selectedCase} select={setSelectedCase} />}
+      {path === '/cases' && <Cases store={store} selected={url.searchParams.get('case')} select={openCase} />}
       {path === '/system' && <System store={store} />}
     </Layout>
   );

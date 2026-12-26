@@ -17,6 +17,7 @@ export interface Case {
   created_at: string;
   updated_at: string;
   victim_report?: number;
+  assistance_kind?: 'help' | 'possible_loss' | 'reported_loss' | '';
   /** latest human review: confirmed_scam, not_scam, needs_more_info or empty */
   review_status?: string;
   /** v3 committed session state; decision_revision orders case.state events (older ones are ignored) */
@@ -29,7 +30,8 @@ export interface Case {
   intel_count?: number;
   last_message_at?: string | null;
 }
-export interface Msg {
+export type Assessment = Pick<Case, 'verdict' | 'victim_report' | 'fraud_assessment' | 'assistance_kind' | 'review_status'>;
+export interface Msg extends Partial<Assessment> {
   id: number;
   case_id: string;
   role: 'scammer' | 'persona';
@@ -39,9 +41,8 @@ export interface Msg {
   delivery?: string;
   /** characters that arrived; more than text.length means the stored text was cut */
   received_chars?: number;
-  verdict?: string;
 }
-export interface Intel {
+export interface Intel extends Partial<Assessment> {
   case_id?: string;
   kind: string;
   value: string;
@@ -51,11 +52,20 @@ export interface Intel {
   /** 1: the sender wrote it (message_id is the source). 0: a model suggestion only, not evidence. */
   grounded?: number | boolean;
   role?: string;
-  verdict?: string;
 }
 export interface Evidence { kind: string; path: string; sha256: string; created_at: string; }
 export interface Review { id: number; case_id: string; decision: string; note: string; reviewer: string; created_at: string; }
+export interface ReportState {
+  status: 'not_generated' | 'generating' | 'available' | 'outdated' | 'failed';
+  report: {
+    version?: number; generated_by?: string; summary: string; modus_operandi?: string; key_points?: string[];
+    identifiers_removed?: number; risk?: string; recommended_action?: string;
+  } | null;
+  generated_at?: string | null;
+  error?: string | null;
+}
 export interface CaseData {
+  report_state?: ReportState;
   case: Case;
   messages: Msg[];
   intel: Intel[];
@@ -72,6 +82,7 @@ export interface SharedId {
 }
 export interface Network {
   network_id: string;
+  provisional?: boolean;
   case_ids: string[];
   shared: SharedId[];
   first_seen?: string;
@@ -82,6 +93,10 @@ export interface Network {
 export interface Totals {
   cases: number;
   confirmed_scams: number;
+  suspected_scams: number;
+  active_conversations: number;
+  closed_conversations: number;
+  unknown: number;
   not_scam: number;
   needs_review: number;
   victim_reports: number;

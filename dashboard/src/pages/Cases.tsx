@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { sortedRows, useCaseDetail, type Store } from '../lib/store';
-import { KIND_LABEL, formatDateTime, isGrounded, lastReport, ncrpCategory } from '../lib/utils';
+import { KIND_LABEL, formatDateTime, isGrounded, isLead, rollingSummary, ncrpCategory } from '../lib/utils';
 import { Empty, Notice, PageHeader, Panel } from '../components/Layout';
 import { IntelTags } from '../components/IntelCard';
+import { ReportPanel } from '../components/ReportPanel';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { DetailStatus, LoadMore, ModeNote, VerdictBadge } from './LiveChats';
 
@@ -23,29 +24,38 @@ async function download(caseId: string, ext: 'csv' | 'pdf'): Promise<Downloaded>
   return out;
 }
 
-export const Cases = ({ store, selected, select }: { store: Store; selected: string | null; select: (id: string) => void }) => {
+export const Cases = ({ store, selected, select }: { store: Store; selected: string | null; select: (id: string, replace?: boolean) => void }) => {
   const list = useMemo(() => sortedRows(store), [store.rows]);
   const [files, setFiles] = useState<Record<string, Downloaded>>({});
-  const [error, setError] = useState('');
-  const id = selected || list[0]?.id;
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  // Pin a default selection in the current history entry before live updates reorder the rows.
+  const invalid = selected !== null && !/^c_[0-9a-f]{12}$/.test(selected);
+  const id = invalid ? null : selected ?? list[0]?.id;
+  useEffect(() => {
+    if (selected === null && id) select(id, true);
+  }, [id, selected, select]);
   const { cd, state } = useCaseDetail(store, id);
-  const report = cd ? lastReport(cd) : null;
-  const network = cd ? store.networks.find((n) => n.case_ids.includes(cd.case.id)) : undefined;
-  const suspect = cd?.case.verdict === 'scam';
+  const summary = cd && state !== 'loading' && rollingSummary(cd);
+  const lead = cd && isLead(cd.case);
+  const network = lead ? store.networks.find(n => n.case_ids.includes(cd.case.id)) : undefined;
+  const suspect = cd && isLead(cd.case, 'confirmed');
+  const networkLabel = !lead ? 'Excluded' : network
+    ? network.network_id + ' (' + network.case_ids.length + ' cases)' + (network.provisional !== false ? ', provisional' : '')
+    : store.networkStatus === 'ready' ? 'None' : store.networkStatus === 'error' ? 'Unavailable' : 'Checking...';
   const run = async (ext: 'csv' | 'pdf') => {
     if (!cd) return;
-    setError('');
+    setErrors(s => ({ ...s, [cd.case.id]: '' }));
     try {
       const d = await download(cd.case.id, ext);
       setFiles((s) => ({ ...s, [cd.case.id + ext]: d }));
     } catch (e: any) {
-      setError(String(e.message || e));
+      setErrors(s => ({ ...s, [cd.case.id]: String(e.message || e) }));
     }
   };
   return (
     <div>
       <PageHeader title="Cases and Export" subtitle="Case files, reports and evidence packages (CSV and PDF with SHA-256) for 1930 / NCRP." connected={store.connected} />
-      {list.length === 0 ? <Panel><Empty /></Panel> : (
+      {list.length === 0 && selected === null ? <Panel><Empty text={store.loaded ? 'No cases yet' : 'Loading cases...'} /></Panel> : (
         <div className="grid grid-cols-12 gap-6">
           <Panel title="Cases" className="col-span-12 lg:col-span-4">
             <div className="space-y-2 max-h-[640px] overflow-y-auto">
@@ -58,6 +68,7 @@ export const Cases = ({ store, selected, select }: { store: Store; selected: str
             </div>
             <LoadMore store={store} />
           </Panel>
+          {invalid && <div className="col-span-12 lg:col-span-8"><Notice tone="error">Invalid case reference. Select a case from the list.</Notice></div>}
           {id && !cd && <div className="col-span-12 lg:col-span-8"><DetailStatus state={state} retry={() => store.loadDetail(id, true)} /></div>}
           {cd && (
             <div className="col-span-12 lg:col-span-8 space-y-6">
@@ -68,25 +79,15 @@ export const Cases = ({ store, selected, select }: { store: Store; selected: str
                   <div><p className="text-xs text-slate-400">Status</p><p>{cd.case.status}</p></div>
                   <div><p className="text-xs text-slate-400">Scam type</p><p>{cd.case.scam_type}</p></div>
                   <div><p className="text-xs text-slate-400">NCRP category (suggested)</p><p>{suspect ? ncrpCategory(cd.case.scam_type) : 'Not a confirmed scam'}</p></div>
-                  <div><p className="text-xs text-slate-400">Network lead</p><p className="font-mono">{network ? network.network_id + ' (' + network.case_ids.length + ' cases)' : 'none'}</p></div>
+                  <div><p className="text-xs text-slate-400">Network lead</p><p className="font-mono">{networkLabel}{network && store.networkStatus !== 'ready' && ' (may be outdated)'}</p></div>
                   <div><p className="text-xs text-slate-400">Messages</p><p>{cd.messages.length}</p></div>
                 </div>
-                <p className="text-sm text-slate-600 mt-4"><b>Summary (model-written):</b> {cd.case.summary || 'No summary yet'}</p>
+                {summary && (
+                  <p className="text-sm text-slate-600 mt-4"><b>Rolling summary (model-written)</b> {summary}</p>
+                )}
               </Panel>
-              <ReviewPanel cd={cd} onDone={() => store.loadDetail(cd.case.id, true)} />
-              <Panel title="Case Report" right={report ? <span className="text-xs text-slate-400">model-written{report.version ? ', version ' + report.version : ''}</span> : undefined}>
-                {report ? (
-                  <div className="text-sm text-slate-600 space-y-2">
-                    <p className="font-semibold text-slate-800">{report.summary}</p>
-                    <p>{report.modus_operandi}</p>
-                    {Array.isArray(report.key_points) && <ul className="list-disc pl-5">{report.key_points.map((k: string) => <li key={k}>{k}</li>)}</ul>}
-                    <p className="text-xs text-slate-400">Risk: {report.risk}. Recommended: {report.recommended_action}</p>
-                    {typeof report.identifiers_removed === 'number' && report.identifiers_removed > 0 && (
-                      <p className="text-xs text-yellow-800">{report.identifiers_removed} identifier(s) the model wrote were removed because no sender message contains them.</p>
-                    )}
-                  </div>
-                ) : <p className="text-sm text-slate-400">The report is written when the case closes.</p>}
-              </Panel>
+              <ReviewPanel key={cd.case.id} cd={cd} busy={!!store.reviewing[cd.case.id]} save={store.saveReview} />
+              <ReportPanel cd={cd} checking={state === 'loading'} />
               <Panel title="Intel" right={<span className="text-xs text-slate-400">only values the sender wrote go into exports</span>}>
                 {cd.intel.length === 0 ? <Empty text="No identifiers yet" /> : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -103,8 +104,7 @@ export const Cases = ({ store, selected, select }: { store: Store; selected: str
               <Panel title="Export">
                 {!suspect && (
                   <Notice tone="info">
-                    {cd.case.verdict === 'not_scam' ? 'Judged legitimate' : 'Not a confirmed scam'}: the export is a record of the
-                    conversation and names no suspects.
+                    This export records the conversation and names no suspects.
                   </Notice>
                 )}
                 <div className="flex gap-3 mb-4">
@@ -112,7 +112,7 @@ export const Cases = ({ store, selected, select }: { store: Store; selected: str
                   <button onClick={() => run('pdf')} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-charcoal text-white text-sm font-semibold hover:bg-black"><Download size={16} /> PDF</button>
                 </div>
                 <p className="text-xs text-slate-400 mb-2">Both files come from one fixed evidence package for this version of the case; the PDF names the hash of that CSV. A new message or identifier makes a new package.</p>
-                {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
+                {errors[cd.case.id] && <p className="text-sm text-red-600 mb-2">{errors[cd.case.id]}</p>}
                 {(['csv', 'pdf'] as const).map((ext) => files[cd.case.id + ext] ? (
                   <p key={ext} className="text-xs font-mono text-slate-600 break-all">
                     {ext.toUpperCase()} SHA-256: {files[cd.case.id + ext].hash}{files[cd.case.id + ext].pkg ? ' (package ' + files[cd.case.id + ext].pkg + ')' : ''}
