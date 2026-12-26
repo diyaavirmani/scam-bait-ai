@@ -96,6 +96,12 @@ export interface EvidenceRecord {
   first_seen?: string;
 }
 export interface Report {
+  analytics?: {
+    financial: {role: string; value: string | null; message_id: number; corrected: boolean; correction_message_ids: number[]}[];
+    evidence: {active: number; human_reviewed: number; rejected: number; corrected: number; unverified: number};
+    related: RelatedCase[];
+    unresolved: string[];
+  };
   version?: number; generated_by?: string; summary: string; modus_operandi?: string; key_points?: string[];
   identifiers_removed?: number; risk?: string; recommended_action?: string;
 }

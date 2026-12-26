@@ -109,14 +109,22 @@ def _evidence(row: dict, history: list[dict]) -> dict:
             "sources": [{"message_id": s["message_id"]} for s in row["sources"]]}
 
 
+def public_version(report: dict) -> dict:
+    # The structured sections are deterministic and contain only classifications, amounts,
+    # counts and references scoped to this visitor. Never expose raw report events or file paths.
+    return {**{k: report[k] for k in ("version", "generated_by", "participant", "checklist", "analytics")
+               if k in report},
+            "key_points": [masked(p) for p in report.get("key_points") or []],
+            **{k: masked(report.get(k) or "") for k in
+               ("summary", "risk", "recommended_action", "modus_operandi")}}
+
+
 def public_report(state: dict) -> dict:
     out = {k: state[k] for k in ("status", "generated_at", "error")}
-    report = state["report"]
-    if report and state["status"] == "available":
-        out["report"] = {"version": report["version"],
-                         "key_points": [masked(p) for p in report.get("key_points") or []],
-                         **{k: masked(report.get(k) or "") for k in
-                            ("summary", "risk", "recommended_action", "modus_operandi")}}
+    if state["report"] and state["status"] == "available":
+        out["report"] = public_version(state["report"])
+    out["versions"] = [{"report": public_version(v["report"]), "generated_at": v["generated_at"]}
+                       for v in state.get("versions", [])]
     return out
 
 

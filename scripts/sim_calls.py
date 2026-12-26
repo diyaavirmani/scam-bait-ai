@@ -252,7 +252,14 @@ class Sim:
                 closes_bad += 1
                 self.errors.append(f"call {i}: {len(closes)} close event(s), status {case['status']}")
             reports = [e for e in await store.list_evidence(case_id) if e["kind"] == "report"]
-            want = 0 if i == FAILING else 1
+            # A provider outage must yield zero provider reports and one local record.
+            want = 1
+            if i == FAILING:
+                versions = [e.data["report"] for e in events if e.type == "case.summary" and e.data.get("report")]
+                if (len(versions) != 1 or versions[0]["generated_by"] != "deterministic"
+                        or versions[0].get("fallback_reason") != "rate_limit_quota"):
+                    reports_bad += 1
+                    self.errors.append(f"call {i}: missing explicit provider outage fallback")
             if len(reports) != want:
                 reports_bad += 1
                 self.errors.append(f"call {i}: {len(reports)} report(s), expected {want}")
@@ -263,6 +270,7 @@ class Sim:
         checks["no_lost_caller_lines"] = lost == 0
         checks["each_case_closed_once"] = closes_bad == 0
         checks["reports_once_where_provider_works"] = reports_bad == 0
+        checks["reports_once_including_outages"] = reports_bad == 0
         checks["bounded_outbox"] = all(m["transcript"]["outbox_peak"] <= bridge.OUTBOX_MAX for m in metrics)
         checks["bounded_prestart"] = all(m["prestart_buffered_ms"] - m["prestart_dropped_ms"] <= PRESTART_MAX_MS
                                          for m in metrics)

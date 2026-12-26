@@ -1,3 +1,4 @@
+import { ReportDownload, ReportFacts } from './ReportFacts';
 import { useState } from 'react';
 import type { Store } from '../lib/store';
 import type { CaseData, Report } from '../lib/types';
@@ -19,6 +20,7 @@ const ReportBody = ({ report, generated }: { report: Report; generated?: string 
     {report.modus_operandi && <p>{report.modus_operandi}</p>}
     {Array.isArray(report.key_points) && <ul className="list-disc pl-5">{report.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>}
     {report.risk && <p className="text-xs text-slate-500">Risk: {report.risk}. {report.recommended_action && 'Recommended: ' + report.recommended_action}</p>}
+    <ReportFacts report={report} />
     {!!report.identifiers_removed && <p className="text-xs text-yellow-800">
       {report.identifiers_removed} unsupported or ineligible identifiers omitted.
     </p>}
@@ -28,6 +30,7 @@ const ReportBody = ({ report, generated }: { report: Report; generated?: string 
 export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
   cd: CaseData; title?: string; checking?: boolean; store?: Store;
 }) => {
+  const path = '/api/v1/cases/' + encodeURIComponent(cd.case.id);
   const current = reportState(cd);
   const { report, generated_at, error, revision } = current;
   const [failed, setFailed] = useState(false);
@@ -52,11 +55,13 @@ export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
       </Notice>}
       {status === 'generating' && report && <Notice tone="info">Showing a previous version while the new report is generated.</Notice>}
       {report && <ReportBody report={report} generated={generated_at} />}
+      {report && status === 'available' && <ReportDownload path={path} version={report.version} />}
       {!!previous.length && (
         <details className="text-sm text-slate-700 mt-3">
           <summary className="cursor-pointer font-semibold">Previous versions ({previous.length})</summary>
           <p className="my-2">Historical copies may contain outdated conclusions.</p>
           {previous.map(v => <div key={v.report.version} className="my-3 border-l-2 pl-3">
+            <ReportDownload path={path} version={v.report.version} historical />
             <ReportBody report={v.report} generated={v.generated_at} />
           </div>)}
         </details>

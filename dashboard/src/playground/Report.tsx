@@ -1,3 +1,4 @@
+import { ReportDownload, ReportFacts } from '../components/ReportFacts';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileText } from 'lucide-react';
 import { type Choose, BASE, modeLabels, time, words } from './api';
@@ -44,6 +45,8 @@ function Downloads({ id }: { id: string }) {
 export function Report({ ctrl, back, choose }: { ctrl: Controller; back: () => void; choose: Choose }) {
   const data = ctrl.snapshot!;
   const { case: c, report_state: { status, report, generated_at: at } } = data;
+  const path = BASE + '/cases/' + encodeURIComponent(c.id);
+  const previous = (data.report_state.versions || []).filter(v => v.report.version !== report?.version).reverse();
   const current = status === 'available' && report;
   const grounded = data.evidence.filter(e => e.superseded_by == null &&
     !['unverified', 'rejected'].includes(e.category) && (e.message_id || e.sources?.length));
@@ -60,6 +63,17 @@ export function Report({ ctrl, back, choose }: { ctrl: Controller; back: () => v
       <button className="pg-btn" disabled={!!ctrl.busy || !ctrl.canSend} onClick={() => ctrl.send({ type: 'report' })}>
         {ctrl.busy === 'report' ? 'Requesting report…' : 'Regenerate report'}
       </button>}
+    {current && <ReportDownload path={path} version={report.version} />}
+    {previous.length > 0 && <details className="my-2 text-sm">
+      <summary className="cursor-pointer font-semibold">Previous versions ({previous.length})</summary>
+      <p>Historical copies may contain outdated conclusions.</p>
+      {previous.map(v => <div key={v.report.version} className="border-b py-3">
+        <h3>Version {v.report.version}{v.generated_at && ' · ' + time(v.generated_at, true)}</h3>
+        <p>{v.report.summary}</p>
+        <ReportFacts report={v.report} />
+        <ReportDownload path={path} version={v.report.version} historical />
+      </div>)}
+    </details>}
     {ctrl.closed && <>
       <dl className="pg-facts mb-4">
         <dt>Investigation</dt><dd>{c.id}</dd>
@@ -73,13 +87,14 @@ export function Report({ ctrl, back, choose }: { ctrl: Controller; back: () => v
       </dl>
       <Assessment data={data} />
       {current && <div className="space-y-3 leading-relaxed whitespace-pre-wrap">
+        <ReportFacts report={report} />
         {report.summary && <p>{report.summary}</p>}
         {report.risk && <p><b>Reported risk</b> {words(report.risk)}</p>}
         {report.key_points?.length ? <ul className="list-disc pl-4">{report.key_points.map((item, i) => <li key={i}>{item}</li>)}</ul> : null}
         {report.modus_operandi && <p>{report.modus_operandi}</p>}
         {report.recommended_action && <p><b>Suggested next steps</b> {report.recommended_action}</p>}
       </div>}
-      {grounded.filter(e => e.kind === 'amount').map((e, i) => <p key={i} className="mt-2"><b>{e.value}</b> · {words(e.role || 'amount')}</p>)}
+      {!report?.analytics && grounded.filter(e => e.kind === 'amount').map((e, i) => <p key={i} className="mt-2"><b>{e.value}</b> · {words(e.role || 'amount')}</p>)}
       <button className="pg-btn mt-5" onClick={() => choose()}>Start new investigation</button>
     </>}
     <p className="mt-4"><button className="pg-link" onClick={back}><ArrowLeft />Return to conversation</button></p>

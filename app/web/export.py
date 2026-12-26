@@ -39,7 +39,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
 from app.domain import assessment
@@ -465,7 +465,7 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     from fpdf.fonts import FontFace
 
     pdf = FPDF(format="A4")
-    pdf.set_auto_page_break(True, margin=15)
+    pdf.set_auto_page_break(True, margin=17)
     pdf.set_margins(15, 15, 15)
     font = _find_font()
     clean, devanagari_drawn = pdf_cleaner(font)
@@ -479,16 +479,20 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     pdf.add_page()
 
     def heading(text: str) -> None:
+        if pdf.will_page_break(22):
+            pdf.add_page()
         pdf.ln(3)
+        pdf.set_text_color(24, 80, 105)
         pdf.set_font(family, size=13)
         pdf.multi_cell(0, 7, clean(text), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(29, 43, 59)
         pdf.set_font(family, size=9)
 
     def para(text: str) -> None:
         pdf.multi_cell(0, 5, clean(text or ""), new_x="LMARGIN", new_y="NEXT")
 
     def table(rows: list[list[str]], widths: tuple) -> None:
-        head = FontFace(emphasis="", fill_color=(230, 230, 230))  # no bold face is loaded for the Unicode font
+        head = FontFace(emphasis="", fill_color=(224, 239, 245))  # no bold face is loaded for the Unicode font
         with pdf.table(col_widths=widths, text_align="LEFT", line_height=5, headings_style=head) as t:
             for r in rows:
                 row = t.row()
@@ -499,6 +503,8 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
     pdf.set_font(family, size=16)
     pdf.multi_cell(0, 9, clean(f"SCAM-BAIT evidence pack: case {c['id']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font(family, size=9)
+    if pack.get("package_id"):
+        para("Evidence package " + pack["package_id"])
     if c["channel"] == "playground":
         para(f"Generated {pack['generated_at']}. Demonstration only. No complaint was filed.")
     else:
@@ -643,7 +649,34 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
         rep = pack["report"]
         if isinstance(rep, dict) and "communication_stats" in rep:
             para("The report records counts at generation time. See Channel activity at export for later receipts.")
-        para(rep if isinstance(rep, str) else json.dumps(rep, ensure_ascii=False, indent=2))
+        if isinstance(rep, str):
+            para(rep)
+        else:
+            para(rep.get("summary"))
+            for point in rep.get("key_points") or []:
+                para("- " + point)
+            for key in ("modus_operandi", "risk", "recommended_action"):
+                if rep.get(key):
+                    para(key.replace("_", " ").capitalize() + ": " + str(rep[key]))
+            if rep.get("participant"):
+                para("Participant intent: " + rep["participant"]["intent"].replace("_", " "))
+            if rep.get("checklist"):
+                plan = rep["checklist"]
+                para(f"Objectives established: {plan['established']} of {plan['applicable']}. "
+                     f"Permitted action: {plan['next_action'].replace('_', ' ')}.")
+            facts = rep.get("analytics") or {}
+            if facts.get("financial"):
+                heading("Financial mentions")
+                para("Amounts come from participant statements. Payment and loss are not independently verified.")
+                table([["Amount", "Context", "Source message", "Corrections"]] +
+                      [[m["value"] or "Unspecified", m["role"].replace("_", " "), m["message_id"],
+                        ", ".join(map(str, m["correction_message_ids"]))] for m in facts["financial"]],
+                      (44, 44, 42, 50))
+            if facts.get("unresolved"):
+                para("Open questions: " + ", ".join(x.replace("_", " ") for x in facts["unresolved"]))
+            if facts.get("related"):
+                para(f"Related investigations at generation: {len(facts['related'])}. "
+                     "These links do not establish identity.")
     if pack.get("report_files"):
         para("Every report version is kept in the case evidence log, including versions written before a "
              "correction or a review: " + "; ".join(f"{f['path']} (SHA-256 {f['sha256']})"
@@ -830,3 +863,27 @@ async def evidence_package_manifest(case_id: str) -> dict:
     m = await evidence_package(case_id)
     return {**m, "files": {k: {"name": f["name"], "sha256": f["sha256"], "bytes": f["bytes"]}
                            for k, f in m["files"].items()}}
+
+def report_json(case_id: str, state: dict, version: int | None) -> Response:
+    """An explicit historical selection never borrows the latest case facts."""
+    selected = state.get("report")
+    generated = state.get("generated_at")
+    if version is not None:
+        prior = next((v for v in state["versions"] if v["report"].get("version") == version), None)
+        if not prior:
+            raise HTTPException(404, "Report version unavailable.")
+        selected, generated = prior["report"], prior["generated_at"]
+    current = state["status"] == "available" and selected == state.get("report")
+    if not selected or not current and version is None:
+        raise HTTPException(409, "Current report unavailable.")
+    number = selected.get("version")
+    body = {"case_id": case_id, "generated_at": generated, "status": "available" if current else "historical",
+            "report": selected}
+    data = json.dumps(body, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+    return _download(data, "application/json", f"{case_id}-v{number}.json", sha256_bytes(data),
+                     {"X-Report-Version": str(number), "X-Report-Status": body["status"]})
+
+
+@router.get("/api/v1/cases/{case_id}/export.json")
+async def export_json(case_id: str, version: int | None = None) -> Response:
+    return report_json(case_id, (await build_pack(case_id))["report_state"], version)

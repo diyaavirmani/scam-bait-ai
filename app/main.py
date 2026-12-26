@@ -216,6 +216,7 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
             await recover_interrupted_calls()
             await playground.expire_sessions()
             await sms.recover()
+            get_runtime().bus.report_refresh.recover()
             from app.orchestrator import quiet_case_sweeper
             # closes cases whose sender went quiet; a crash is logged, not lost
             sweeper = watch_task(asyncio.create_task(quiet_case_sweeper()), "quiet_case_sweeper")

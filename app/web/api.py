@@ -44,10 +44,8 @@ async def load_case(case_id: str) -> dict:
 async def case_events(case_id: str, limit: int = CASE_EVENT_LIMIT) -> list:
     store = _store()
     if hasattr(store, "events_for_case"):
-        events = await store.events_for_case(case_id, limit)
-        if len(events) == limit and hasattr(store, "report_events_after"):
-            events.extend(await store.report_events_after(case_id, events[-1].id))
-        return events
+        from app.report.state import material_events
+        return await material_events(store, case_id, limit)
     out, cursor = [], 0  # fallback scan for stores without the per-case query
     while True:
         batch = await store.events_after(cursor, 1000)
@@ -71,7 +69,9 @@ async def _case_detail(case_id: str) -> dict:
     from app.evidence import annotate_intel, build_records, check_amounts, list_evidence_reviews
     from app.report.state import load_state
     intel = intel_with_source(check_amounts(await store.list_intel(case_id), messages), events)
-    report = await load_state(store, case, messages, intel, events)
+    from app.related import related
+    leads = await related(store, case)
+    report = await load_state(store, case, messages, intel, events, leads=leads)
     item_reviews = await list_evidence_reviews(store, case_id)
     records = build_records(case, messages, intel, item_reviews)
     intel = annotate_intel(intel, records)
@@ -81,13 +81,13 @@ async def _case_detail(case_id: str) -> dict:
         from app.report.channels import channel_stats
         case["communication_stats"] = await channel_stats(store, case, messages)
     from app.orchestrator.intent import project
-    from app.checklist import evaluate
-    from app.related import related
+    from app.report.analytics import assess
     purpose = project(case, messages, events)
+    checklist, analytics = assess(case, messages, records, purpose, leads)
     turns = sum(1 for m in messages if m.get("role") == "scammer")
     return {
-        "related": await related(store, case),
-        "participant": purpose, "checklist": evaluate(case, messages, records, purpose),
+        "related": leads, "analytics": analytics,
+        "participant": purpose, "checklist": checklist,
         "case": case, "messages": messages, "intel": intel, "evidence": evidence, "reviews": reviews,
         "events": [e.model_dump() for e in events], "turns": turns, "max_turns": max_turns(),
         "state": case_state(case), "report_state": report,

@@ -407,7 +407,7 @@ async def report(request: Request, case_id: str, body: Command):
 
 
 @router.get("/cases/{case_id}/export.{kind}")
-async def download(request: Request, case_id: str, kind: Literal["csv", "pdf"]):
+async def download(request: Request, case_id: str, kind: Literal["csv", "pdf", "json"], version: int | None = None):
     key = _key(request)
     async with _locks.setdefault(key, asyncio.Lock()):
         await _session(key)
@@ -416,6 +416,11 @@ async def download(request: Request, case_id: str, kind: Literal["csv", "pdf"]):
             raise _conflict()
         pack = await export.build_pack(case_id)
         state = pack["report_state"]
+        if kind == "json":
+            await _session(key)
+            return export.report_json(case_id, public_report(state), version)
+        if version is not None:
+            raise HTTPException(422, "Select a report version only for JSON.")
         if state["status"] != "available":
             raise _conflict()
         # No public package directory or manifest. Tie both downloads to the same report timestamp,

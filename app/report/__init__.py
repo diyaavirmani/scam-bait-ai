@@ -8,7 +8,6 @@ outage or timeout, never for a rate limit.
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import logging
@@ -17,11 +16,15 @@ from pathlib import Path
 from typing import Optional
 
 from app.domain import assessment
-from app.evidence import annotate_intel, build_records, check_amounts, is_suspect_case, list_evidence_reviews, sourced_intel
+from app.evidence import (annotate_intel, build_records, check_amounts, is_suspect_case, list_evidence_reviews,
+                          sourced_intel, supports)
 from app.extraction.money import amounts, normalise_amount
 from app.models import Event
 from app.report.channels import channel_stats
-from app.report.state import revision, snapshot
+from app.orchestrator.intent import project
+from app.related import related
+from app.report.analytics import assess
+from app.report.state import material_events, report_state, revision, snapshot
 from app.providers import PRIORITY_BACKGROUND, ProviderError
 from app.runtime import get_runtime
 
@@ -69,6 +72,7 @@ NOT_SCAM_INSTRUCTIONS = (
 )
 
 _running: set[str] = set()
+_refresh: set[str] = set()
 _rerun: set[str] = set()  # asked again while running (a late verdict): write one more version afterwards
 
 
@@ -78,7 +82,8 @@ def _input_block(case: dict, messages: list[dict], intel: list[dict]) -> str:
                  "verdict": case["verdict"], "fraud_assessment": assessment(case),
                  "review": case.get("review_status"), "interaction": case.get("interaction_type"),
                  "assistance": case.get("assistance_kind"), "completion": case.get("completion_reason")},
-        "transcript": [{"id": m.get("id"), "role": m["role"], "text": m["text"], "ts": m["ts"]} for m in messages],
+        "transcript": [{"id": m.get("id"), "role": m["role"], "text": m["text"], "ts": m["ts"]}
+                       for m in messages if m["role"] == "scammer"],
         "validated_identifiers": [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified",
                                    "message_id": i.get("message_id"), "status": i.get("category")}
                                   for i in intel if i.get("grounded", 1)],
@@ -101,9 +106,10 @@ def _key(value: str) -> str:
 def keep_supported(report: dict, intel: list[dict]) -> int:
     """Drop report identifiers that are not validated identifiers found in the sender's messages. The model is
     told to use only those; this enforces it. Returns how many were dropped."""
-    allowed = {_key(i["value"]) for i in intel if i.get("grounded", 1)}
+    allowed = {(_key(i["value"]), k) for i in intel if i.get("grounded", 1) for k in (i["kind"], None)}
     items = report.get("suspect_identifiers") or []
-    kept = [x for x in items if isinstance(x, dict) and _key(str(x.get("value", ""))) in allowed]
+    kept = [x for x in items if isinstance(x, dict) and
+            (_key(str(x.get("value", ""))), x.get("kind")) in allowed]
     report["suspect_identifiers"] = kept
     return len(items) - len(kept)
 
@@ -120,18 +126,31 @@ async def write_case_report(case_id: str) -> dict:
     Every write is a new version (report_v<n>.json plus an evidence row), so a report written before a late
     verdict is kept next to the one written after it. A request that arrives while a report is being written
     runs once more when that one finishes."""
+    return await _write(case_id, refresh=False)
+
+
+async def refresh_case_report(case_id: str) -> dict:
+    """Refresh an existing closed investigation locally. A duplicate event never costs a model call."""
+    return await _write(case_id, refresh=True)
+
+
+async def _write(case_id: str, *, refresh: bool) -> dict:
     if case_id in _running:
-        _rerun.add(case_id)
+        (_refresh if refresh else _rerun).add(case_id)
         return {}
     _running.add(case_id)
     try:
         while True:
             _rerun.discard(case_id)
-            report = await _write_once(case_id)
-            if case_id not in _rerun:
+            _refresh.discard(case_id)
+            report = await _write_once(case_id, refresh=refresh)
+            if case_id not in _rerun and case_id not in _refresh:
                 return report
+            refresh = case_id not in _rerun
     finally:
         _running.discard(case_id)
+        _rerun.discard(case_id)
+        _refresh.discard(case_id)
 
 
 def is_suspect(case: dict) -> bool:
@@ -176,41 +195,102 @@ async def _model_report(rt, case: dict, case_id: str, instructions: str, payload
             schema=REPORT_SCHEMA, schema_name="case_report", priority=PRIORITY_BACKGROUND,
             max_completion_tokens=1500, reasoning_effort="low", case_id=case_id, cache_key=case_id)
         return report, "cerebras"
+    except TimeoutError as exc:
+        raise ProviderError("timeout") from exc
     except ProviderError as exc:
-        if exc.kind not in ("outage", "timeout") or rt.openai is None:
+        if (exc.kind not in ("outage", "timeout") or not hasattr(rt.openai, "responses_json")
+                or hasattr(rt.openai, "settings") and not rt.openai.settings.openai_api_key):
             raise
-        report = await rt.openai.responses_json(instructions=instructions, input=payload,
-                                                schema=REPORT_SCHEMA, schema_name="case_report", case_id=case_id)
+        try:
+            report = await rt.openai.responses_json(instructions=instructions, input=payload,
+                                                    schema=REPORT_SCHEMA, schema_name="case_report", case_id=case_id)
+        except TimeoutError as timeout:
+            raise ProviderError("timeout") from timeout
         return report, "openai_responses_fallback"
 
 
-async def _write_once(case_id: str) -> dict:
+def _local_report(case, messages, participant, checklist, analytics) -> dict:
+    fraud = assessment(case)
+    purpose = (participant or {}).get("intent", "unclear").replace("_", " ")
+    topic = checklist["category"] or "unknown"
+    count = analytics["evidence"]["active"]
+    details = [f"The transcript supports {count} current observations.",
+               f"The checklist establishes {checklist['established']} of {checklist['applicable']} items."]
+    if analytics["financial"]:
+        details.append("Amounts are reported mentions. No transaction has been independently verified.")
+    if analytics["related"]:
+        details.append("Related cases are leads for review. Similar language cannot establish identity.")
+    return {"summary": f"The recorded purpose is {purpose}. The topic is {topic} and the fraud assessment "
+                       f"is {fraud.replace('_', ' ')}.",
+            "scam_type": (case.get("scam_type") or "unknown") if is_suspect(case) else "unknown",
+            "risk": "unknown", "modus_operandi": "", "suspect_identifiers": [], "key_points": details,
+            "recommended_action": "Review the cited messages and any unresolved questions."}
+
+
+def _failure_code(exc) -> str:
+    if isinstance(exc, ProviderError) and exc.kind in (
+            "outage", "unavailable", "timeout", "rate_limit_quota", "rate_limit", "bad_output"):
+        return exc.kind
+    return "generation_failed"
+
+
+def _validate(report, intel, records) -> None:
+    if not isinstance(report, dict) or not report.get("summary"):
+        raise ValueError("empty report")
+    allowed = {normalise_amount(i["value"]) for i in intel if i["kind"] == "amount" and i.get("grounded")}
+    blocked = [r for r in records if r["category"] in ("rejected", "unverified")]
+    prose = [report.get(k, "") for k in ("summary", "modus_operandi", "recommended_action", "scam_type")]
+    for line in [*prose, *report.get("key_points", [])]:
+        if (not isinstance(line, str) or any(value not in allowed for value, _ in amounts(line))
+                or any(supports(r["kind"], r["value"], line) for r in blocked)):
+            raise ValueError("unsupported report content")
+
+
+async def _write_once(case_id: str, *, refresh: bool) -> dict:
     rt = get_runtime()
     async with snapshot(rt.store):
         case = await rt.store.get_case(case_id)
-        if case is None:
+        if case is None or refresh and case["status"] != "closed":
             return {}
         messages = await rt.store.list_messages(case_id)
         intel = check_amounts(await sourced_intel(rt.store, case_id), messages)
-        current = await revision(rt.store, case, messages, intel)
+        events = await material_events(rt.store, case_id)
+        leads = await related(rt.store, case)
+        current = await revision(rt.store, case, messages, intel, events=events, leads=leads)
+        if refresh:
+            state = report_state(events, current, False)
+            last_failure = next((e.data for e in reversed(events) if e.type == "case.summary"
+                                 and e.data.get("report_error")), {})
+            same_failure = (state["error_code"] not in ("", "interrupted", "case_changed")
+                            and last_failure.get("input_revision") in (None, current))
+            if state["status"] == "available" or same_failure:
+                return state["report"] or {}
         reviews = await list_evidence_reviews(rt.store, case_id)
         records = build_records(case, messages, intel, reviews)
-        intel = annotate_intel(intel, records)
+        sender_ids = {m["id"] for m in messages if m["role"] == "scammer"}
+        intel = [i for i in annotate_intel(intel, records) if i.get("message_id") in sender_ids]
+        participant = project(case, messages, events)
+        checklist, analytics = assess(case, messages, records, participant, leads)
+        # A legacy role inferred from "tried to pay" must not override the current interpretation.
+        demands = {(r["message_id"], r["value"]) for r in analytics["financial"] if r["role"] == "requested"}
+        for row in intel:
+            if row["kind"] == "amount" and (row["message_id"], normalise_amount(row["value"])) not in demands:
+                row["role"] = "unspecified"
+        facts = {"participant": participant, "checklist": checklist, "analytics": analytics}
     await _emit(case, {"report_status": "generating", "report": None, "input_revision": current})
     try:
-        return await _generate(rt, case, messages, intel, current, records)
-    except (ProviderError, OSError, ValueError, TimeoutError) as exc:
-        code = exc.kind if isinstance(exc, ProviderError) else "generation_failed"
-        if code not in ("outage", "unavailable", "timeout", "rate_limit_quota", "bad_output"):
-            code = "generation_failed"
+        return await _generate(rt, case, messages, intel, current, records, facts, refresh)
+    except Exception as exc:
+        # File and database failures stay retryable. Never convert them into a successful local report.
+        code = _failure_code(exc)
         log.warning("case report failed for %s: %s", case_id, code)
-        has_previous = any(e.get("kind") == "report" for e in await rt.store.list_evidence(case_id))
+        has_previous = any(e.type == "case.summary" and e.data.get("report") for e in events)
         await _emit(case, {"status": case["status"], "final": True, "report": None, "report_error": code,
                            "report_status": "outdated" if has_previous else "failed", "input_revision": current})
         return {}
 
 
-async def _generate(rt, case, messages, intel, current, records):
+async def _generate(rt, case, messages, intel, current, records, facts, refresh):
     case_id = case["id"]
     payload = _input_block(case, messages, intel)
     suspect = is_suspect(case)
@@ -226,23 +306,39 @@ async def _generate(rt, case, messages, intel, current, records):
         "Assistant statements are context only. Never infer delivery, playback or a read receipt from them. "
         "Never assert identity or links to other cases. State uncertainty."
     )
-    fixed = None if suspect else deterministic_report(case, messages)
-    if fixed is not None:  # nothing for a model to judge: no model call
+    fixed = deterministic_report(case, messages)
+    if fixed:
         report, source = fixed, "deterministic"
+    elif refresh or case.get("review_status") and case["status"] == "closed":
+        report, source = _local_report(case, messages, **facts), "deterministic"
+    elif not hasattr(rt.cerebras, "chat_json") or (
+            hasattr(rt.cerebras, "settings") and not rt.cerebras.settings.cerebras_api_key):
+        report, source = _local_report(case, messages, **facts), "deterministic"
+        report["fallback_reason"] = "unavailable"
     else:
-        report, source = await _model_report(rt, case, case_id, instructions, payload)
-        if not isinstance(report, dict) or not report.get("summary"):
-            raise ValueError("empty report")
-        # Filtering the structured list alone still lets a retracted sum survive in prose.
-        allowed = {normalise_amount(i["value"]) for i in intel if i["kind"] == "amount" and i.get("grounded")}
-        prose = [report.get(k, "") for k in ("summary", "modus_operandi", "recommended_action")]
-        for line in [*prose, *report.get("key_points", [])]:
-            if not isinstance(line, str) or any(value not in allowed for value, _ in amounts(line)):
-                raise ValueError("unsupported report content")
+        try:
+            report, source = await _model_report(rt, case, case_id, instructions, payload)
+            _validate(report, intel, records)
+        except (ProviderError, ValueError, OSError, RuntimeError) as exc:
+            # Preserve explicit retry semantics for an in-progress case. A completed case always
+            # has a useful local record when the providers decline or return unsupported content.
+            report, source = _local_report(case, messages, **facts), "deterministic"
+            reason = "timeout" if isinstance(exc, TimeoutError) else (
+                "bad_output" if isinstance(exc, ValueError) else _failure_code(exc))
+            report["fallback_reason"] = reason
+            if case["status"] != "closed" or isinstance(exc, TimeoutError):
+                # An unfinished investigation or interrupted operation remains retryable. Mark
+                # the local view separately so it cannot replace a versioned success or be exported.
+                prior = any(e["kind"] == "report" for e in await rt.store.list_evidence(case_id))
+                await _emit(case, {"status": case["status"], "final": True, "report": None,
+                                   "report_status": "outdated" if prior else "failed",
+                                   "report_error": reason, "input_revision": current,
+                                   "fallback": {**report, **facts, "generated_by": source}})
+                return {}
     async with snapshot(rt.store):
         latest = await rt.store.get_case(case_id)
         latest_messages = await rt.store.list_messages(case_id)
-        latest_intel = check_amounts(await rt.store.list_intel(case_id), latest_messages)
+        latest_intel = check_amounts(await sourced_intel(rt.store, case_id), latest_messages)
         changed = not latest or current != await revision(rt.store, latest, latest_messages, latest_intel)
         if not changed:
             # Receipts can arrive while the model runs. Include them here without invalidating its prose.
@@ -252,16 +348,13 @@ async def _generate(rt, case, messages, intel, current, records):
         return {}
     # Duplicate requests for the same revision share this attempt. A changed revision is rerun above.
     _rerun.discard(case_id)
+    _refresh.discard(case_id)
     report.update(case_id=case_id, channel=case["channel"], created_at=case.get("created_at"),
                   completed_at=case.get("completed_at"), completion_reason=case.get("completion_reason") or "",
                   interaction_type=case.get("interaction_type"), review_status=case.get("review_status") or "unreviewed",
                   victim_assistance=bool(case.get("victim_report")), provenance="imported" if case.get("imported") else "channel",
                   communication_stats=stats)
-    if hasattr(rt.store, "events_for_case"):
-        from app.orchestrator.intent import project
-        report["participant"] = project(case, messages, await rt.store.events_for_case(case_id, 2000))
-        from app.checklist import evaluate
-        report["checklist"] = evaluate(case, messages, records, report["participant"])
+    report.update(facts)
     report["input_revision"] = current
     report["fraud_assessment"] = assessment(case)
     report["provisional"] = suspect and assessment(case) == "suspected"

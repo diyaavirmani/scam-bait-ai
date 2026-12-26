@@ -22,6 +22,8 @@ QUEUE_SIZE = 1000
 
 class Bus:
     def __init__(self, store, queue_size: int = QUEUE_SIZE) -> None:
+        from app.report.refresh import RefreshQueue
+        self.report_refresh = RefreshQueue(self)
         self.store = store
         self.queue_size = queue_size
         self._subs: set[asyncio.Queue] = set()
@@ -56,6 +58,8 @@ class Bus:
             # An empty graph has no network.updated payload. Invalidate on relevant commits, including removals.
             await self.emit(Event(type="network.invalidated", case_id=event.case_id, channel=event.channel,
                                   data={"cause": event.type, "event_id": event.id}))
+        if event.id:
+            self.report_refresh.committed(event)
         return event
 
     def subscribe(self) -> asyncio.Queue:

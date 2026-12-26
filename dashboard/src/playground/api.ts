@@ -66,19 +66,7 @@ export interface Snapshot {
   messages: Observation[];
   evidence: Evidence[];
   activity: {id: number; ts: string; type: string; label: string; message_id?: number | null}[];
-  report_state: {
-    status: 'not_generated' | 'generating' | 'available' | 'outdated' | 'failed';
-    generated_at?: string | null;
-    error?: string | null;
-    report?: {
-      version: number;
-      summary: string;
-      risk?: string;
-      key_points?: string[];
-      recommended_action?: string;
-      modus_operandi?: string;
-    } | null;
-  };
+  report_state: import('../lib/types').ReportState;
 }
 
 export const BASE = '/api/v1/playground';
