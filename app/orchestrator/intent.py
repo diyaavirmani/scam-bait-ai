@@ -23,48 +23,142 @@ class Intent(StrEnum):
 
 PROTECTED = {Intent.HELP, Intent.REPORT, Intent.RECOVERY, Intent.VERIFY}
 _ACK = re.compile(r"(?:ok(?:ay)?|yes|h+m+|ji|haan?|theek hai|continue|hello|hi|hey|namaste|जी|हाँ|ठीक है|हां|नमस्ते)[\s.!?।]*")
+# The same subject can be relayed, questioned, reported or acted on.
+# Look for who is asking and what they want done before looking at topic.
+_AUTHENTICITY = re.compile(
+    r"\b(?:real|genuine|legit(?:imate)?|official|true|authentic|fake|scam|trusted|trustworthy|believable|fraud|valid"
+    r"|asli|sahi|sach(?! sach| bata)|nakli|bharosa|dhokha|farzi)\b|असली|सही|सच|फ[़]?र्ज[़]?ी|नकली|धोखा|वैध|भरोसा|प्रामाणिक")
+_INQUIRY = re.compile(
+    r"(?<!this )(?<!it )(?<!that )(?<!he )(?<!she )\b(?:is|are|was|could|would|do|does|did) (?:this|that|it|the|they|these|he|she|such|an?|you think)\b"
+    r"|\b(?:kya|kaise|kaisa|hai na|how (?:do|can)|if|whether)\b|क्या|कैसे|कहीं")
 _VERIFY = re.compile(
-    r"(?<!this )(?<!it )(?<!that )\b(?:(?:is|are|was|could)\s+(?:this|it|that|the|they|these|he|she|such)|do you think|can i trust|how (?:do|can) i verify)\b"
-    r"[^.!?]{0,60}\b(?:real|genuine|legit(?:imate)?|true|authentic|fake|scam|safe|trustworthy|fraud|valid)\b"
-    r"|\b(?:yeh?|kya|kaise)\b[^.!?]{0,36}(?:genuine|asli|sahi|real|fake|scam|sach)\b(?: hai| h| he)?\s*(?:kya|[?]|$)"
-    r"|(?:genuine|legit|real|asli|sahi|fake|scam|sach)\s*(?:h(?:ai|e)?\s*)?(?:kya|\?)"
-    r"|(?:क्या|कैसे|कहीं).{0,55}(?:असली|सही|सच|फर्जी|फ़र्ज़ी|धोखा|वैध|भरोसा|सुरक्षित)|असली है[?？]")
+    r"\b(?:can|could|should|do) (?:i|we|he|she) (?:trust|believe|verify|authenticate)\b"
+    r"|\b(?:how (?:do|can|should) (?:i|we)|(?:i|we) (?:want|need) to|please|can you|could you) "
+    r"(?:verify|authenticate)\b(?! (?:your|our|kyc))"
+    r"|\b(?:check|confirm) (?:the |this |that |their )?(?:sender|source|authenticity|identity|caller|legitimacy)\b"
+    r"|\b(?:check|verify|confirm|find out|know) (?:if|whether)\b"
+    r"|\b(?:genuine|legit|real|asli|sahi|fake|scam|sach|official)(?: h(?:ai|e)?)?\s*(?:kya|[?])"
+    r"|\b(?:verify|check|confirm|jaa?nch|pata) kaise\b|\bkaise (?:verify|check|confirm|pata|jaa?nch)\b"
+    r"|\b(?:real|genuine|legit|asli|sahi|fake|scam|official) ho sakt\w+ hai[?]"
+    r"|(?:क्या|कहीं).{0,38}(?:आपका|आपकी|आपके|उन्हीं|अपना) (?:संदेश|लिंक|मैसेज|कॉल|पत्र)"
+    r"|(?:असली|सही|सच|नकली|सुरक्षित) है[?？]|(?:पुष्टि|सत्यापन|जां?च|जाँच) कैसे|कैसे (?:पता|जाँच|जांच|पुष्टि)")
 _ADVICE = re.compile(
-    r"\b(?:what (?:should|can|do|shall) (?:i|we)|what now|should i|please advise|need (?:your )?help|"
-    r"i need to ask|help me (?:understand|report|recover)|how (?:do|can) i (?:report|recover|stop|block)|"
-    r"kya (?:kar[uon]+|karna|kare[nm]?|kru|karein)|madad (?:chahiye|kar)|samajh nahi aa|i am confused)\b"
-    r"|क्या कर[ूंूँे]|मदद चाहि|समझ नहीं|कहाँ शिकायत")
+    r"\b(?:what (?:should|can|do|shall) (?:i|we)|what now|should i|please (?:advise|guide)|(?<!you )need (?:your )?help|"
+    r"i need to ask|help (?:me|us) (?:understand|report|recover|block|stop|remove|protect|secure|prevent)|"
+    r"how (?:do|can|should) (?:i|we) (?:report|recover|stop|block|protect|secure|remove|lock|prevent)|"
+    r"kya (?:kar[uon]+|karna|kare[nm]?|kru|karein)|(?:help|madad|sahayata) (?:chahiye(?! thi)|ka?r\w*)|"
+    r"samajh nahi aa|i am confused|(?:raah|rasta|tareeka|upay) bata\w*)\b"
+    r"|\b(?:how (?:can|do) (?:i|we)|(?:tell|show|teach) (?:me|us) how to) "
+    r"(?:avoid|filter|protect|hide|prevent|safeguard|lock|remove|block|stop|secure)\b"
+    r"|\bkaise (?:bach\w*|rok\w*|saavdhaan|sikha\w*|samjha\w*)\b"
+    r"|(?:सावधानी|बचाव|सुरक्षा) (?:रख|कर|के लिए)|कैसे (?:बच|रोक|हटा|छुपा|बंद|सुरक्षित)|क्या कर[ूंूँे]|(?:मदद|सहायता) (?:चाहि|कर|कीजि)|समझ नहीं|कहाँ शिकायत|(?:राह|रास्ता|तरीका|उपाय) बता")
+_PROTECTIVE = re.compile(
+    r"\b(?:how (?:do|can|should) (?:i|we)(?! (?:help|assist)(?: you)?[ ?.]*$)|can you (?:help|guide|advise)|what (?:can|should) (?:she|he|they)|"
+    r"kaise|kaha+n|kisko|kisse|kiske paas|kya kar\w*|(?:sikha|bata)\w* (?:do|dein))\b"
+    r"|कैसे|किससे|किसको|कहाँ|कहां|किसके पास|क्या (?:कर|मुझे|मैं|हम)")
 _REPORT = re.compile(
-    r"\b(?:i|we|my \w+)\s+(?:just |have |had |also )?(?:got|received|was sent|was asked|was told|got sent|got a call)\b"
-    r"|\b(?:they|someone|somebody|caller|he|she|a man|an agent)\b.{0,40}\b"
-    r"(?:said|told me|called me|asked|asking|demanded|threatening|wants? me|sent me|messaged me)\b"
-    r"|\b(?:sms|message|text|mail|call|notice) (?:that )?i (?:got|received)|\b(?:it|the message|the sms) says\b"
-    r"|\b(?:i am |i'm |want to |to )report(?:ing)? (?:a|an|this|the)|\b(?:i was quoting|just forwarding|friend's message)"
-    r"|\b(?:unhone|usne|kisi ne|koi mujhe|wo mujhe)\b.{0,52}(?:bola|kaha|maang|mang|puch|kiya|bhej|rha|raha|rahe)"
+    r"\b(?:i|we|my \w+)\s+(?:(?:just|have|had|also|was|were) ){0,2}(?:got|received|was sent|was asked|was told|got sent)\b"
+    r"|\b(?:got|received) (?:an? |this |that )?(?:\w+ ){0,3}(?:text|message|call|mail|email|sms|threat)\b"
+    r"|\b(?:they|someone|somebody|caller|he|she|a man|an agent|a stranger)\b.{0,40}\b"
+    r"(?:said|told me|called me|asked|asking|demanded|threatening|wants? me|sent me|messaged me|claim\w*)\b"
+    r"|\b(?:sms|message|text|mail|call|notice) (?:that )?i (?:got|received)|\b(?:it|the message|the sms) (?:says|asks|reads)\b"
+    r"|\b(?:i was quoting|just forwarding|friend's message|(?:that|this) (?:was|is) what \w+ said)\b"
+    r"|\b(?:unhone|usne|kisi ne|koi mujhe|wo mujhe|caller ne)\b.{0,52}(?:bola|kaha|maang|mang|puch|kiya|bhej|rha|raha|rahe)"
     r"|\b(?:mujhe|muje|mere|meri|hamare|humko|mujhse|mereko)\b.{0,65}(?:aaya|aya|aayi|mila|mili|bheja|bheji|maang|mang)"
     r"|maine sirf .{0,18}forward|(?:मुझे|मेरे|मेरी|किसी ने|उसने|उन्होंने|वो लोग).{0,64}(?:कहा|बोला|मांग|माँग|भेज|किया|आया|आई|मिला|धमक)")
+_COMPLAINT = re.compile(
+    r"\b(?:i(?:'m| am| want to| need to| would like to)|calling to|here to|please) report(?:ing)?\b"
+    r"|\breporting (?:an?|the|this|that|some|my)\b|\b(?:lodge|file|record|register|make|log) (?:a |my )?(?:complaint|report)\b"
+    r"|\b(?:complaint|report|shika+yat|rapat|soo?chna|su+chna) (?:ka?r(?:n[ai]| rah[ai])|den[ai]|de rah[ai]|likh\w*|darj)\b"
+    r"|\b(?:fraud|thag\w*|scam|chori|nakli)\b.{0,45}\b(?:ki )?(?:complaint|shika+yat|report)\b"
+    r"|(?:शिकायत|रपट|रिपोर्ट|सूचना) (?:करन|कर रह|की|लिख|देन|दे रह|दर्ज)|दर्ज (?:कर|कीजि)")
 _CONTEXT = re.compile(
-    r"bank|kyc|account|otp|fraud|scam|money|link|call|sms|message|email|request|offer|payment|transfer|"
-    r"job|deposit|fee|rupee|upi|₹|threat|password|suspicious|invest|paise|rupay|dhamk|phone|pay\b|"
-    r"खात|बैंक|फोन|कॉल|मैसेज|संदेश|पैस|भुगतान|धमक|लिंक|नौकरी|भेज|ठग|धोख")
-_FORWARD = re.compile(r"^(?:fwd?|forwarded(?: message)?|quoted|फॉरवर्ड)\b|^(?:[\"“'‘]).+[\"”'’]$")
+    r"\b(?:bank|kyc|account|otp|fraud|scam|money|link|call|sms|message|email|text|request|offer|payment|transfer|"
+    r"job|deposit|fees?|rupees?|upi|password|suspicious|paise|paisa|dhan|rupay\w*|phone|pay|paid|khaa?t\w*|raka?m|"
+    r"sender|safety|security|scammers?|suspect|spam|unsafe|stranger\w*|impersonat\w*|identity|threat\w*|invest\w*|dhamk\w*|thag\w*|nakli|farzi|chori)\b|₹|"
+    r"खात|बैंक|फोन|कॉल|मैसेज|संदेश|पैस|भुगतान|धमक|लिंक|नौकरी|ठग|धोख|चोरी|रकम|नुकसान|डरा|संदिग्ध|गलत इस्तेमाल|सुरक्षा")
+_FORWARD = re.compile(r"^(?:fwd?|forwarded(?: message)?|quoted|फॉरवर्ड)\b")
 _NEGATIVE = re.compile(
-    r"\b(?:didn't|did not|never|haven't|have not|hasn't|has not|no money|not yet)\b.{0,25}\b(?:pay|paid|sent|send|transfer\w*|debited)\b"
-    r"|(?:paise|paisa|payment|transfer|maine).{0,25}(?:nahi|nhi|nahin|nai)\s*(?:ki|kari|kiya|kiye|bhej|di)"
-    r"|(?:पैस|भुगतान|मैंने|रुपये).{0,30}नहीं(?: भेज| की| किया| दिए| कट)")
-_FAILED = re.compile(r"(?:transaction|payment|transfer|भुगतान|ट्रांजैक्शन).{0,22}(?:failed|declined|reversed|didn't go through|fail hua|विफल|असफल|फेल)")
+    r"\b(?:didn't|did not|never|haven't|have not|hasn't|has not|no money|nothing|not yet)\b"
+    r"[^.!?]{0,25}\b(?:pay|paid|sent|send|transfer\w*|debited|taken|lost|lose|charged|deducted)\b"
+    r"|\bnobody (?:paid|lost|sent|transferred)\b"
+    r"|\b(?:p(?:ai|e)s[ae]|payment|transfer|maine|loss|nuksaa?n)\b.{0,25}n[a]?h?i+n?\s*(?:ki|kari|kiya|kiye|bhej|di|gay|hua)"
+    r"|(?:पैस|भुगतान|मैंने|रुपये|नुकसान).{0,30}नहीं (?:भेज|की|किया|दि[एया]|कट|गए|गये|हुआ)")
+_FAILED = re.compile(
+    r"(?:transaction|payment|transfer|भुगतान|ट्रांजैक्शन|लेनदेन).{0,28}"
+    r"(?:failed|declined|reversed|cancelled|canceled|didn't go through|fail (?:hua|ho)|विफल|असफल|फेल|रद्द)"
+    r"|\b(?:failed|declined|cancelled|reversed) (?:the |my )?(?:transaction|payment|transfer)\b")
 _SENT = re.compile(
     r"\b(?:i|we|my \w+)\s+(?:(?:have|has|had|already|just|actually|also)\s+){0,3}(?:paid|transferred|wired|deposited|sent)\b"
     r"(?!.{0,10}\byou\b).{0,22}(?:₹|\d|money|rupees|funds|fee|amount|cash|deposit|payment|\bit\b|them|$)"
     r"|(?:maine|mene|humne|papa ne|mummy ne|dost ne).{0,40}(?:bhej di|de di|kar di|kr di|bhar di|transfer ki|pay ki)"
     r"|(?:मैंने|हमने|पापा ने|माँ ने).{0,44}(?:भेज दि|दे दि|कर दि|चुका दि|भर दि)|(?:मेरे|पैसे).{0,25}कट गए")
-_COMPROMISE = re.compile(r"(?:my|our|mera|मेरा).{0,24}(?:hacked|compromised|hack ho|हैक)|(?:i|my \w+) (?:clicked|opened|installed).{0,28}(?:suspicious|fake|phishing)")
+_COMPROMISE = re.compile(
+    r"(?:my|our|mera|मेरा).{0,24}(?:hacked|compromised|hack ho|हैक)"
+    r"|(?:i|my \w+) (?:clicked|opened|installed).{0,28}(?:suspicious|fake|phishing)"
+    r"|\b(?:used|stole|taken over|took over|misused) (?:my|our) (?:identity|account|card|details|phone)\b"
+    r"|(?:mere|meri|मेरे|मेरी) (?:paise|raka?m|pehchaan|पैसे|रकम|पहचान).{0,22}"
+    r"(?:chura|loot|le liye|ले लिए|निकाल लि|चुरा|लूट)")
+_DEBIT = re.compile(
+    r"\b(?:my|our) (?:balance|savings|cash|funds|money)\b.{0,25}\b(?:fell|dropped|gone|missing)\b"
+    r"|\b(?:paise|paisa|raka?m|amount|payment|balance)\b.{0,22}\b(?:chal[ae]|kat|nikal|doob|gawaa?) (?:gay|gy|liye)"
+    r"|\b(?:loss|nuksaa?n) (?:hua|ho ga\w*)\b"
+    r"|(?:पैस|रकम|खाते|भुगतान|किश्त|कटौती).{0,32}(?:निकाल लि|कट (?:ग|रह)|डूब ग|चले ग|गँवा|गंवा|चुरा|ले लिए)")
+_RECOVER = re.compile(
+    r"\b(?:recover|get back|reverse|dispute|restore|reclaim|undo) (?:my |our |the |this |that |a )?"
+    r"(?:money|funds|amount|payment|account|transfer|transaction|charges?|balance|savings|it)\b"
+    r"|\b(?:get|want|need) (?:my|our|the) (?:money|funds|payment|savings|account) back\b"
+    r"|\b(?:[vw]a+pas|money back|reverse|recover) (?:kaise|chahiye|milega|milenge|karna|la\w*|dila\w*)\b"
+    r"|(?:वापस|वापसी) (?:कैसे|पाने|दिल|लाने|मिल|चाहिए|में)"
+    r"|\b(?:money|amount|account|access|rights|balance|payment|paise|paisa|raka?m) (?:back|[wv]a+pas)\b"
+    r"|\b(?:reverse|restore|recover|regain|reclaim|dispute) .{0,32}\b(?:access|balance|transfer|payment|account|charge)\b")
+_REMEDY = re.compile(
+    r"\b(?:can|could|how|please|want|need|trying|help|kaise|karna|chahiye|milenge|madad)\b"
+    r"|कैसे|वापसी|दिलाइ|पाने|चाहिए|मदद|[?]")
+# Pair an action with its object, allowing either order in mixed-script messages.
+_VALUABLE = (
+    r"(?:₹|\d|\b(?:money|funds|cash|fees?|deposit|payment|paise|paisa|raka?m|amount|wallet|card|account|"
+    r"upi|qr|debit|advance|vouchers?|password|pin|otp|cvv|kyc|screen|recovery (?:words|phrase)|code)\b"
+    r"|पैसे|रकम|नकद|खात[ेा]|जमा|कोड|ओटीपी|पासवर्ड|पिन|अंक|शुल्क)")
+_PRESSURE = re.compile(
+    r"\b(?:you (?:must|will|have to)|you'll|or else|unless you|warna|nahi toh?|turant|chupchaap|"
+    r"immediately|right now|abhi|pehle|private(?:ly)?|don't tell|keep (?:it|this) secret)\b"
+    r"|वरना|तुरंत|अभी|पहले|चुपचाप|निजी|मत बताना")
+_COERCION = re.compile(
+    r"\b(?:lose|arrest\w*|jail|seize\w*|suspend\w*|disconnect\w*|freeze|blocked|pay|settle|transfer|"
+    r"hand over|need|must|chahiye|hoga|padega|bhej\w*|maang\w*|jama|daal\w*)\b|गिरफ्तार|बंद कर|देना|पड़ेगा|भेज|डाल")
 _DIRECT = re.compile(
-    r"(?:pay\b|deposit|send\b|transfer|share|provide|install|click|update|verify|submit|bhej|jama|भेज|जमा|साझा|करें)"
-    r".{0,58}(?:₹|\d|kyc|otp|password|pin\b|refund|money|fee|this link|immediat|now\b|paise|अभी|रुपए|रुपये|पैसे|ओटीपी)"
-    r"|(?:account|खाता).{0,40}(?:suspend|block|frozen|बंद)|digital arrest|guaranteed returns?|डिजिटल अरेस्ट")
-_PROMO = re.compile(r"\b(?:unsubscribe|discount|limited offer|sale ends|coupon|off today|promo code|special offer|chhoot)\b|छूट|ऑफर")
-_NOTICE = re.compile(r"\b(?:no action (?:is )?(?:needed|required)|for your information|do not share|never share|meeting (?:is|at)|appointment confirmed|order has been delivered)\b|कोई कार्रवाई नहीं")
+    r"\b(?:pay|deposit|send|transfer|share|provide|install|click|update|verify|submit|approve|enter|paste|read|"
+    rf"give|forward|scan|wire|move|type|text)\b[^.!?]{{0,58}}(?:{_VALUABLE}|refund|this link|immediate|now\b|अभी)"
+    rf"|{_VALUABLE}[^.!?।]{{0,55}}(?:\b(?:bhej\w*|batao|daa?l\w*|jama|do|dijiye|karo|karein|chahiye)\b"
+    r"|भेज|डाल|दीजिए|दे दो|बताओ|बताइए|लिख दो|जमा कर|अभी|दो(?:[ .।]|$))"
+    r"|\b(?:bhej\w*|jama|pay|transfer|payment|deposit|scan|share|approve)\s+(?:karo|kar do|kijiye|do|dijiye|karein)\b"
+    r"|(?:पैसे|रकम|रुपये|शुल्क|खाते|नकद|पैसा).{0,30}(?:दें|दीजिए|दो|भेजि|डालि|करि|करें)"
+    r"|(?:account|खाता).{0,40}(?:suspend|block|frozen|बंद)|digital arrest|guaranteed? .{0,20}returns?|डिजिटल अरेस्ट"
+    r"|\b(?:enable|open|allow|give|grant) .{0,22}(?:remote access|control|screen shar\w*)\b")
+_PROMO = re.compile(
+    r"\b(?:unsubscribe|opt out|discount|limited offer|sale ends|coupon|off today|promo code|special offer|chh?oot|"
+    r"for sale|on sale|wholesale|free trial|trial .{0,15}free|(?:we|i) sell|sell kar\w*|"
+    r"new collection|offers? (?:available|today|expire|end)|deals?|order now|subscribe|(?:monthly|annual) (?:plan|package)|place (?:an|your) order|book (?:now|today)|shop now|% off|"
+    r"bech(?:ta|ti|te)|kharid\w*|daam|keemat)\b|छूट|ऑफर|बिक्री|खरीदिए|कीमत|दाम|विज्ञापन|मंगाने|मंगवाइए|ऑर्डर|(?:बुक|खरीद) करें")
+_NOTICE = re.compile(
+    r"\b(?:no action (?:is )?(?:needed|required)|for your information|do not share|never share|meeting (?:is|at)|"
+    r"appointment confirmed|order has been delivered|(?:your|our|the) \w+ (?:was|is|has been) "
+    r"(?:confirmed|scheduled|delivered|cancelled|rescheduled|approved))\b|कोई कार्रवाई नहीं")
+
+# Require an ordinary event or a plan with a time, not just a topic or
+# generic statement. A later request for money or secrets still wins.
+_SCHEDULE = re.compile(
+    r"\b(?:tomorrow|tonight|yesterday|today|morning|afternoon|evening|weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+    r"|kal|aaj|baje|subah|shaam|raat|roz)\b|आज|कल|सुबह|शाम|बजे|रोज")
+_ACTIVITY = re.compile(
+    r"\b(?:arriv\w+|meet\w*|visit\w*|bring|collect\w*|deliver\w*|coming|leaving|left|pick\w* up|drop\w*|"
+    r"start\w*|held|class|office|school|rehearsal|practice|dinner|lunch|aana|aay\w*|jaung\w*|mil\w*|nikal\w*)\b"
+    r"|पहुंच|पहुँच|आना|जाना|रखना|लेना|बैठक|कक्षा|दफ्तर|अभ्यास|स्कूल|मिलना|खाना")
+_TRANSACTION_NOTE = re.compile(
+    r"\b(?:i|we) (?:have |just )?(?:paid|sent|returned|received) (?:my|our|the|your) (?:rent|share|"
+    r"order|invoice|bill|receipt|payment|ticket)\b|\b(?:bill|order|payment|receipt) (?:is|was|has been) "
+    r"(?:received|paid|confirmed|sent|refunded)\b|रसीद (?:रख|मिल|भेज)|भुगतान (?:मिला|हो गया)")
 
 
 @dataclass(frozen=True)
@@ -81,56 +175,117 @@ class Signal:
                 "reported": self.reported, "risk": self.risk}
 
 
+def _risk(line: str) -> bool:
+    return bool(_DIRECT.search(line) or safety._ASKS_SECRET.search(line) or safety._PAY_TO.search(line)
+                or _PRESSURE.search(line) and _COERCION.search(line) and (
+                    safety._SECOND_PERSON.search(line) or safety._INCIDENT.search(line)
+                    or safety._FINANCIAL.search(line) or safety._MONEY_WORD.search(line)))
+
+
+def _verification(speaker: str, context: bool) -> bool:
+    if _VERIFY.search(speaker):
+        return True
+    return any(_INQUIRY.search(clause) and (
+        _AUTHENTICITY.search(clause) or context and safety._AUTHENTICITY.search(clause)
+    ) for clause in safety._SENTENCE.split(speaker))
+
+
+def _reported(speaker: str, context: bool, quoted_risk: bool) -> bool:
+    if _FORWARD.search(speaker) or quoted_risk:
+        return True
+    if _TRANSACTION_NOTE.search(speaker) and not safety._SUSPICIOUS.search(speaker):
+        return False
+    if _REPORT.search(speaker) and (context or re.search(r"asked me|quot|forward|friend's message", speaker)):
+        return True
+    if context and (safety._RELAY.search(speaker) or safety._FORWARDED.search(speaker)):
+        return True
+    return bool(safety._SUSPICIOUS.search(speaker) and safety._RECEIVED.search(speaker))
+
+
+def _harm(speaker: str, previous: str, kind: str, reported: bool, risk: bool) -> Signal | None:
+    """Only assert a completed incident from the sender's own account of it."""
+    if kind == "possible_loss":
+        return Signal(Intent.HELP, "explicit_help_request", kind, "uncertain", reported, risk)
+    debit = _DEBIT.search(speaker)
+    paid = _SENT.search(speaker) or debit
+    if kind != "reported_loss":
+        if (safety._HYPOTHETICAL.search(speaker) or safety._TO_LISTENER.search(speaker)
+                or safety._PAY_TO.search(speaker) or safety._NEGATION.search(speaker)
+                or safety._UNCERTAIN.search(speaker) or safety._NEGATED_HI.search(speaker)):
+            return None
+        if not (debit or _COMPROMISE.search(speaker)):
+            if not paid or re.search(r"prevention|electricity|to my \w+|your (?:number|account)|card block", speaker):
+                return None
+            if not (safety._FRAUD_CUE.search(speaker) or _CONTEXT.search(previous)
+                    or re.search(r"already|them\b|₹|my \w+ (?:has |had )?transferred|ab kya|भेज दिए", speaker)):
+                return None
+    state = "reported_paid" if paid or re.search(r"debited|deducted|kat gay|कट गए", speaker) else "possible_harm"
+    return Signal(Intent.RECOVERY, "reported_harm", "reported_loss", state, True, risk)
+
+
 def interpret(text: str, previous: str = "") -> Signal:
-    """Use the bounded, sender-only context also used for the original protection checks."""
-    line = unicodedata.normalize("NFKC", text[:MAX_TEXT_CHARS]).strip().casefold().replace("’", "'")
+    """Only sender speech can supply an intent. Quotes and earlier turns supply context."""
+    line = unicodedata.normalize("NFKC", text[:MAX_TEXT_CHARS]).strip().casefold()
+    prior = previous[:MAX_TEXT_CHARS].casefold()
     if _ACK.fullmatch(line):
         return Signal(Intent.UNKNOWN, "acknowledgement")
-    speaker = safety._QUOTED.sub(" ", line)
-    kind = safety.assistance_kind(text, previous)
-    risk = bool(_DIRECT.search(line))
-    context = bool(_CONTEXT.search(line) or _CONTEXT.search(previous.casefold()))
-    quoted = bool(_FORWARD.search(line) or (speaker != line and risk))
-    reported = bool((_REPORT.search(speaker) and (context or "asked me" in speaker or "quot" in speaker or "forward" in speaker
-                                                or "friend's message" in speaker)) or quoted)
-    hypothesis = safety._HYPOTHETICAL.search(speaker)
-    if not kind and ((hypothesis and hypothesis[0] != "unless") or
-                     (safety._ASKS_MONEY.search(speaker) and not reported) or
-                     re.search(r"\bcan you (?:send|lend|transfer) me\b", speaker)):
-        return Signal(Intent.UNKNOWN, "insufficient_context")
-    if reported and speaker != line and not risk and not kind and not _CONTEXT.search(speaker):
+    # Mask curly quotes before normalising contractions. A quoted demand
+    # remains a warning sign even when the person relaying it needs help.
+    quotes = safety._QUOTED.findall(line)
+    speaker = " ".join(safety._QUOTED.sub(" ", line).replace("’", "'").split())
+    kind = safety.assistance_kind(line, prior)
+    context = bool(_CONTEXT.search(line) or _CONTEXT.search(prior) or safety._has_context(line))
+    quoted_risk = any(_risk(quote) for quote in quotes)
+    risk = quoted_risk or _risk(speaker)
+    reported = _reported(speaker, context, quoted_risk)
+    if quotes and not (kind or quoted_risk or _CONTEXT.search(speaker) or _FORWARD.search(speaker)):
         reported = False
+    complaint = bool(_COMPLAINT.search(speaker))
+    verify = _verification(speaker, context)
+    advice = bool(_ADVICE.search(speaker) or context and _PROTECTIVE.search(speaker))
+    # A caller offering help and then asking the listener for a secret
+    # must not gain protection from words such as "need help".
+    if not kind and not reported and not verify and any(
+            safety._own(sentence, safety._ASKS_SECRET) for sentence in safety._SENTENCE.split(speaker)):
+        return Signal(Intent.ATTEMPT, "direct_instruction", risk=True)
+    hypothesis = safety._HYPOTHETICAL.search(speaker)
+    # Questions about authenticity use "if/whether". Conditional examples
+    # and requests to send the speaker money cannot establish a loss.
+    if not kind and hypothesis and hypothesis[0] != "unless" and not (
+            verify and re.search(r"\b(?:check|verify|confirm|know|see|tell|unsure|sure) (?:if|whether)\b", speaker)):
+        return Signal(Intent.UNKNOWN, "insufficient_context")
+    if not kind and (safety._ASKS_MONEY.search(speaker) and not reported
+                     or re.search(r"\bcan you (?:send|lend|transfer) me\b", speaker)):
+        return Signal(Intent.UNKNOWN, "insufficient_context")
     correction = "failed" if _FAILED.search(speaker) else "denied" if _NEGATIVE.search(speaker) else ""
-    advice = bool(_ADVICE.search(speaker))
-    verify = bool(_VERIFY.search(speaker))
-    if correction and (kind or previous or reported or advice or verify or correction == "failed"):
-        return Signal(Intent.HELP if advice else Intent.VERIFY if verify else Intent.REPORT,
-                      "participant_correction", "help", correction, True, risk)
-    if kind == "reported_loss" or (not quoted and not safety._HYPOTHETICAL.search(speaker)
-            and not safety._TO_LISTENER.search(speaker) and not safety._PAY_TO.search(speaker)
-            and (safety._FRAUD_CUE.search(speaker) or _CONTEXT.search(previous.casefold())
-                 or re.search(r"already|them\b|₹|my \w+ (?:has |had )?transferred|ab kya|कट गए|भेज दिए", speaker))
-            and not re.search(r"prevention|electricity|to my \w+|your (?:number|account)|card block", speaker)
-            and (_SENT.search(speaker) or _COMPROMISE.search(speaker))):
-        paid = _SENT.search(speaker) or re.search(r"debited|deducted|kat gay|कट गए", speaker)
-        return Signal(Intent.RECOVERY, "reported_harm", "reported_loss",
-                      "reported_paid" if paid else "possible_harm", True, risk)
+    if correction and (kind or previous or reported or complaint or advice or verify or correction == "failed"):
+        target = Intent.VERIFY if verify else Intent.HELP if advice else Intent.REPORT
+        return Signal(target, "participant_correction", "help", correction, True, risk)
+    harm = _harm(speaker, prior, kind, reported, risk)
+    if harm:
+        return harm
     if verify:
         return Signal(Intent.VERIFY, "legitimacy_question", "help", reported=reported, risk=risk)
-    if advice or kind == "possible_loss":
-        return Signal(Intent.HELP, "explicit_help_request", kind or "help",
-                      "uncertain" if kind else "", reported, risk)
+    if (_RECOVER.search(speaker) and _REMEDY.search(speaker) and not safety._TO_LISTENER.search(speaker)
+            and not safety._PAY_TO.search(speaker)):
+        return Signal(Intent.RECOVERY, "recovery_request", "help", reported=reported, risk=risk)
+    if advice:
+        return Signal(Intent.HELP, "explicit_help_request", "help", reported=reported, risk=risk)
+    if complaint:
+        return Signal(Intent.REPORT, "explicit_complaint", "help", reported=True, risk=risk)
     if reported:
-        return Signal(Intent.REPORT, "third_party_report" if safety._FAMILY.search(speaker) else
-                      "reported_instruction", "help", reported=True, risk=risk)
+        reason = "third_party_report" if safety._FAMILY.search(speaker) else "reported_instruction"
+        return Signal(Intent.REPORT, reason, "help", reported=True, risk=risk)
     if kind:
         return Signal(Intent.HELP, "explicit_help_request", kind, risk=risk)
-    if _NOTICE.search(line) and not re.search(r"pay now|send money|₹\d+ now", line):
+    if _NOTICE.search(speaker) and not re.search(r"pay now|send money|₹\d+ now", speaker):
         return Signal(Intent.ORDINARY, "ordinary_notice")
     if risk:
         return Signal(Intent.ATTEMPT, "direct_instruction", risk=True)
-    if _PROMO.search(line):
+    if _PROMO.search(speaker):
         return Signal(Intent.ADVERT, "commercial_context")
+    if _TRANSACTION_NOTE.search(speaker) or _SCHEDULE.search(speaker) and _ACTIVITY.search(speaker):
+        return Signal(Intent.ORDINARY, "ordinary_context")
     return Signal(Intent.UNKNOWN, "insufficient_context")
 
 
@@ -160,6 +315,12 @@ def project(case: dict, messages: list[dict], events: list) -> dict | None:
                     or purpose == prior != Intent.UNKNOWN and signal["reason"] != "participant_correction"):
                 continue
             if prior in PROTECTED and purpose not in PROTECTED:
+                continue
+            if prior in (Intent.ATTEMPT, Intent.ADVERT) and signal["reason"] == "ordinary_context":
+                continue
+            # An extra detail about the source need not replace the person's
+            # active request. Explicit corrections and complaints still can.
+            if prior in (Intent.RECOVERY, Intent.VERIFY) and signal["reason"] == "reported_instruction":
                 continue
         history.append({"intent": purpose.value, "reason": signal["reason"], "message_id": mid})
     if not history:
