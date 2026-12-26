@@ -5,6 +5,7 @@ type Command = { type: 'cases'; mode: 'interactive' | 'guided'; scenario?: strin
   | { type: 'import'; messages: ImportLine[] }
   | { type: 'messages'; text: string }
   | { type: 'next'; step: number }
+  | { type: 'review'; item_id: number; expected_revision: number; decision: string; replacement_id?: number }
   | { type: 'finish' | 'report' };
 const resumeKey = 'scambait.playground.current';
 

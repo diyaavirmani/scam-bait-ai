@@ -77,8 +77,9 @@ export interface Intel extends Partial<Assessment> {
 export interface Evidence { kind: string; path: string; sha256: string; created_at: string; }
 export interface Review { id: number; case_id: string; decision: string; note: string; reviewer: string; created_at: string; }
 export type EvidenceDecision = Pick<Review, 'decision' | 'note' | 'reviewer' | 'created_at'>;
-export interface ItemReview extends Review { kind: string; norm: string; }
+export interface ItemReview extends Review { corrected_value?: string | null; kind: string; norm: string; }
 export interface EvidenceRecord {
+  revision?: number; confirmable?: boolean; message_id?: number | null;
   kind: string;
   value: string;
   norm: string;

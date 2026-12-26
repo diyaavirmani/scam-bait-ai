@@ -1,3 +1,4 @@
+import { ReviewControls } from './ReviewControls';
 import { useState } from 'react';
 import type { Store } from '../lib/store';
 import type { CaseData, EvidenceRecord, ItemReview } from '../lib/types';
@@ -13,30 +14,36 @@ const LABEL: Record<string, string> = {
 
 interface ItemProps {
   item: EvidenceRecord;
+  records: EvidenceRecord[];
   caseId: string;
   history: ItemReview[];
   open: (id: number) => void;
   store: Store;
 }
 
-const EvidenceItem = ({ item, caseId, history, open, store }: ItemProps) => {
+const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps) => {
   const [reviewer, setReviewer] = useState(savedName);
   const [note, setNote] = useState('');
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState('');
+  const [editingAt, setEditingAt] = useState<number>();
   const pending = store.busy(caseId, 'evidence/review');
   const sources = item.sources.filter(s => s.case_id === caseId);
   const supported = sources.length > 0 && item.basis !== 'rejected'
     && ((item.grounded && item.basis !== 'unverified') || item.reported_by.includes('spoken'));
   const rejected = item.review?.decision === 'rejected';
   const origin = item.reported_by.join(', ') || item.method;
-  const tag = rejected ? 'Rejected by reviewer' : LABEL[item.category] || 'Requires review';
-  const save = async (decision: string) => {
-    setFailed(false);
+  const tag = item.review?.decision === 'corrected' ? 'Replaced by reviewer' : rejected ? 'Rejected by reviewer' : LABEL[item.category] || 'Requires review';
+  const save = async (decision: string, replacement?: string) => {
+    setFailure('');
     try {
-      await store.submit(caseId, 'evidence/review', { kind: item.kind, value: item.value, decision, note, reviewer });
+      await store.submit(caseId, 'evidence/review', { kind: item.kind, value: item.value, decision, note, reviewer,
+        expected_revision: editingAt ?? item.revision, corrected_value: replacement });
+      setEditingAt(undefined);
       setNote('');
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(error instanceof Error && error.message === 'Conflict'
+        ? 'This observation changed. Reload the latest review before saving.'
+        : 'Evidence review could not be saved. Check the case and try again.');
     }
   };
   return (
@@ -64,7 +71,7 @@ const EvidenceItem = ({ item, caseId, history, open, store }: ItemProps) => {
       {history.length > 0 && <details className="mb-2 text-xs text-slate-600">
         <summary className="cursor-pointer font-semibold">Review history ({history.length})</summary>
         {history.slice().reverse().map(r => <p className="mt-1" key={r.id}>
-          {r.decision}{r.reviewer ? ' by ' + r.reviewer : ''}, {formatDateTime(r.created_at)}{r.note && ' / ' + r.note}
+          {r.decision}{r.corrected_value && ' to ' + r.corrected_value}{r.reviewer ? ' by ' + r.reviewer : ''}, {formatDateTime(r.created_at)}{r.note && ' / ' + r.note}
         </p>)}
       </details>}
       {item.intel_ids.length ? (
@@ -72,16 +79,16 @@ const EvidenceItem = ({ item, caseId, history, open, store }: ItemProps) => {
           <div className="grid sm:grid-cols-2 gap-2">
             <input disabled={pending} maxLength={80} value={reviewer} onChange={e => setReviewer(e.target.value)}
               aria-label="Evidence reviewer" placeholder="Reviewer (optional)" className="border rounded-md p-2 min-w-0" />
-            <input disabled={pending} maxLength={2000} value={note} onChange={e => setNote(e.target.value)}
+            <input disabled={pending} maxLength={2000} value={note} onChange={e => { setEditingAt(prev => prev ?? item.revision); setNote(e.target.value); }}
               aria-label="Evidence note" placeholder="Evidence note" className="border rounded-md p-2 min-w-0" />
           </div>
-          <div className="flex flex-wrap gap-2 mt-2">
-            <button disabled={pending || !supported || item.category === 'human_reviewed'} onClick={() => save('confirmed')}
-              className="px-3 py-2 rounded-lg bg-blue-50 font-semibold text-blue-800 disabled:opacity-50">Confirm evidence</button>
-            <button disabled={pending || rejected} onClick={() => save('rejected')}
-              className="px-3 py-2 rounded-lg bg-red-50 font-semibold text-red-800 disabled:opacity-50">Reject evidence</button>
-          </div>
-          {failed && <p role="alert" className="text-red-700 mt-2">Evidence review could not be saved. Check the case and try again.</p>}
+          <ReviewControls disabled={pending} supported={item.confirmable ?? supported}
+            decision={item.review?.decision} save={save}
+            options={records.filter(r => r.kind === item.kind && r.norm !== item.norm && r.intel_ids.length && r.confirmable && r.category !== 'unverified' && r.category !== 'rejected')
+              .map(r => ({ value: r.value, label: r.value + ' · Message ' + r.message_id }))} />
+          {failure && <div role="alert" className="text-red-700 mt-2">{failure}
+            <button className="ml-2 underline" onClick={() => { setEditingAt(undefined); store.loadDetail(caseId, true); setFailure(''); }}>Reload review</button>
+          </div>}
         </>
       ) : <p className="text-xs text-slate-600">Transcript reference only. Read-only.</p>}
     </section>
@@ -99,7 +106,7 @@ export const EvidencePanel = ({ cd, store, open }: { cd: CaseData; store: Store;
       {records.length === 0 && cd.intel.length > 0 && <p className="text-sm text-slate-600">Checking evidence status...</p>}
       <div className="space-y-3 max-h-[600px] overflow-y-auto">
         {records.map(item => (
-          <EvidenceItem key={item.kind + ':' + item.norm} item={item} caseId={cd.case.id} store={store} open={open}
+          <EvidenceItem key={item.kind + ':' + item.norm} item={item} records={records} caseId={cd.case.id} store={store} open={open}
             history={(cd.item_reviews || []).filter(r => r.kind === item.kind && r.norm === item.norm)} />
         ))}
       </div>

@@ -16,7 +16,7 @@ export type DetailState = 'loading' | 'error';
 type PostBody = Pick<Review, 'decision' | 'note' | 'reviewer'>;
 interface CaseActions {
   review: PostBody;
-  'evidence/review': PostBody & Pick<Intel, 'kind' | 'value'>;
+  'evidence/review': PostBody & Pick<Intel, 'kind' | 'value'> & { expected_revision?: number; corrected_value?: string };
   'report/regenerate': { revision?: string };
   finish: undefined;
 }
@@ -265,7 +265,7 @@ export function useStore(): Store {
       const r = await fetch('/api/v1/cases/' + key, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
-      if (!r.ok) throw new Error('Action failed');
+      if (!r.ok) throw new Error(r.status === 409 ? 'Conflict' : 'Action failed');
       if (action !== 'report/regenerate') invalidateNetworks();
     } finally {
       // A lost HTTP response may still have committed the action.

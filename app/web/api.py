@@ -227,7 +227,10 @@ async def regenerate_report(case_id: str, body: Optional[ReportRequest] = None) 
 class EvidenceReviewIn(BaseModel):
     kind: str = Field(max_length=40, description="intel kind of the record, as listed in the case's intel")
     value: str = Field(max_length=500, description="the identifier as recorded (any duplicate of it works)")
-    decision: str = Field(description="confirmed or rejected")
+    decision: str = Field(description="confirmed, rejected, corrected or cleared")
+    corrected_value: str | None = Field(default=None, min_length=1, max_length=500)
+    source_message_id: int | None = Field(default=None, gt=0)
+    expected_revision: int | None = Field(default=None, ge=0)
     note: str = Field(default="", max_length=2000)
     reviewer: str = Field(default="", max_length=80)
 
@@ -263,14 +266,35 @@ async def _review_item(case_id: str, body: EvidenceReviewIn) -> dict:
         raise HTTPException(status_code=422, detail="Confirmation requires a supported transcript reference.")
     history = detail["item_reviews"]
     last = next((r for r in reversed(history) if (r["kind"], r["norm"]) == key), None)
-    signature = body.decision, body.reviewer.strip(), body.note.strip()
-    if last and (last["decision"], last["reviewer"], last["note"]) == signature:
+    from app.privacy import redact_text
+    actor = redact_text(body.reviewer.strip(), keep_last=0)
+    note = redact_text(body.note.strip(), keep_last=0)
+    replacement = None
+    reference = record["message_id"] if body.decision == "confirmed" else None
+    if body.decision == "corrected":
+        substitute = record_key(body.kind, body.corrected_value or "")
+        # Point at an independently supported value. Never turn reviewer text into intel.
+        candidate = next((r for r in detail["evidence_records"] if (r["kind"], r["norm"]) == substitute), None)
+        if not candidate or substitute == key or not candidate["intel_ids"] or not confirmable(candidate) or (
+                candidate["category"] in ("rejected", "unverified")):
+            raise HTTPException(422, "Select a different supported value in this investigation.")
+        replacement, reference = candidate["value"], candidate["message_id"]
+    elif body.corrected_value is not None:
+        raise HTTPException(422, "Unexpected replacement.")
+    if body.source_message_id is not None and body.source_message_id != reference:
+        raise HTTPException(422, "The selected source does not support this decision.")
+    signature = body.decision, actor, note
+    if last and (last["decision"], last["reviewer"], last["note"]) == signature and last["corrected_value"] == replacement:
         return {"review": last, "item_reviews": history}
+    if body.expected_revision is not None and body.expected_revision != record["revision"]:
+        raise HTTPException(409, "This observation changed. Reload the review before saving.")
+    if body.decision == "cleared" and not last:
+        raise HTTPException(422, "There is no decision to clear.")
     row = await review_evidence(store, case_id, body.kind, record["value"], *signature,
-                                source_message_id=record["message_id"] if body.decision == "confirmed" else None)
+                                source_message_id=reference, corrected_value=replacement)
     await get_runtime().bus.emit(Event(type="evidence.reviewed", case_id=case_id, channel=detail["case"]["channel"],
                                        data={"review_id": row["id"], "decision": body.decision, "kind": key[0]}))
-    await audit(store, "evidence.reviewed", case_id, actor=body.reviewer.strip(),
+    await audit(store, "evidence.reviewed", case_id, actor=actor,
                 detail={"decision": body.decision, "kind": key[0], "note_given": bool(body.note.strip()),
                         "review_id": (row or {}).get("id")})
     return {"review": row, "item_reviews": await list_evidence_reviews(store, case_id)}

@@ -1,3 +1,4 @@
+import { ReviewControls } from '../components/ReviewControls';
 import { Related } from '../components/Related';
 import { Participant } from '../components/Participant';
 import { useEffect, useRef, useState } from 'react';
@@ -23,7 +24,7 @@ const labels: Record<string, string> = {
 
 type Jump = (id: number) => void;
 
-function EvidenceList({ data, jump }: { data: Snapshot; jump: Jump }) {
+function EvidenceList({ data, jump, ctrl }: { data: Snapshot; jump: Jump; ctrl: Controller }) {
   const known = new Set(data.messages.map(m => m.id));
   return <section aria-label="Evidence">
     <h2 className="pg-heading"><ListChecks />Evidence <span className="pg-counter">{data.evidence.length}</span></h2>
@@ -43,6 +44,15 @@ function EvidenceList({ data, jump }: { data: Snapshot; jump: Jump }) {
         {ids.length ? <div className="flex flex-wrap gap-2 mt-1">
           {ids.map(id => <button className="pg-link" key={id} onClick={() => jump(id)}>Message {id}</button>)}
         </div> : <p className="pg-copy">No linked message available.</p>}
+        {item.item_id && <ReviewControls disabled={!!ctrl.busy || ctrl.stale || ctrl.running}
+          supported={!!item.confirmable} decision={item.decision}
+          options={data.evidence.filter(other => other.kind === item.kind && other.item_id && other.item_id !== item.item_id &&
+            other.confirmable && other.category !== 'rejected').map(other => ({value: String(other.item_id), label: other.value + ' · Message ' + other.message_id}))}
+          save={(decision, replacement) => void ctrl.send({ type: 'review', item_id: item.item_id!,
+            expected_revision: item.revision ?? 0, decision, replacement_id: replacement ? Number(replacement) : undefined })} />}
+        {!!item.reviews?.length && <details className="mt-2"><summary>Review history ({item.reviews.length})</summary>
+          {item.reviews.map((review, index) => <p key={index}>{words(review.decision)} · {time(review.at, true)}</p>)}
+        </details>}
       </article>;
     })}
   </section>;
@@ -118,7 +128,7 @@ export function Workspace({ ctrl, choose }: { ctrl: Controller; choose: Choose }
     <aside className="pg-findings" aria-label="Investigation findings" ref={panel}>
       {tab !== 'report' && <Assessment data={data} />}
       {tab !== 'report' && <Participant data={data} jump={jump} />}
-      {(tab === 'evidence' || tab === 'chat') && <EvidenceList data={data} jump={jump} />}
+      {(tab === 'evidence' || tab === 'chat') && <EvidenceList data={data} jump={jump} ctrl={ctrl} />}
       {tab === 'evidence' || tab === 'chat' ? <Related rows={data.related || []} jump={jump} open={ctrl.open} /> : null}
       {tab === 'activity' && <Timeline data={data} jump={jump} />}
       {tab === 'report' && <Report ctrl={ctrl} back={() => select('chat')} choose={choose} />}

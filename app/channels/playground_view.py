@@ -98,8 +98,13 @@ def _observation(row: dict, sources: dict) -> dict:
             "provenance": provenance, "delivery": row["delivery"]}
 
 
-def _evidence(row: dict) -> dict:
-    return {**{k: row[k] for k in ("kind", "role", "category", "method", "suspect", "message_id")},
+def _evidence(row: dict, history: list[dict]) -> dict:
+    from app.evidence import confirmable
+    return {"item_id": next(iter(row["intel_ids"]), None), "revision": row["revision"],
+            "confirmable": confirmable(row), "decision": (row["review"] or {}).get("decision"),
+            "reviews": [{"decision": r["decision"], "at": r["created_at"]}
+                        for r in history if (r["kind"], r["norm"]) == (row["kind"], row["norm"])],
+            **{k: row[k] for k in ("kind", "role", "category", "method", "suspect", "message_id")},
             "value": masked(row["value"]), "superseded_by": masked(row["superseded_by"]) or None,
             "sources": [{"message_id": s["message_id"]} for s in row["sources"]]}
 
@@ -138,6 +143,6 @@ async def case_snapshot(owned: dict) -> dict:
         "decision": {"confidence": decision.confidence, "reason": decision.reason, "uncertain": decision.uncertain,
                      "explanation": explanation},
         "messages": [_observation(m, sources) for m in detail["messages"]],
-        "evidence": [_evidence(r) for r in detail["evidence_records"]],
+        "evidence": [_evidence(r, detail["item_reviews"]) for r in detail["evidence_records"]],
         "activity": timeline, "report_state": public_report(detail["report_state"]),
     }

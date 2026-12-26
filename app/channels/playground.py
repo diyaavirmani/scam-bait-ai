@@ -103,6 +103,28 @@ class Import(transcript.Transcript, Command):
     pass
 
 
+class VisitorReview(Command):
+    item_id: int = Field(gt=0)
+    decision: Literal["confirmed", "rejected", "corrected", "cleared"]
+    expected_revision: int = Field(ge=0)
+    replacement_id: int | None = Field(default=None, gt=0)
+
+
+async def _review(cid: str, body: VisitorReview):
+    from app.web.api import EvidenceReviewIn, case_detail, review_evidence_item
+    records = (await case_detail(cid))["evidence_records"]
+    by_id = {item: r for r in records for item in r["intel_ids"]}
+    if body.item_id not in by_id or (body.replacement_id is not None and body.replacement_id not in by_id):
+        raise HTTPException(404, "Observation unavailable")
+    item = by_id[body.item_id]
+    replacement = by_id.get(body.replacement_id)
+    if replacement and replacement["kind"] != item["kind"]:
+        raise HTTPException(422, "Choose a matching field")
+    await review_evidence_item(cid, EvidenceReviewIn(
+        kind=item["kind"], value=item["value"], decision=body.decision, expected_revision=body.expected_revision,
+        corrected_value=replacement["value"] if replacement else None, reviewer="Playground visitor"))
+
+
 class Message(Command):
     text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS, pattern=r"\S")
 
@@ -276,7 +298,7 @@ async def _reserve(key: str, action: str, body: Command, case_id: str | None) ->
         if count["n"] >= limits["cases"]:
             raise HTTPException(429, "Case limit reached")
         mode, scenario = (body.mode, body.scenario or "") if isinstance(body, Start) else ("imported", "")
-    charge = action in ("messages", "next", "import", "report")
+    charge = action in ("review", "messages", "next", "import", "report")
     if charge and session["attempts"] >= limits["attempts"]:
         raise HTTPException(429, "Processing limit reached")
     case_id = await store.reserve_playground_request(key, client_id, fingerprint, case_id, mode, scenario, turns, charge)
@@ -325,6 +347,8 @@ async def _run(key: str, action: str, body: Command, case_id: str | None) -> dic
                     await transcript._import(*transcript._prepare(body, mask=masked), case_id=cid)
                 elif action in ("next", "messages"):
                     await _turn(key, row, body, saved["before_turns"])
+                elif action == "review":
+                    await _review(cid, body)
                 elif action == "finish":
                     await orch.finish_investigation(cid)
                 elif action == "report" and cid not in reports._running:
@@ -365,6 +389,11 @@ async def message(request: Request, case_id: str, body: Message):
 @router.post("/cases/{case_id}/next")
 async def advance(request: Request, case_id: str, body: Next):
     return await _command(request, "next", body, case_id)
+
+
+@router.post("/cases/{case_id}/review")
+async def review(request: Request, case_id: str, body: VisitorReview):
+    return await _command(request, "review", body, case_id)
 
 
 @router.post("/cases/{case_id}/finish")

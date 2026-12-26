@@ -288,7 +288,7 @@ CATEGORY_LABELS = {
     "human_reviewed": "human reviewed: confirmed by a person",
 }
 SUPPORTED = frozenset({"observed", "normalised", "supported_by_transcript", "corrected", "human_reviewed"})
-EVIDENCE_DECISIONS = ("confirmed", "rejected")
+EVIDENCE_DECISIONS = ("confirmed", "rejected", "corrected", "cleared")
 _RANK = {"observed": 0, "corrected": 1, "normalised": 2, "supported_by_transcript": 3, "unverified": 4}
 _MODEL_SOURCES = frozenset({"persona", "call_batch"})
 HASH_NOTE = ("SHA-256 values are integrity checks: they let anyone confirm that a file has not changed since it was "
@@ -444,21 +444,33 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
                                    "how": "explicit_amount"})
 
     latest: dict[tuple[str, str], dict] = {}
+    revisions = {}
     for r in item_reviews:
-        latest[(r["kind"], r["norm"])] = r
+        key = r["kind"], r["norm"]
+        latest[key] = r
+        revisions[key] = revisions.get(key, 0) + 1
     for key, rec in records.items():
         rec["basis"] = rec["category"]
+        rec["revision"] = revisions.get(key, 0)
         r = latest.get(key)
-        if r is None:
+        if r is None or r["decision"] == "cleared":
             continue
         rec["review"] = {k: r.get(k) for k in ("decision", "reviewer", "note", "created_at")}
         if r["decision"] == "confirmed" and rec["category"] != "rejected":
             if not confirmable(rec):
                 continue  # a reviewer may check spoken digits, but cannot manufacture a source
             rec["category"] = "human_reviewed"
+        elif r["decision"] == "corrected":
+            rec.update(category="rejected", reason="replaced by reviewer", superseded_by=r["corrected_value"])
         elif r["decision"] == "rejected":
             rec["category"], rec["reason"] = "rejected", "rejected by a reviewer"
 
+    for r in latest.values():
+        if r["decision"] == "corrected":
+            replacement = records.get(record_key(r["kind"], r["corrected_value"]))
+            if replacement and replacement["category"] in SUPPORTED:
+                replacement["history"].append({"previous": r["value"], "new": replacement["value"],
+                                               "message_id": r["source_message_id"], "how": "review"})
     for rec in records.values():  # a corrected number keeps the role of the words it was first given with
         if rec["history"] and rec["role"] == "unspecified" and rec["category"] != "unverified" and rec["sources"]:
             text = str((senders.get(rec["sources"][0]["message_id"]) or {}).get("text") or "")
@@ -467,6 +479,7 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
     suspect = is_suspect_case(case)
     out = []
     for rec in records.values():
+        rec["confirmable"] = confirmable(rec)
         rec["suspect"] = suspect and rec["category"] in SUPPORTED
         rec["grounded"] = rec["basis"] in SUPPORTED or (rec["basis"] == "rejected" and bool(rec["sources"]))
         out.append(rec)
@@ -495,16 +508,20 @@ def annotate_intel(intel: list[dict], records: list[dict]) -> list[dict]:
 
 
 async def review_evidence(store, case_id: str, kind: str, value: str, decision: str, reviewer: str = "",
-                          note: str = "", *, source_message_id: Optional[int] = None) -> dict:
+                          note: str = "", *, source_message_id: Optional[int] = None,
+                          corrected_value: Optional[str] = None) -> dict:
     """A person's decision on one identifier of a case: confirmed (it is in the transcript as recorded) or rejected
     (it is not evidence). Stored in evidence_reviews; the latest decision for the record wins."""
     from app.models import utc_now
     if decision not in EVIDENCE_DECISIONS:
         raise ValueError("decision must be one of " + ", ".join(EVIDENCE_DECISIONS))
+    if (decision == "corrected") != bool(corrected_value):
+        raise ValueError("A replacement is required only for a correction")
     _kind, norm = record_key(kind, value)
     rid = await store._write(
-        "INSERT INTO evidence_reviews (case_id, kind, norm, value, decision, reviewer, note, created_at, source_message_id) "
-        "VALUES (?,?,?,?,?,?,?,?,?)", (case_id, kind, norm, value, decision, reviewer, note, utc_now(), source_message_id))
+        "INSERT INTO evidence_reviews (case_id, kind, norm, value, decision, reviewer, note, created_at, source_message_id, corrected_value) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)", (case_id, kind, norm, value, decision, reviewer, note, utc_now(),
+                                        source_message_id, corrected_value))
     return await store._one("SELECT * FROM evidence_reviews WHERE id=?", (rid,))
 
 
@@ -537,5 +554,5 @@ async def network_exclusions(store, rows: list[dict]) -> list[dict]:
     for r in await store._all(f"SELECT case_id, kind, norm, decision FROM evidence_reviews "
                               f"WHERE case_id IN ({marks}) ORDER BY id", tuple(ids)):
         decided[(r["case_id"], r["kind"], r["norm"])] = r["decision"]
-    dropped |= {k for k, d in decided.items() if d == "rejected"}
+    dropped |= {k for k, d in decided.items() if d in ("rejected", "corrected")}
     return [r for r in rows if r["case_id"] not in victims and (r["case_id"], r["kind"], r["norm"]) not in dropped]

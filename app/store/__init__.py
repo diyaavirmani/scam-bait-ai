@@ -139,7 +139,7 @@ REVIEW_JOIN = """LEFT JOIN evidence_reviews er ON er.id=(
 
 
 SUPPORTED_ITEM = ("(i.grounded=1 OR (er.decision='confirmed' AND er.source_message_id IS NOT NULL)) "
-                  "AND COALESCE(er.decision,'')!='rejected'")
+                  "AND COALESCE(er.decision,'') NOT IN ('rejected','corrected')")
 
 
 class Store:
@@ -184,7 +184,10 @@ class Store:
         if "role" not in cols:
             await self._db.execute("ALTER TABLE intel_items ADD COLUMN role TEXT NOT NULL DEFAULT 'unspecified'")
         async with self._db.execute("PRAGMA table_info(evidence_reviews)") as cur:
-            if "source_message_id" not in {r[1] for r in await cur.fetchall()}:
+            review_cols = {r[1] for r in await cur.fetchall()}
+            if "corrected_value" not in review_cols:
+                await self._db.execute("ALTER TABLE evidence_reviews ADD COLUMN corrected_value TEXT")
+            if "source_message_id" not in review_cols:
                 await self._db.execute("ALTER TABLE evidence_reviews ADD COLUMN source_message_id INTEGER")
         async with self._db.execute("PRAGMA table_info(cases)") as cur:
             ccols = {r[1] for r in await cur.fetchall()}
