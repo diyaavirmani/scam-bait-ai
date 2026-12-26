@@ -336,13 +336,25 @@ async def test_manifest_lists_exactly_the_files_returned_with_sha256(env, monkey
 def _pdf_text(pdf: bytes) -> str:
     """Text of a PDF drawn with the Latin-1 core font (literal strings in the page streams)."""
     out = []
-    for raw in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.DOTALL):
+    # A compressed stream can end with a literal CR. Respect its byte length.
+    for header in re.finditer(rb"/Length\s+(\d+)\s*>>\s*stream\r?\n", pdf):
+        raw = pdf[header.end():header.end() + int(header[1])]
         try:
             body = zlib.decompress(raw)
         except zlib.error:
             body = raw
         out += [s.decode("latin-1") for s in re.findall(rb"\(((?:[^()\\]|\\.)*)\)\s*Tj", body)]
     return " ".join(out).replace("\\(", "(").replace("\\)", ")")
+
+
+def test_compressed_pdf_ending_in_carriage_return():
+    from fpdf import FPDF
+    doc = FPDF()
+    doc.add_page()
+    doc.set_font("helvetica", size=9)
+    label = "pkg_13a9fe8291102a9d" + "a" * 30
+    doc.cell(text=label)
+    assert _pdf_text(bytes(doc.output())) == label
 
 
 async def _latin_pdf_text(monkeypatch, cid) -> str:
