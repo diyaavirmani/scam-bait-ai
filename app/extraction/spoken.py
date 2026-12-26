@@ -43,6 +43,7 @@ _HI_ROM = {"shunya": "0", "shoonya": "0", "sunya": "0", "ek": "1", "do": "2", "t
 _HI_DEV = {unicodedata.normalize("NFC", k): v for k, v in {
     "शून्य": "0", "शुन्य": "0", "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "पाँच": "5", "छह": "6",
     "छः": "6", "छे": "6", "छ": "6", "सात": "7", "आठ": "8", "नौ": "9"}.items()}
+DIGIT_WORDS = {**_EN, **_HI_ROM, **_HI_DEV}
 # Words that are also ordinary words ("do it", "a teen", "oh, and"). Hindi ones count as digits only in a run that
 # has an unambiguous Hindi digit word; at the edge of a run that is too long they make the candidate unverified.
 _HI_AMBIGUOUS = frozenset({"ek", "do", "teen", "char", "एक", "दो"})

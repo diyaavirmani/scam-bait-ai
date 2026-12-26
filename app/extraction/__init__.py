@@ -11,6 +11,7 @@ import logging
 import re
 from typing import Iterable
 
+from app.extraction.money import amounts, normalise_amount
 from app.models import MAX_TEXT_CHARS, IntelCandidate
 
 log = logging.getLogger(__name__)
@@ -31,11 +32,6 @@ _PHONE_RE = re.compile(r"(?<![\d+])(?:\+91[\s-]?|91[\s-]?|0)?([6-9]\d{4})[\s-]?(
 _DIGIT_RUN_RE = re.compile(r"(?<!\d)\d{9,18}(?!\d)")
 _CARD_RE = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
 _ACCOUNT_WORD_RE = re.compile(r"\b(?:account|acct|a/c|ac|khata|acc)\b", re.IGNORECASE)
-_AMOUNT_RE = re.compile(
-    r"(?:(?:rs\.?|inr|₹)\s?(\d{1,3}(?:,\d{2,3})+|\d{1,9})(?:\.\d{1,2})?)"
-    r"|(?:(\d{1,3}(?:,\d{2,3})+|\d{1,9})\s?(?:rupees|rupaye|rs\b|inr\b))",
-    re.IGNORECASE,
-)
 _CRYPTO_RE = re.compile(r"^(?:0x[a-fA-F0-9]{40}|(?:bc1|[13])[a-zA-HJ-NP-Z0-9]{25,59}|T[1-9A-HJ-NP-Za-km-z]{33})$")
 _NAME_CUE_RE = re.compile(
     r"\b(?:I am|I'm|my name is|this is|name is|name|naam|admin is|manager is|officer is)\s*:?\s+"
@@ -94,7 +90,9 @@ def normalise_phone(raw: str) -> str | None:
 
 def extract(text: str) -> list[IntelCandidate]:
     """Scammer text only, one message at a time, capped length, no cross-message joining."""
-    text = (text or "")[:MAX_TEXT_CHARS]
+    # Keep a bounded lookahead so the input cap cannot turn a partial amount into evidence.
+    money_text = (text or "")[:MAX_TEXT_CHARS + 64]
+    text = money_text[:MAX_TEXT_CHARS]
     out: list[IntelCandidate] = []
 
     def add(kind: str, value: str) -> None:
@@ -128,12 +126,18 @@ def extract(text: str) -> list[IntelCandidate]:
         if len(tok) >= 26 and _CRYPTO_RE.match(tok):
             add("crypto_wallet", tok)
 
+    # Large INR values can also look like mobiles or account numbers.
+    money = [(value, span) for value, span in amounts(money_text) if span[1] <= MAX_TEXT_CHARS]
+
+    def in_amount(a: int, b: int) -> bool:
+        return any(a < end and b > start for _, (start, end) in money)
+
     # 2. Phones (linear, within this message only).
     phone_digits: set[str] = set()
     spans: list[tuple[int, int]] = []
     for m in _PHONE_RE.finditer(text):
         p = normalise_phone(m.group(0))
-        if p:
+        if p and not in_amount(*m.span()):
             add("phone", p)
             phone_digits.add(p[3:])
             spans.append(m.span())
@@ -151,7 +155,7 @@ def extract(text: str) -> list[IntelCandidate]:
             card_spans.append(m.span())
     for m in _DIGIT_RUN_RE.finditer(text):
         run = m.group(0)
-        if in_phone(*m.span()) or any(m.start() < ce and m.end() > cs for cs, ce in card_spans):
+        if in_amount(*m.span()) or in_phone(*m.span()) or any(m.start() < ce and m.end() > cs for cs, ce in card_spans):
             continue
         if normalise_phone(run) or run[-10:] in phone_digits and len(run) <= 12:
             continue
@@ -164,10 +168,8 @@ def extract(text: str) -> list[IntelCandidate]:
         add("name", m.group(1))
 
     # 5. Amounts.
-    for m in _AMOUNT_RE.finditer(text):
-        num = (m.group(1) or m.group(2) or "").replace(",", "")
-        if num.isdigit() and int(num) > 0:
-            add("amount", f"INR {int(num)}")
+    for value, _ in money:
+        add("amount", value)
 
     return _with_spoken(text, validate(out))
 
@@ -234,12 +236,7 @@ def _norm(c: IntelCandidate) -> str | None:
         v = " ".join(v.split())
         return v if 2 <= len(v) <= 80 and any(ch.isalpha() for ch in v) else None
     if k == "amount":
-        v = " ".join(v.split())
-        if v.startswith("INR ") and v[4:].isdigit():
-            return v
-        m = re.search(r"\d[\d,]{0,20}", v)
-        digits = m.group(0).replace(",", "") if m else ""
-        return f"INR {int(digits)}" if digits.isdigit() and 0 < int(digits) < 10**12 else None
+        return normalise_amount(v)
     return None
 
 

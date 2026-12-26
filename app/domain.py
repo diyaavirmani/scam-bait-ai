@@ -50,6 +50,12 @@ def legacy_verdict(fraud: str) -> str:
     return "unknown"
 
 
+def assessment(case: dict) -> str:
+    """The legacy API projects both suspected and confirmed onto scam. Never infer confirmation from it."""
+    return case.get("fraud_assessment") or {"scam": "suspected", "not_scam": "legitimate"}.get(
+        case.get("verdict"), "unknown")
+
+
 class Signal(BaseModel):
     """One observable feature behind a classification. Never a single deciding feature on its own."""
     name: str

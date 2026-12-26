@@ -1,0 +1,88 @@
+"""Whole INR expressions for extraction, model validation and transcript grounding.
+
+Keep positive amounts with at most two decimal places. Treat bare lakh/lac and
+crore as INR shorthand unless a count or unit follows. Other numbers need an
+explicit currency marker in prose. Skip ranges, ambiguous compound magnitudes
+and malformed grouping rather than report part of an amount. Values are
+mentions, never an inference that money changed hands.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from decimal import Decimal
+
+from app.extraction.spoken import DIGIT_WORDS
+
+_WORDS = {**DIGIT_WORDS, "ten": "10", "das": "10", "दस": "10"}
+_SCALE = {
+    "hundred": 100, "sau": 100, "सौ": 100,
+    "k": 1000, "thousand": 1000, "hazar": 1000, "hazaar": 1000, "हजार": 1000, "हज़ार": 1000,
+    "lac": 100_000, "lacs": 100_000, "lakh": 100_000, "lakhs": 100_000, "लाख": 100_000,
+    "crore": 10_000_000, "crores": 10_000_000, "करोड़": 10_000_000, "करोड": 10_000_000,
+}
+_CURRENCY = r"rs\.?|inr|rupees?|rupaye|rupay|रुपये|रुपए|रुपया|रु\.?"
+# Consume the whole numeric token before checking grouping so malformed tokens
+# cannot yield a valid prefix or suffix. Preserve offsets in the original text.
+_EXPRESSION = re.compile(
+    rf"(?:(?=₹)|(?<![\w@#]))(?:(?P<prefix>₹|{_CURRENCY})\s*)?"
+    rf"(?P<number>\d(?:\d|[.,](?=\d))*+|{'|'.join(_WORDS)})"
+    rf"(?:\s*(?P<scale>{'|'.join(_SCALE)}))?"
+    rf"(?:\s*(?P<suffix>{_CURRENCY}|/\s*-))?(?![\w@]|[.,]\d)", re.I,
+)
+_NUMBER = re.compile(r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?")
+# Limit context checks to the immediate neighbours. A phone after "to" may
+# be the payment destination rather than the other end of a price range.
+_RANGE_RIGHT = re.compile(rf"(?:[-\u2013\u2014]|to\b(?!\s+[6-9]\d{{9}}\b))\s*(?:₹|{_CURRENCY}|\d)", re.I)
+_RANGE_LEFT = re.compile(r"(?:[-\u2013\u2014]|(?:\d|lakh|crore|rupees?)\s+to|\bbetween|\bbetween .{1,40} and)$", re.I)
+_COUNT = re.compile(r"(?:people|followers|customers|users|messages?|views?|years?|days?|km|kg|litres?|percent"
+                    r"|dollars?|usd|euros?|pounds?|लोग)\b", re.I)
+_TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+_COMPOUND_LEFT = re.compile(rf"\b(?:{_TENS}|point|{'|'.join(_SCALE)})(?: and)?$", re.I)
+_COMPOUND_RIGHT = re.compile(rf"(?:and )?(?:{_TENS}|{'|'.join(_WORDS)})\b", re.I)
+_SPLIT_NUMBER = re.compile(r"[,.]?\s*\d")
+
+
+def _canonical(match: re.Match) -> str | None:
+    raw = match["number"].lower()
+    number = _WORDS.get(raw, raw)
+    if len(number) > 24 or not _NUMBER.fullmatch(number):
+        return None
+    factor = _SCALE.get((match["scale"] or "").lower(), 1)
+    value = Decimal(number.replace(",", "")) * factor
+    if not 0 < value < 10**12:
+        return None
+    return f"INR {int(value)}" if value == int(value) else f"INR {value:.2f}"
+
+
+def normalise_amount(value: str) -> str | None:
+    """A structured model amount can be numeric only. It still needs a source."""
+    match = _EXPRESSION.fullmatch(value.strip())
+    return _canonical(match) if match else None
+
+
+def amounts(text: str) -> Iterator[tuple[str, tuple[int, int]]]:
+    """Yield each supported INR mention with the complete, half-open source span."""
+    for match in _EXPRESSION.finditer(text):
+        start, end = match.span()
+        factor = _SCALE.get((match["scale"] or "").lower(), 1)
+        if not match["prefix"] and not match["suffix"] and factor < 100_000:
+            continue
+        before = text[max(0, start - 64):start].rstrip()
+        after = text[end:end + 64].lstrip()
+        if (_RANGE_LEFT.search(before) or _RANGE_RIGHT.match(after)
+                or after.startswith("%") or _COUNT.match(after)
+                or (not match["suffix"] and _SPLIT_NUMBER.match(after))
+                or (not match["prefix"] and (before[-1:].isdigit() or _COMPOUND_LEFT.search(before)))
+                or (match["scale"] and _COMPOUND_RIGHT.match(after))):
+            continue
+        value = _canonical(match)
+        if value:
+            yield value, (start, end)
+
+
+def amount_span(value: str, text: str) -> tuple[int, int] | None:
+    target = normalise_amount(value)
+    if not target:
+        return None
+    return next((span for found, span in amounts(text) if found == target), None)

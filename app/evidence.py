@@ -27,6 +27,8 @@ import re
 from dataclasses import dataclass
 from typing import Iterable, Optional
 
+from app.extraction.money import amount_span
+
 _SEP_RE = re.compile(r"[\s().-]")
 _WS_RE = re.compile(r"\s+")
 
@@ -56,8 +58,7 @@ def supports(kind: str, value: str, text: str) -> bool:
     if kind in ("bank_account", "card"):
         return _digits_in(text, re.sub(r"\D", "", value))
     if kind == "amount":
-        m = re.search(r"\d+", value.replace(",", ""))
-        return bool(m) and re.search(rf"(?<!\d){m.group(0)}(?!\d)", text.replace(",", "")) is not None
+        return amount_span(value, text) is not None
     if kind == "ifsc":
         return value.upper().replace(" ", "") in text.upper().replace(" ", "")
     if kind in ("url", "apk"):
@@ -90,11 +91,7 @@ def literal_span(kind: str, value: str, text: str) -> Optional[tuple[int, int]]:
     if kind in ("url", "apk"):
         value = re.sub(r"^https?://", "", value, flags=re.IGNORECASE).rstrip("/")
     if kind == "amount":
-        m = re.search(r"\d+", value)
-        if not m:
-            return None
-        m = re.search(r"(?<!\d)" + r",?".join(m.group(0)) + r"(?!\d)", text)
-        return m.span() if m else None
+        return amount_span(value, text)
     i = text.lower().find(value.lower())
     return (i, i + len(value)) if i >= 0 else None
 
@@ -109,6 +106,11 @@ def find_source_detail(kind: str, value: str, messages: Iterable[dict]) -> Optio
     senders = _senders(messages)
     for m in senders:
         text = str(m.get("text") or "")
+        if kind == "amount":
+            span = amount_span(value, text)
+            if span:
+                return SourceMatch(m.get("id"), "literal", "observed", (m.get("id"),), span)
+            continue
         if supports(kind, value, text):
             return SourceMatch(m.get("id"), "literal", "observed", (m.get("id"),), literal_span(kind, value, text))
     from app.extraction.spoken import spoken_support
@@ -123,6 +125,23 @@ def find_source(kind: str, value: str, messages: Iterable[dict]) -> Optional[int
     messages: store rows {id, role, text}."""
     d = find_source_detail(kind, value, messages)
     return d.message_id if d else None
+
+
+def check_amounts(intel: Iterable[dict], messages: Iterable[dict]) -> list[dict]:
+    """Revalidate amounts against their cited sender message, including pre-fix
+    integer prefixes. Never edit persisted history or upgrade a model suggestion."""
+    senders = {m.get("id"): m for m in _senders(messages)}
+    checked = []
+    for row in intel:
+        if row["kind"] != "amount":
+            checked.append(row)
+            continue
+        source = senders.get(row.get("message_id"))
+        span = None
+        if source and row.get("grounded", 1) and source.get("case_id", row.get("case_id")) == row.get("case_id"):
+            span = amount_span(row["value"], source.get("text") or "")
+        checked.append(dict(row, grounded=int(bool(span)), span=list(span) if span else None))
+    return checked
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -163,7 +182,11 @@ _CUES: dict[str, dict[str, str]] = {
              "account_holder": r"account\s+name|name\s+on|beneficiary|account\s+holder|a/c\s+name|bank\s+transfer"
              r"|account",
              "other_person": r"admin|manager|officer|sir|madam|team|colleague|contact"},
-    "amount": {"requested_amount": _PAY + r"|fee|fees|charge|fine|minimum|send|bhejo"},
+    "amount": {
+        "requested_amount": r"(?:pay|transfer|deposit|invest|investment|fees?|charge|fine|minimum|send|bhejo|jama)\b",
+        "unspecified": (r"(?:paid|sent|transferred|deposited|received|refunded|reward|prize|win|won|earn|income"
+                        r"|salary|return|profit|balance|refund|receive|pay you|send you)\b"),
+    },
 }
 _DEFAULT_ROLE = {"organisation": "claimed_organisation", "apk": "app_download"}
 _CUE_RE = {k: {role: re.compile(r"\b(?:" + rx + r")", re.IGNORECASE) for role, rx in roles.items()}
@@ -180,9 +203,6 @@ def _value_pos(kind: str, value: str, sentence: str) -> int:
         return m.start() if m else -1
     if kind in ("url", "apk"):
         value = re.sub(r"^https?://", "", value, flags=re.IGNORECASE).rstrip("/")
-    if kind == "amount":
-        m = re.search(r"\d+", value)
-        return sentence.replace(",", "").find(m.group(0)) if m else -1
     return sentence.lower().find(value.lower())
 
 
@@ -208,6 +228,16 @@ def infer_role(kind: str, value: str, text: str) -> str:
         return "app_download"  # a link to an APK file is an app download whatever the sentence calls it
     if not cues or not text or not value:
         return default
+    if kind == "amount":
+        # Locate the complete expression before splitting clauses. A period
+        # in "Rs. 499.99" and commas in Indian grouping belong to the amount.
+        span = amount_span(value, text)
+        if not span:
+            return default
+        start, end = span
+        before = re.split(r"[.,;!?\n]", text[:start])[-1]
+        after = re.split(r"[.,;!?\n]", text[end:], maxsplit=1)[0]
+        return _nearest_cue(cues, before + text[start:end] + after, len(before), default)
     for sm in _SENTENCE_RE.finditer(text):
         sentence = sm.group(0)
         if not supports(kind, value, sentence):
@@ -257,9 +287,9 @@ def record_key(kind: str, value: str) -> tuple[str, str]:
 
 
 def is_suspect_case(case: dict) -> bool:
-    """A suspect report needs a confirmed scam verdict, and a person who reported a loss (victim_report) is never a
-    suspected offender, whatever the verdict says."""
-    return (case.get("verdict") or "") == "scam" and not case.get("victim_report")
+    """Supported identifiers may be investigated as provisional leads. Assistance is always separate."""
+    from app.domain import assessment
+    return assessment(case) in ("suspected", "confirmed") and not case.get("victim_report")
 
 
 def _source_refs(case_id: str, senders: dict, ids: Iterable, spans: dict, method: str) -> list[dict]:
@@ -307,7 +337,7 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
             if r not in rec["sources"]:
                 rec["sources"].append(r)
 
-    for row in intel:
+    for row in check_amounts(intel, ordered):
         kind, value = row["kind"], row["value"]
         rec = record(kind, value)
         src = row.get("source") or "regex"
@@ -323,7 +353,14 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
             sp = spoken_by_key.get(record_key(kind, value))
             reason = (sp.reason if sp is not None and sp.status == "unverified" and sp.reason
                       else "reported by a model; no message from the sender contains it")
+            if kind == "amount":
+                reason = "no matching monetary expression in the cited sender message"
             place(rec, "unverified", "", [], reason)
+            continue
+        if kind == "amount":
+            mid = row["message_id"]
+            refs = _source_refs(cid, senders, [mid], {mid: row["span"]}, "literal")
+            place(rec, "supported_by_transcript" if src in _MODEL_SOURCES else "observed", "literal", refs)
             continue
         detail = find_source_detail(kind, value, ordered)
         if detail is None:  # stored as found in message_id (rows from before spoken reading, or a later edit)
@@ -381,6 +418,8 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
             continue
         rec["review"] = {k: r.get(k) for k in ("decision", "reviewer", "note", "created_at")}
         if r["decision"] == "confirmed" and rec["category"] != "rejected":
+            if rec["kind"] == "amount" and rec["basis"] == "unverified":
+                continue  # retain the review without treating a partial reading as evidence
             rec["category"] = "human_reviewed"
         elif r["decision"] == "rejected":
             rec["category"], rec["reason"] = "rejected", "rejected by a reviewer"
