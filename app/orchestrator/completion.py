@@ -5,14 +5,13 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from app import guidance
 from app.evidence import build_records, list_evidence_reviews, sourced_intel
 from app.runtime import get_runtime
 
 # Match a stand-alone speech act, including polite and regional variants.
 # Stopping a payment, recording, or explanation is not withdrawal of contact.
 _CONTACT = r"(?:calls?|messages?|texts?|e?mails?|contact|communication|replies)"
-_ADDRESS = r"(?:me|us|this (?:number|chat|phone))"
+_ADDRESS = r"(?:me|us|(?:this|my|our) (?:number|chat|phone|line|desk|office|address))"
 _CONVERSATION = r"(?:conversation|chat|investigation|enquiry|inquiry|call|discussion|session)"
 _PROCESS = rf"(?:(?:this|the|our|my) )?(?:{_CONVERSATION}|{_CONTACT}|data|request|complaint|case)"
 # Hindi and mixed-script turns put the object before the command. Keep a
@@ -23,6 +22,39 @@ _IMPERATIVE = r"(?:karo|kar[ei](?:ye|in|n)?|kijiye|kar (?:do|dein|dijiye)|कर
 _END = (rf"(?:(?:band|khata?m|samaa?pt|end|stop|close|cut|बंद|खत्?म|समाप्त) {_IMPERATIVE}"
         r"|(?:kaa?t|rakh) sakte (?:hain|ho)|(?:rok|kaa?t|rakh) ?(?:o|do|dein|dijiye|iye)"
         r"|(?:रोक|काट|रख) ?(?:दो|दें|दीजिए|ो|िए))")
+# In a no-contact request, the recipient can precede or follow a time modifier.
+# Match both scripts with the same grammar, keeping the negation next to the verb.
+_RECIPIENT = (r"(?:mujhe|mujhse|h[au]me(?:in)?|humse|(?:is|mere|hamare) number (?:pe|par)|is chat (?:me|mein)"
+              r"|मुझे|मुझसे|हमें|हमे|हमसे|(?:इस|मेरे|हमारे) नंबर पर|इस चैट में)")
+_WHEN = r"(?:ab(?:hi)?|aur|phir|fir|dobara|dubara|kabhi|koi|aage|फिर|दोबारा|दुबारा|कभी|आगे|अब|अभी|और|कोई)"
+_NEVER = r"(?:mat|na|मत|न|नहीं|nahi?n?)"
+_DO = rf"(?:{_IMPERATIVE}|karna|karni?|करना|करनी)"
+_PHONE = r"(?:phone|fon|call|फ़?ोन|कॉल)"
+_TALK = r"(?:baat(?:cheet)?|chat|discussion|conversation|बात(?:चीत)?|चैट|चर्चा)"
+_WRITING = r"(?:messages?|texts?|msg|reply|sandesh|मैसेज|संदेश|जवाब)"
+_KEEP = r"(?:rakh(?:na|o|iye)|रख(?:ना|ो|िए|ें))"
+_NO_CONTACT = re.compile(
+    rf"(?:{_WHEN} ){{0,3}}(?:{_RECIPIENT} )?(?:{_WHEN} ){{0,3}}(?:"
+    rf"(?:{_PHONE}|{_TALK}|{_WRITING}|contact|संपर्क|continue) {_NEVER} (?:{_DO}|chahiye|चाहिए)"
+    rf"|{_PHONE} {_NEVER} (?:laga(?:na|o|iye)|लगाना|लगाएं|लगाइए)"
+    rf"|(?:contact|संपर्क) {_NEVER} {_KEEP}"
+    rf"|{_WRITING} {_NEVER} (?:bhej(?:na|o|iye|ein)|भेज(?:ना|ो|ें|िए))"
+    rf"|{_NEVER} (?:likh(?:na|o|iye)|लिख(?:ना|ो|ें|िए)))"
+)
+# Keep declarations in first person or the inclusive "let's". Past actions,
+# third-party accounts and unrelated objects (e.g. a bank account) do not match.
+_SELF = r"(?:(?:main?|मैं|hum|हम) )?"
+_HERE = r"(?:(?:yahi?n?|यहीं|ab(?:hi)?|अब|अभी) )?"
+_CLOSE = r"(?:khata?m|band|samaa?pt|खत्?म|बंद|समाप्त)"
+_FIRST_PERSON = r"(?:(?:ta|ti) (?:hu|hun|hoon)|(?:ता|ती) (?:हूँ|हूं))"
+_PRESENT = rf"(?: (?:rah[ai]|rh[ai]|रहा|रही) (?:hu|hun|hoon|हूँ|हूं)|{_FIRST_PERSON})"
+_DECLARED_END = re.compile(
+    rf"{_SELF}{_HERE}(?:"
+    rf"{_PHONE} (?:rakh|kaa?t|रख|काट){_PRESENT}"
+    rf"|{_TALK} {_HERE}(?:{_CLOSE} (?:kar|कर)|rok|रोक)(?:{_PRESENT}|te hain|ते हैं)"
+    rf"|{_TALK} {_HERE}(?:{_CLOSE}(?: hai| है)?|nahi?n? hogi|नहीं होगी)"
+    rf"|(?:rok|रोक) (?:do|dijiye|dein|दो|दीजिए|दें) {_TALK})"
+)
 _PROCESS_STOP = re.compile(
     rf"(?:(?:yeh?|is|meri|hamari|yahin?|यहीं|aage ki|यह|इस|मेरी|हमारी) )?{_OBJECT}(?: ko| को)? "
     rf"(?:(?:ab(?:hi)?|yahi?n?|bhi|aage|अब|अभी|यहीं|भी|आगे) ){{0,2}}"
@@ -45,39 +77,35 @@ _STOP = re.compile(
     rf"|i (?:want|need) {_PROCESS} (?:closed|ended|stopped)"
     r"|i(?:'m| am) (?:withdrawing|revoking) (?:my )?(?:permission|consent)"
     r"|leave (?:me|us) alone"
-    rf"|(?:do not|don'?t|never) (?:reply|message|text|contact|call|write|reach out)(?: (?:to )?{_ADDRESS})?"
-    rf"|no (?:more|further) {_CONTACT}|(?:i )?(?:withdraw|revoke) (?:my )?(?:permission|consent)"
+    rf"|(?:do not|don'?t|never) (?:reply|message|text|email|contact|call|write|reach out)(?: (?:to )?{_ADDRESS})?"
+    rf"|no (?:more|further) {_CONTACT}(?: or {_CONTACT})?"
+    r"|(?:i )?(?:withdraw|revoke) (?:my )?(?:permission|consent)"
     rf"(?: (?:for|to) (?:further )?{_CONTACT})?"
     rf"|i (?:do not|don'?t|no longer) (?:want|wish) to (?:continue|talk|chat|speak)(?: (?:the|this) {_CONVERSATION})?"
     r"|(?:aaj ki |yeh? )?(?:conversation |baat(?:cheet)? |chat |call )?(?:khata?m|band) (?:karo|kar do|kijiye|kariye)"
     r"|bas (?:karo|kijiye|kar do)|(?:call|phone|fon) (?:kaa?t|rakh)(?: do|o| dijiye)"
-    r"|(?:(?:mujhe|mujhse|h[au]me(?:in)?|humse|is number (?:pe|par)) )?"
-    r"(?:(?:ab|abhi|aur|phir|dobara|kabhi) ){0,3}(?:message|msg|reply|call|baat|phone)"
-    r" (?:mat (?:karna|karo|kijiye|bhejna|bhejo)|nahi?n? (?:chahiye|karni?|karna))"
-    r"|(?:aur )?(?:baat|continue|chat) nahi?n? (?:karna|karni)|rehne do"
+    r"|rehne do"
     r"|(?:बात(?:चीत)? |मैसेज |चैट |कॉल |फोन )?(?:यहीं )?(?:बंद|खत्म|समाप्त) (?:करो|कर दें|कीजिए|कर दीजिए)"
-    r"|(?:कॉल|फोन) (?:काट|रख) (?:दो|दीजिए)|बस करो|बात नहीं करनी"
-    r"|(?:(?:मुझे|मुझसे|हमें|हमे|हमसे) )?(?:मैसेज|बात|कॉल|फोन|संदेश) मत (?:करना|करो|कीजिए|भेजो)"
+    r"|(?:कॉल|फोन) (?:काट|रख) (?:दो|दीजिए)|बस करो"
     r"|(?:i am|i'm|im) (?:hanging up|ending (?:this|the) (?:call|chat|conversation)|leaving (?:this|the) chat)"
-    r"|(?:main|mai) (?:ab )?(?:(?:phone|call|fon) (?:rakh|kaat)|(?:chat|baat) (?:band|khatam) kar)"
-    r" (?:rah[ai]|rh[ai]) (?:hu|hun|hoon)"
-    r"|मैं (?:अब )?(?:(?:फोन|फ़ोन|कॉल) (?:रख|काट)|(?:चैट|बातचीत|बात) (?:बंद|खत्म|समाप्त) कर)"
-    r" (?:रहा|रही) (?:हूँ|हूं)"
-    r"|(?:यह |इस )?(?:बातचीत|बात|कॉल|चैट) (?:अब |यहीं )?(?:खत्म|समाप्त|बंद) (?:कर दें|कर दीजिए|कीजिए|करो)"
-    r"|(?:(?:मुझे|मुझसे|हमें|हमे|हमसे) )?(?:(?:फिर|दोबारा|कभी|आगे|अब|और|कोई) ){0,3}(?:संपर्क|कॉल|फोन|मैसेज|संदेश|बात) "
-    r"(?:मत|न|नहीं) (?:करें|करना|कीजिए|करिए|भेजें|भेजिए|भेजना|चाहिए)"
-    r"|(?:(?:mujhe|mujhse|h[au]me(?:in)?|humse) )?(?:phir |dobara )?(?:contact|call|message|msg) (?:mat|na) (?:karein|karna|karo))"
+    r"|(?:i|we) (?:won't|will not) (?:be continuing|continue)(?: (?:this|the) (?:call|chat|conversation))?)"
     r"(?: again| back| any ?more| further| here)?"
 )
+_SIGN_OFF = re.compile(r"(?:i(?:'ll| will)|let me) say (?:good ?bye|farewell)(?: here)?")
+_FAREWELL = re.compile(
+    rf"(?:bye(?: bye)?|good ?bye|alvida|tata|अलविदा|{_SIGN_OFF.pattern}"
+    rf"|{_SELF}{_HERE}(?:(?:aap ?se|आपसे) )?(?:vidaa?|विदा)(?: (?:le|ले){_FIRST_PERSON})?)"
+    r"(?: for (?:now|today))?")
 _BYE = re.compile(
-    r"(?:bye(?: bye)?|good ?bye|alvida|tata|alright bye|(?:that(?:'s| is)|thats) (?:enough|all(?: i needed)?)"
-    r"|i(?:'m| am|m) done(?: here)?|ho gaya (?:thanks?|thank you)|bas itna hi|अलविदा|बस इतना ही)"
+    r"(?:(?:that(?:'s| is)|thats) (?:enough|all(?: i needed)?)"
+    r"|i(?:'m| am|m) done(?: here)?|ho gaya (?:thanks?|thank you)|bas itna hi|बस इतना ही)"
     r"(?: for (?:now|today))?")
 _PREFIX = re.compile(r"^(?:(?:actually|just|never mind|rehne do|meri taraf se|मेरी ओर से|"
                      r"ok(?:ay)?|all ?right|oh|kindly|please|pls|thanks?|thank you|can you|could you|"
-                     r"let'?s|chalo|ab(?:hi)?(?: ke liye)?|aage(?! ki )|dobara|phir|aur|aap|फिर|दोबारा|"
-                     r"yaar|theek hai|ji|बस(?= (?!करो|इतना))|अब|अभी|कृपया|bas(?= (?!itna|kar|kijiye))) +)+")
-_SUFFIX = re.compile(r"(?: (?:please|now|thanks?|thank you|busy now|for now|take care|sir|ji|ab|धन्यवाद|dhanyavaad))+$")
+                     r"let'?s|chalo|chaliye|achha|(?:ab(?:hi)?|aaj)(?: ke liye)?|aage(?! ki )|dobara|phir|"
+                     r"aur|aap|फिर|दोबारा|yaar|theek hai|ji|अच्छा|जी|आप|चलिए|(?:अभी|आज) के लिए|"
+                     r"बस(?= (?!करो|इतना))|अब|अभी|कृपया|bas(?= (?!itna|kar|kijiye))) +)+")
+_SUFFIX = re.compile(r"(?: (?:please|now|thanks?|thank you|busy now|for now|take care|sir|ji|जी|ab|धन्यवाद|dhanyavaad))+$")
 _RESOLVED = re.compile(r"(?:(?:ok|thanks?|thank you|great)[ ,]+)*(?:that (?:helped|answers my question|solved it)"
                        r"|(?:problem|issue) resolved|all clear|understood|samajh gaya|ho gaya)")
 _FINAL_DETAILS = re.compile(r"\b(?:no (?:other|more|further) (?:details|information)(?: (?:are )?needed)?"
@@ -92,35 +120,60 @@ def _clean(text: str) -> str:
 
 _REPORTED = re.compile(
     r"\b(?:if|when|unless|said|says?|told|wrote|suppose|example|asked|quoted|forwarded|reply with|type|press"
-    r"|bola|boli|kaha|likha|agar|toh|warna)\b|कहा|बोला|लिखा|अगर|यदि|वरना")
+    r"|saying|quoting|means|whether|reads|bola|boli|kaha|likha|agar|toh|warna)\b|कहा|बोला|लिखा|अगर|यदि|वरना")
 _CLAUSE = re.compile(r",|\b(?:but|and)\b")
-_COURTESY = re.compile(r"(?:thank(?:s| you)|please|take care|dhanyavaad|धन्यवाद)[ .!,]*")
+_COURTESY = re.compile(r"(?:thank(?:s| you)|please|take care|good night|शुभ रात्रि|dhanyavaad|धन्यवाद)[ .!,]*")
+
+
+# Preserve quotations across newlines and apostrophes inside contractions.
+_QUOTED = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»'
+                     r"|(?<!\w)[‘'](?:[^’']|[’'](?=\w))*[’'](?!\w)")
+_CONTINUATION = re.compile(
+    r"^(?:but|before|can|could|would|what|how|why|where|is|tell|please|do|don't|wait|"
+    r"who|should|may|are|will|did|does|have|which|was|were|kya|lekin|क्या|लेकिन|बताओ|मत)(?: |$)"
+)
 
 
 def termination(text: str) -> str:
     """Recognise withdrawal of contact or processing, not quoted or conditional examples."""
     # Mask *before* splitting: punctuation inside a quote cannot create a command.
-    line = guidance._QUOTED.sub(" [quote] ", unicodedata.normalize("NFKC", text)).casefold().replace("’", "'")
+    line = _QUOTED.sub(" [quote] ", unicodedata.normalize("NFKC", text)).casefold().replace("’", "'")
+    line = re.sub(r"([:,]) *\n+", r"\1 ", line)
     sentences = [s.strip() for s in re.split(r"[.!?।;\n]+", line) if s.strip()]
     while sentences and _COURTESY.fullmatch(sentences[-1]):
         sentences.pop()
     if not sentences:
         return ""
-    last = sentences[-1]
-    if _REPORTED.search(last):
+    # A trailing farewell does not restore permission to reply.
+    result = _sentence_ending(sentences[-1])
+    if result == "goodbye" and len(sentences) > 1 and _sentence_ending(sentences[-2]) == "sender_stop":
+        return "sender_stop"
+    return result
+
+
+def _sentence_ending(last: str) -> str:
+    # A speaker can contrast a quoted instruction with their own request.
+    # Limit that reset to an explicit contrast immediately after the quote.
+    last = re.split(r"\[quote\]\s*,?\s+(?:but|lekin|लेकिन)\s+", last)[-1]
+    if _REPORTED.search(_SIGN_OFF.sub(" ", last)):
         return ""
     clauses = _CLAUSE.split(last)
+    continued = _CONTINUATION.match(clauses[-1].strip())
     result = ""
-    for part in (last, *clauses):
+    parts = [last, *clauses] if len(clauses) > 1 else [last]
+    for index, part in enumerate(parts):
+        final = index in (0, len(parts) - 1)
         phrase = " ".join(part.replace(",", " ").split())
         stripped = _PREFIX.sub("", phrase)
-        for core in (stripped, _SUFFIX.sub("", stripped)):
-            if _STOP.fullmatch(core) or _PROCESS_STOP.fullmatch(core):
+        for core in dict.fromkeys((stripped, _SUFFIX.sub("", stripped))):
+            if any(rule.fullmatch(core) for rule in (_STOP, _PROCESS_STOP, _NO_CONTACT, _DECLARED_END)):
                 # A bare interjection can interrupt an explanation or payment.
-                if core in {"stop", "end", "close", "finish", "rehne do"} and part != last and part != clauses[-1]:
+                if core in {"stop", "end", "close", "finish", "rehne do"} and not final:
                     continue
                 return "sender_stop"
-            if _BYE.fullmatch(core) and part in (last, clauses[-1]):
+            # A clear sign-off may introduce an explanation for leaving.
+            # Ambiguous phrases like "I'm done" must end the sentence.
+            if (_BYE.fullmatch(core) and final) or (_FAREWELL.fullmatch(core) and (final or not continued)):
                 result = "goodbye"
     return result
 

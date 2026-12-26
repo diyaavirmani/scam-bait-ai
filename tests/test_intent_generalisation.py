@@ -190,3 +190,18 @@ def test_disclosing_a_secret_can_cause_harm_without_a_payment():
     assert signal.intent == Intent.RECOVERY and signal.transaction == "possible_harm"
     assert interpret("I never shared my password with anyone.").intent != Intent.RECOVERY
     assert interpret("We sent an ID card to the office.").intent != Intent.RECOVERY
+
+
+@pytest.mark.parametrize("demand, report", [
+    ("अभी मेरे खाते में रकम भेजिए।", "उसने मुझसे कहा कि मेरे खाते में रकम भेजिए।"),
+    ("Mujhe abhi payment bhej do.", "Kisi ne kaha mujhe abhi payment bhej do."),
+    ("I can get your money back. Pay the fee now.", "The seller wants her to pay a fee for a refund."),
+])
+def test_recipient_of_instruction_distinguishes_speaker_from_reporter(demand, report):
+    assert not interpret(demand).kind
+    assert interpret(report).kind == "help"
+
+
+def test_ordinary_scheduling_and_support_offers_are_not_requests_for_protection():
+    assert not interpret("Let me know if you have time for a meeting tomorrow.").kind
+    assert not interpret("How can I help with your order?", "Your payment has arrived.").kind

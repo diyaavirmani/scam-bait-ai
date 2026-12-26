@@ -100,6 +100,10 @@ def extract(text: str) -> list[IntelCandidate]:
 
     # 1. Token pass: URLs, APKs, UPI, email, IFSC, crypto wallets.
     for raw in text.split():
+        # Short words without an address separator cannot be any token type below.
+        # Amounts, names and spoken numbers are still parsed from the original text.
+        if len(raw) < 11 and raw.isascii() and "." not in raw and "@" not in raw and ":" not in raw:
+            continue
         tok = _clean_token(raw)
         if len(tok) < 3 or len(tok) > 500:
             continue

@@ -104,7 +104,7 @@ export function Layout({ children, path, navigate, systemStatus, connected, bann
 }
 
 const STATUS_TONE: Record<SystemStatus, string> = {
-  Checking: 'text-slate-200', Unknown: 'text-slate-200', Operational: 'text-teal-300',
+  'Local demo': 'text-teal-300', Checking: 'text-slate-200', Unknown: 'text-slate-200', Operational: 'text-teal-300',
   Degraded: 'text-amber-300', Offline: 'text-rose-300',
 };
 

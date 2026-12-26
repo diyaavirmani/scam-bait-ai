@@ -28,7 +28,7 @@ export function Assessment({ data }: { data: Snapshot }) {
       <h2 className="pg-overline">Current assessment</h2>
       <span role="status" className={'pg-tag ' + tone}>{label}</span>
     </div>
-    {data.provider === 'simulated' && <p className="pg-copy mt-2">Model estimates are simulated. Local checks are active.</p>}
+    {data.provider === 'simulated' && <p className="pg-copy mt-2">Local checks are active. No live AI providers are connected.</p>}
     {decision.explanation && <p className="pg-copy mt-2">{decision.explanation}</p>}
     <dl className="pg-facts">
       <dt>Interaction</dt><dd>{words(c.interaction_type)}</dd>

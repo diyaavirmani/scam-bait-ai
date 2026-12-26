@@ -194,6 +194,7 @@ export interface Snapshot {
   scammer_times: string[];
 }
 export interface Health {
+  offline_demo?: boolean;
   providers?: import('./health').Providers;
   channels?: { telegram: boolean; voice: boolean; sms?: boolean };
   channel_status?: Partial<Record<'telegram' | 'voice' | 'sms', {

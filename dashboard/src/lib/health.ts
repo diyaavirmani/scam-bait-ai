@@ -1,6 +1,6 @@
 import type { Health } from './types';
 
-export type SystemStatus = 'Checking' | 'Operational' | 'Degraded' | 'Offline' | 'Unknown';
+export type SystemStatus = 'Checking' | 'Local demo' | 'Operational' | 'Degraded' | 'Offline' | 'Unknown';
 export type ProviderState = 'not_checked' | 'not_configured' | 'healthy' | 'unavailable' | 'stale';
 export interface Provider {
   state: ProviderState;
@@ -16,6 +16,9 @@ export interface Providers { openai: Provider; cerebras: Provider; }
 
 export function aggregateHealth(health: Health, connected: boolean): SystemStatus {
   if (health.checks.database === false) return 'Offline';
+  if (health.offline_demo) {
+    return connected && health.status === 'ok' && health.checks.database ? 'Local demo' : 'Degraded';
+  }
   const { cerebras, openai } = health.providers || {};
   if (!connected || Object.values(health.channel_status || {}).some(c => c?.state === 'degraded')
       || [cerebras, openai].some(p => p?.state === 'unavailable' || p?.state === 'not_configured')

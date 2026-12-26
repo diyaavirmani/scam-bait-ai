@@ -163,3 +163,15 @@ test('BUG-13 and BUG-15 status, event history and intel remain readable on narro
     assert.ok(await fits(),page+' should fit');
   }
 });
+
+test('An isolated demo expects disabled models but still detects losing its stream', async t => {
+  const health = { ...healthy(), offline_demo: true };
+  health.providers.cerebras.state = health.providers.openai.state = 'not_configured';
+  health.checks.models.ok = false;
+  const p = await open(t, '/system', { health });
+  await visible(p, 'System Local demo');
+  await p.evaluate(() => window.stream.onerror());
+  await visible(p, 'System Degraded');
+  await p.evaluate(() => window.stream.onopen());
+  await visible(p, 'System Local demo');
+});
