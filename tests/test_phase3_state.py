@@ -120,3 +120,38 @@ async def test_courteous_stop_requests_close(v3, message):
     cid = await new_case(runtime, "api", "api:stop")
     reply = await orch.handle_message(cid, "api", message)
     assert reply.closed and not sc.calls["persona"]
+
+
+@pytest.mark.parametrize("opening", ["scam", "not_scam"])
+async def test_wrap_up_is_visible_while_generating_then_closes_once(v3, opening):
+    from dataclasses import replace
+    runtime, sc = v3
+    runtime.settings = replace(runtime.settings, max_turns=2)
+    sc.opening = opening
+    cid = await new_case(runtime, "api", "api:closing")
+    await orch.handle_message(cid, "api", "Please explain the charges.")
+    sc.gates["persona"] = asyncio.Event()
+    task = asyncio.create_task(orch.handle_message(cid, "api", "I can explain those charges now."))
+    await until(lambda: sc.calls["persona"] == 2)
+    try:
+        row = await runtime.store.get_case(cid)
+        assert row["conversation_mode"] == "wrap_up" and row["status"] != "closed"
+        assert (await runtime.store.list_transitions(cid))[-1]["reason_code"] == "turn_limit"
+    finally:
+        sc.gates["persona"].set()
+        reply = await task
+    await drain()
+    assert reply.closed and reply.mode == "wrap_up"
+    assert [r["to_value"] for r in await runtime.store.list_transitions(cid)
+            if r["dimension"] == "mode"][-2:] == ["wrap_up", "closed"]
+    assert len(sc.reports) == 1
+
+
+async def test_observation_at_limit_stays_silent(v3):
+    from dataclasses import replace
+    runtime, sc = v3
+    runtime.settings = replace(runtime.settings, max_turns=2)
+    cid = await new_case(runtime, "api", "api:menu")
+    await orch.handle_message(cid, "api", MENU)
+    reply = await orch.handle_message(cid, "api", MENU)
+    assert reply.closed and not reply.text and sc.calls["persona"] == 0

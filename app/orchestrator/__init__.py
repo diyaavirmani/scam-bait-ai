@@ -812,6 +812,14 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
         return (list(mem["history"]), list(mem["key_facts"]), language, mode, _missing(st))
 
     if decision.complete:
+        if st.snap.mode == "automated_observation":
+            return await _end_text(st, decision)
+        # Keep the dashboard and session in sync while the final reply is pending.
+        if st.snap.mode != "wrap_up":
+            await _apply(st, Plan(changes=[Change("mode", "wrap_up", decision.reason, "preparing final reply")]),
+                         "orchestrator", reconcile=False)
+        if st.closed or st.termination_pending or assistance_pending(st.case_id):
+            return await _suppress_reply(st)
         mode = "wrap_up"
     else:
         if st.snap.fraud == "suspected" and _NOTICE_CLARIFICATION.fullmatch(latest):
