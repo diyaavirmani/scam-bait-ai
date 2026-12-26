@@ -111,7 +111,7 @@ _SENT = re.compile(
     r".{0,18}(?:bhej di|de di|kar di|kr di|bhar di|transfer ki|pay ki)"
     r"|(?:मैंने|हमने|पापा ने|माँ ने).{0,28}(?:पैसे|रुपए|रकम|भुगतान|₹|\d).{0,18}(?:भेज दि|दे दि|कर दि|चुका दि|भर दि)")
 _DISCLOSURE = re.compile(
-    r"\b(?:i|we|she|he|mum|mom|dad|my \w+) (?:already |just |have |has )?(?:gave|sent|uploaded|shared|revealed) "
+    r"\b(?:i|we|she|he|mum|mom|dad|my \w+) (?:already |just |have |has |(?:was |got )?(?:tricked|fooled|duped) and )?(?:gave|sent|uploaded|shared|revealed) "
     r"[^.!?]{0,35}\b(?:otp|code|pin|password|id|identity document|passcode|passport)\b"
     r"|\b(?:my|our) (?:account|phone|device|app|email|card).{0,22}(?:locked me out|taken over|posting|sending)"
     r"|\b(?:i(?:'m| am)? |now )?locked out (?:of (?:my|our)|now)|\b(?:pin|identity|password|card) theft\b"

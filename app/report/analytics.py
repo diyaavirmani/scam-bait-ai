@@ -1,73 +1,119 @@
 """Deterministic case facts. Monetary expressions are sender claims, never verified transactions.
 
 A mention keeps its source even when another mention has the same amount. A correction can
-supersede the interpretation or the amount. Neither a sum nor an inferred loss is computed.
+supersede the interpretation or the amount. Summaries keep claims separate by role and currency.
 """
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from app.checklist import evaluate
 from app.evidence import SUPPORTED, is_suspect_case
-from app.extraction.money import amount_corrections, amounts, normalise_amount
+from app.extraction.money import amount_corrections, amounts, normalise_amount, retracted_amount
 from app.guidance import _QUOTED
 
-_BOUNDARY = re.compile(r"[,;.!?।\n]|\b(?:and|then|while|but|aur|lekin)\b|लेकिन|और", re.I)
-_FAILURE = re.compile(r"\b(?:fail(?:ed|ure)?|declined|reversed|cancelled|did(?:n't| not) go through)\b|विफल|फेल|असफल")
+_BOUNDARY = re.compile(r"[,;.!?।\n]|\b(?:and|plus|then|while|but|aur|lekin)\b|लेकिन|और", re.I)
+# Keep identifiers out of the cue vocabulary and preserve the character offsets.
+_ADDRESS = re.compile(r"https?://\S*[^\s.,;!।]|[\w.-]{1,100}@[\w.-]*\w", re.I)
+_JOIN = re.compile(r"\b(?:and|plus|aur|in addition to)\b|और|\+", re.I)
+_PLUS = re.compile(r"\s*(?:plus|in addition to|\+)\s*", re.I)
+_FAILURE = re.compile(
+    r"\b(?:fail(?:ed|ure)?|declined?|reject(?:ed)?|reversed|cancell?ed|did(?:n't| not) go through|"
+    r"timed? out|asafal|radd (?:hua|ho)|bank ne block|mana aa gaya|poora nahi hua)\b|विफल|फेल|असफल|रद्द")
 _NEGATION = re.compile(r"\b(?:not|never|no (?:money|payment|need)|\w+n't|nahi[n]?|nhi)\b|नहीं")
-_ATTEMPT = re.compile(r"\b(?:attempt(?:ed)?|tried|trying|koshish|pending|initiated)\b|कोशिश|प्रयास|लंबित")
+_ATTEMPT = re.compile(r"\b(?:attempt(?:ed)?|tried|trying|koshish|pending|initiated|bhejne (?:laga|chala))\b|कोशिश|प्रयास|लंबित")
 _PAID = re.compile(
-    r"\b(?:i|we|my \w+) (?:(?:have|has|had|just|already|also|actually) ){0,3}(?:paid|sent|wired|transferred|deposited)\b"
+    r"\b(?:i|we|he|she|they|my \w+) (?:(?:have|has|had|just|already|also|actually|finally) ){0,3}"
+    r"(?:paid|sent|wired|transferred|deposited|gave)\b"
     r"|\b(?:debited|deducted) from (?:my|our)\b|\b(?:my|our) account was debited\b"
+    r"|\b(?:the debit was|actual deduction|settled charges?|debit statement|had me pay|took)\b"
     r"|\b(?:maine|mene|humne|papa ne|mummy ne).{0,50}(?:bhej di|de di|kar di|kr di|bhar di|transfer ki|pay ki)"
-    r"|(?:मैंने|हमने|पापा ने|माँ ने).{0,50}(?:भेज दि|दे दि|कर दि|चुका दि|भर दि)|(?:मेरे|पैसे).{0,30}कट गए")
+    r"|\b(?:bhej(?:a|e|i| chuk[ai])|chala gaya|kat gaye|transfer hua|diye the|ko (?:diya|gaye))\b"
+    r"|(?:मैंने|हमने|पापा ने|माँ ने).{0,50}(?:भेज दि|दे दि|कर दि|चुका दि|भर दि)"
+    r"|भेजे थे|भेज दिए|(?:कट|चले|ही) गए")
 _DOUBT = re.compile(r"\b(?:if|whether|maybe|might|may|perhaps|unsure|uncertain|not sure|said|says|quoted|forwarded|"
                     r"should i|can i|i will|i'll|will i|i would|i need to|shayad|agar)\b|शायद|अगर|यदि")
 _CUES = {
     "balance": r"\bbalance\b|बैलेंस|शेष राशि",
-    "return": r"\b(?:returns?|profit|refund|earn|yield|interest)\b|मुनाफा|रिटर्न",
-    "reward": r"\b(?:prize|reward|won|win|lottery|salary|cashback|bonus|jackpot|receive|pay you|send you)\b|इनाम|वेतन",
-    "requested": r"\b(?:pay(?! you)|send(?! you)|transfer|deposit|fees?|fine|charge|invest|demanded|"
-                 r"ask(?:ed|ing)? (?:me )?for|bhejo|jama)\b|भेजें|भेजो|भेजने के लिए कहा|जमा करें|शुल्क|भुगतान करें|मांग",
+    "return": r"\b(?:returns?|profit|refund|yield|interest)\b|रिटर्न",
+    "reward": r"\b(?:prize|reward|won|win|lottery|salary|cashback|bonus|jackpot|receive|pay you|send you|"
+              r"earns?|voucher|dividend|incentive|you keep|mil(?:ega|enge|egi)|dene ka vaada|jeetne)\b"
+              r"|इनाम|वेतन|मिलेग|मिलेंगे|मिलने का वादा|कूपन|मुनाफा|कैशबैक",
+    "requested": r"\b(?:pay(?! you)|send(?! you)|transfer|deposit|fees?|fine|charges?|invest|demand(?:ed)?|"
+                 r"ask(?:ed|ing)? (?:me )?for|wants|request(?:ed)?|can you cover|settle|settlement|your share|"
+                 r"reserve|remittance|stamp duty|bhejo|bhejna|jama|maa?ng\w*|daal(?: do|na)|approve kar\w*|"
+                 r"chahiye|lagega)\b|भेजें|भेजो|भेजना|भेजने के लिए कहा|जमा (?:कर|कीजिए)|शुल्क|भुगतान करें|"
+                 r"मा[ंँ]ग|भर दें|खर्च",
+    "quoted": r"\b(?:estimate|price|costs?|rate list|quoted?|taxes included|daam|likha tha|printed)\b"
+              r"|दाम|कीमत|लिखा|लिखे|छपा|(?:नई|पुरानी) दर|दर है",
 }
 _CUE = re.compile("|".join(f"(?P<{name}>{pattern})" for name, pattern in _CUES.items()))
 _MONEY = re.compile(r"\b(?:payment|transaction|transfer\w*|pay|paid|money|funds|deposit|fees?|paise|rupees)\b"
                     r"|भुगतान|ट्रांजैक्शन|पैस|रुपये")
+_RESTATE = re.compile(
+    r"(?:^|,)\s*(?:yes|yeah|right|correct|that['’]s still|to be clear|again|haan|dobara|ji)\b|^\s*(?:जी|हाँ|आपने ठीक सुना)"
+    r"|\b(?:same amount|same payment|ek hi|statement me bhi)\b", re.I)
+_SENT = re.compile(r"\b(?:app|bank|statement) (?:says|shows|confirms)\s*$", re.I)
+_TRANSFER = re.compile(r"\b(?:paid|sent|wired|transferred|deposited)\b", re.I)
+_PRICE = re.compile(r"\b(?:quoted?|estimate|price|costs?|rates?)\b|दाम|दर", re.I)
 
 
 def _role(before: str, after: str, quoted: bool) -> str:
-    """Use local words on either side of one whole expression. Default to no attribution."""
+    """Classify one whole expression within its local clause."""
     left, right = _BOUNDARY.split(before)[-1], _BOUNDARY.split(after, 1)[0]
-    text = (left + " " + right).casefold().replace("’", "'")
+    if not left.strip() and before.rstrip().endswith(","):
+        prefix = _BOUNDARY.split(before.rstrip()[:-1])[-1]
+        if re.search(r"\bsettled (?:charges?|payments?)\b", prefix, re.I):
+            left = prefix
+    # A service that never arrived is distinct from a payment explicitly denied.
+    right = re.split(r"\bfor .{1,45}\b(?:that|which)\b", right, maxsplit=1, flags=re.I)[0]
+    text = " ".join((left + " " + right).casefold().replace("’", "'").split())
+    if quoted:
+        return "unverified" if _PAID.search(text) else "quoted"
+    if (_SENT.search(left) and _TRANSFER.match(right.strip()) and not after.rstrip().endswith("?")
+            and not (_FAILURE.search(text) or _NEGATION.search(text) or _ATTEMPT.search(text))):
+        return "reported_paid"
     uncertain = _DOUBT.search(text) or after.startswith("?")
     if _FAILURE.search(text) and not uncertain:
-        if re.search(r"\b(?:not|never|didn't) fail", text):
+        if re.search(r"\b(?:not|never|didn't) (?:fail|decline|reject|cancel)", text):
             return "unverified"
         return "failed"
     if _NEGATION.search(text) and not uncertain:
         return "negated"
     if _ATTEMPT.search(text) and not uncertain:
         return "attempted"
-    if _PAID.search(text):
-        if quoted or uncertain or re.search(r"\b(?:to )?you\b", text):
+    if _PAID.search(text) or (_TRANSFER.fullmatch(left.strip()) and
+                              re.search(r"\b(?:i|we)\b[^.!?।]*\band\s+\w+\s*$", before, re.I)):
+        if uncertain or re.search(r"\b(?:to )?you\b", text):
             return "unverified"
         return "reported_paid"
     if uncertain and not re.search(r"\b(?:asked|told|says|said|forwarded|quoted)\b", text):
-        return "unverified"
+        # A conditional instruction or offer can still name its price.
+        if _DOUBT.search(left.casefold()) or not right.strip().casefold().startswith("if "):
+            return "unverified"
     cues = list(_CUE.finditer(left.casefold()))
     hint = cues[-1] if cues else _CUE.search(right.casefold())
+    if hint and hint.lastgroup == "quoted" and _PRICE.search(left) and not uncertain:
+        # Include a directly following payment instruction for the same price.
+        tail = re.split(r"[;.!?।\n]", after, maxsplit=1)[0]
+        if (not _NEGATION.search(tail.casefold())
+                and any(c.lastgroup == "requested" for c in _CUE.finditer(tail.casefold()))):
+            return "requested"
     return hint.lastgroup if hint else "unverified"
 
 
 def _mentions(message: dict) -> list[dict]:
     text, mid = message["text"], message["id"]
     found = list(amounts(text))
+    context = _ADDRESS.sub(lambda m: " " * len(m[0]), text)
     rows = []
     quotes = _QUOTED.finditer(text)
     quote = next(quotes, None)
+    prior_quoted = False
     for i, (value, (start, end)) in enumerate(found):
-        before = text[found[i - 1][1][1] if i else 0:start][-100:]
-        after = text[end:found[i + 1][1][0] if i + 1 < len(found) else None][:100]
+        before = context[found[i - 1][1][1] if i else 0:start][-100:]
+        after = context[end:found[i + 1][1][0] if i + 1 < len(found) else None][:100]
         while quote and quote.end() <= start:
             quote = next(quotes, None)
         quoted = bool(quote and quote.start() <= start)
@@ -75,6 +121,19 @@ def _mentions(message: dict) -> list[dict]:
         if role in ("reported_paid", "attempted") and _FAILURE.search(after.casefold()) and not (
                 _DOUBT.search(after.casefold()) or _NEGATION.search(after.casefold())):
             role = "failed"
+        if (i and not (quoted or prior_quoted) and _JOIN.search(before)
+                and not re.search(r"[;.!?।\n]", before) and not _DOUBT.search((before + after).casefold())):
+            # Carry a shared verb across adjacent amounts, never over a conflicting role.
+            previous = rows[-1]
+            if role == "unverified" and not after.startswith("?"):
+                role = previous["role"]
+            elif (previous["role"] == "unverified" and role == "requested"
+                  and re.fullmatch(r"(?:aur|और)(?:\s+(?:phir|फिर|par|pe|पर))*", before.strip(), re.I)
+                  and not _BOUNDARY.search(after.rstrip(" .!।"))):
+                previous["role"] = role
+        if not quoted and len(found) == 1 and retracted_amount(text):
+            role = "superseded"
+        prior_quoted = quoted
         rows.append({"value": value, "role": role, "message_id": mid, "span": [start, end]})
     if not found:
         # An explicit denial or failed payment can correct an earlier claim without repeating a sum.
@@ -115,13 +174,20 @@ def _financial(senders: list[dict], records: list[dict], active: list[dict], par
                 if value not in last_roles:
                     last_roles[value] = row["role"]
                 continue
+            if (value and row["role"] == "unverified" and _RESTATE.search(m["text"])
+                    and not _QUOTED.search(m["text"]) and "?" not in m["text"][:row["span"][1] + 1]
+                    and not _DOUBT.search(m["text"][:row["span"][1]].casefold())):
+                # Only an explicit restatement of one unambiguous claim inherits its role.
+                prior = {r["role"] for r in rows if r["value"] == value and r["role"] != "unverified"}
+                if len(prior) == 1:
+                    row["role"] = next(iter(prior))
             rec = by_value.get(value) or {}
             refs = []
             if value in changes:
                 old, changed = changes[value]
                 if mid == changed:
                     refs.append(changed)
-                    if row["role"] in ("unverified", "negated") and old in last_roles:
+                    if row["role"] == "unverified" and old in last_roles and last_roles[old] != "superseded":
                         row["role"] = last_roles[old]
             if row["role"] in ("failed", "negated"):
                 prior = [r for r in rows if r["role"] in ("reported_paid", "attempted")
@@ -141,6 +207,31 @@ def _financial(senders: list[dict], records: list[dict], active: list[dict], par
     return rows
 
 
+def _summaries(rows: list[dict], senders: list[dict]) -> dict:
+    """Group distinct claims. Add only an uninterrupted explicit sum in one sender turn."""
+    texts = {m["id"]: m["text"] for m in senders}
+    roles = {"requested": "requested", "reported_paid": "paid", "reward": "reward"}
+    groups = {}
+    for row in rows:
+        if row["value"] and row["role"] in roles:
+            code, value = row["value"].split()
+            key = roles[row["role"]], code
+            groups.setdefault(key, {}).setdefault(Decimal(value), row)
+
+    def number(d: Decimal) -> int | float:
+        return int(d) if d == int(d) else float(d)
+
+    unique, totals = {}, {}
+    for (role, code), amounts_by_value in groups.items():
+        unique.setdefault(role, {})[code] = [number(v) for v in amounts_by_value]
+        sources = list(amounts_by_value.values())
+        if all(a["message_id"] == b["message_id"] and
+               _PLUS.fullmatch(texts[a["message_id"]][a["span"][1]:b["span"][0]])
+               for a, b in zip(sources, sources[1:])):
+            totals.setdefault(role, {})[code] = number(sum(amounts_by_value))
+    return {"amounts_by_role": unique, "totals": totals}
+
+
 def analyse(case: dict, messages: list[dict], records: list[dict], participant: dict | None,
             checklist: dict, leads: list[dict]) -> dict:
     cid = case["id"]
@@ -155,7 +246,8 @@ def analyse(case: dict, messages: list[dict], records: list[dict], participant: 
               "rejected": sum(r["category"] == "rejected" for r in local),
               "unverified": sum(r["category"] == "unverified" for r in local)}
     history = [h for h in (participant or {}).get("history", []) if h.get("message_id") in mids]
-    return {"financial": _financial(senders, local, active, participant or {}), "evidence": status,
+    financial = _financial(senders, local, active, participant or {})
+    return {"financial": financial, **_summaries(financial, senders), "evidence": status,
             "related": leads if is_suspect_case(case) else [], "intent_history": history,
             "unresolved": [o["id"] for o in checklist["objectives"] if o["status"] in ("pending", "needs_review")]}
 
