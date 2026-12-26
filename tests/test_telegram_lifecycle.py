@@ -409,3 +409,18 @@ async def test_interrupted_stop_receipt_does_not_close_a_later_session(v3, webho
     assert (await webhook(2, "/stop")).status_code == 200
     assert (await rt.store.current_case("telegram", "tg:42"))["id"] == current["id"]
     assert sc.calls["report"] == 1
+
+
+def test_contended_chat_lock_is_local_to_application_loop():
+    async def contend():
+        chat = telegram._chat_for("same-chat")
+        assert chat is telegram._chat_for("same-chat")
+        async with chat.lock:
+            waiting = asyncio.create_task(chat.lock.acquire())
+            await asyncio.sleep(0)
+        await waiting
+        chat.lock.release()
+        return chat
+
+    retained = asyncio.run(contend())
+    assert asyncio.run(contend()) is not retained

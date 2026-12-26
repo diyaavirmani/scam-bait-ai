@@ -31,7 +31,7 @@ MEDIA = frozenset("animation audio contact document location photo poll sticker 
 
 _api: Optional[TelegramAPI] = None
 _tasks: set[asyncio.Task] = set()
-_receipts: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+_receipts: weakref.WeakValueDictionary[tuple[asyncio.AbstractEventLoop, str], asyncio.Lock] = weakref.WeakValueDictionary()
 _notices: OrderedDict[str, float] = OrderedDict()
 
 
@@ -106,7 +106,7 @@ def _background(work) -> asyncio.Task:
 async def _receive(update: dict, key: str) -> None:
     """Only acknowledge committed work. Concurrent redelivery waits for the same update ID."""
     store = get_runtime().store
-    async with _receipts.setdefault(key, asyncio.Lock()):
+    async with _receipts.setdefault((asyncio.get_running_loop(), key), asyncio.Lock()):
         if not hasattr(store, "_one"):  # simple non-persistent adapters support only mark_seen
             if await store.mark_seen(key):
                 _background(process_update(update))
@@ -138,7 +138,12 @@ class _Chat:
         self.pending: dict[asyncio.Event, asyncio.Event] = {}
 
 
-_chats: weakref.WeakValueDictionary[str, _Chat] = weakref.WeakValueDictionary()
+_chats: weakref.WeakValueDictionary[tuple[asyncio.AbstractEventLoop, str], _Chat] = weakref.WeakValueDictionary()
+
+
+def _chat_for(ref: str) -> _Chat:
+    # A traceback can retain the previous lifespan's contended lock after its loop closes.
+    return _chats.setdefault((asyncio.get_running_loop(), ref), _Chat())
 
 
 async def _close(chat: _Chat, ref: str, reason: str) -> None:
@@ -231,7 +236,7 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
     text = msg.get("text")
     if not isinstance(text, str) or not text.strip():
         return
-    chat = _chats.setdefault(ref, _Chat())
+    chat = _chat_for(ref)
     async with chat.lock:
         if ref != legacy and not await store.latest_case("telegram", ref):
             # Migrate only a still-active legacy conversation, never resume a superseded one.
