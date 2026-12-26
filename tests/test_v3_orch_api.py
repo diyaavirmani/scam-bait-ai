@@ -85,7 +85,8 @@ async def test_dashboard_totals_follow_the_assessment(v3):
     await drain()
     async with client() as c:
         d = (await c.get("/api/v1/dashboard")).json()
-    assert d["totals"]["needs_review"] == 1 and d["totals"]["confirmed_scams"] == 1
+    assert d["totals"]["needs_review"] == 1 and d["totals"]["confirmed_scams"] == 0
+    assert d["totals"]["suspected_scams"] == 1
     assert d["totals"]["victim_reports"] == 1 and d["totals"]["active_engagements"] == 1
     assert d["state_counts"]["fraud"] == {"needs_review": 1, "suspected": 1, "unknown": 1}
     assert d["state_counts"]["mode"] == {"neutral": 1, "persona": 1, "assistance": 1}

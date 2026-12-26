@@ -16,6 +16,7 @@ import asyncio
 import hmac
 import logging
 import re
+import weakref
 from typing import Any, Optional
 
 from fastapi import APIRouter, Request
@@ -152,6 +153,17 @@ async def _keep_typing(api: TelegramAPI, chat_id: Any, stop: asyncio.Event) -> N
             continue
 
 
+class _Chat:
+    """Serialise assignment and reset per chat, while allowing the orchestrator to coalesce a burst."""
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.epoch = 0
+        self.pending: set[asyncio.Event] = set()
+
+
+_chats: weakref.WeakValueDictionary[str, _Chat] = weakref.WeakValueDictionary()
+
+
 async def process_update(update: dict[str, Any]) -> None:
     """Background handler for one update. Never raises."""
     try:
@@ -168,13 +180,24 @@ async def process_update(update: dict[str, Any]) -> None:
         store = get_runtime().store
         external_id = f"tg:{chat_id}"
 
-        if START_RE.match(text.strip()):
-            case = await store.new_case("telegram", external_id)
-            log.info("telegram /start opened case %s", case.get("id"))
-            await api.send_message(chat_id, START_REPLY)
-            return
+        chat = _chats.setdefault(external_id, _Chat())
+        async with chat.lock:
+            if START_RE.match(text.strip()):
+                chat.epoch += 1
+                # Finish persisting the prior burst but suppress its outstanding replies.
+                for pending in tuple(chat.pending):
+                    await pending.wait()
+                current = await store.current_case("telegram", external_id)
+                if current:
+                    await orchestrator.supersede_telegram(current["id"])
+                # Allocate the next case only on content, so resets never create empty investigations.
+                await api.send_message(chat_id, START_REPLY)
+                return
+            case = await store.get_or_create_case("telegram", external_id)
+            epoch = chat.epoch
+            done = asyncio.Event()
+            chat.pending.add(done)
 
-        case = await store.get_or_create_case("telegram", external_id)
         stop = asyncio.Event()
         typing = asyncio.create_task(_keep_typing(api, chat_id, stop))
         try:
@@ -183,17 +206,24 @@ async def process_update(update: dict[str, Any]) -> None:
             log.exception("orchestrator failed for case %s", case.get("id"))
             reply = None
         finally:
+            done.set()
+            chat.pending.discard(done)
             stop.set()
             # Let the in-flight typing action finish so it never lands after the reply.
             await asyncio.gather(typing, return_exceptions=True)
 
-        if reply is None:
-            await api.send_message(chat_id, FALLBACK_REPLY)  # in character; the error is logged above
-            return
-        if reply.coalesced or not reply.text.strip():
-            return  # another task answers this burst
-        outcome = await api.deliver_message(chat_id, reply.text)
-        if reply.message_id:  # the stored persona reply says whether Telegram took it (review P0 10)
-            await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, outcome)
+        async with chat.lock:
+            if chat.epoch != epoch:
+                return
+            if orchestrator.assistance_pending(case["id"]) and (reply is None or reply.mode != "guidance"):
+                return
+            if reply is None:
+                await api.send_message(chat_id, FALLBACK_REPLY)  # in character; the error is logged above
+                return
+            if reply.coalesced or not reply.text.strip():
+                return  # another task answers this burst
+            outcome = await api.deliver_message(chat_id, reply.text)
+            if reply.message_id:  # the stored persona reply says whether Telegram took it (review P0 10)
+                await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, outcome)
     except Exception:
         log.exception("telegram update processing failed")

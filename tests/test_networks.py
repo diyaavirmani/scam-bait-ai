@@ -111,7 +111,8 @@ async def test_union_find_groups_and_excludes_loners(env):
     assert r.status_code == 200
     body = r.json()
     assert body[0]["network_id"] == net["network_id"] and set(body[0]["case_ids"]) == {a, b, c}
-    assert set(body[0]) == {"network_id", "case_ids", "shared", "first_seen", "last_seen", "scam_types", "status"}
+    assert set(body[0]) == {"network_id", "case_ids", "shared", "first_seen", "last_seen", "scam_types", "status", "provisional"}
+    assert body[0]["provisional"] is True
     assert body[0]["status"] == "lead"
     for shared in body[0]["shared"]:  # every link shows where it came from
         assert len(shared["evidence"]) == shared["case_count"]

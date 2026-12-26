@@ -3,7 +3,7 @@
 Two cases are linked when they share at least one (field, normalised value) in intel_items. Links are merged with
 union-find, so A-B and B-C form one network. Only groups of 2 or more cases are networks.
 
-Only cases with a confirmed scam verdict take part (store.network_rows): a legitimate or undecided chat is never
+Only suspected and confirmed cases take part (store.network_rows): a legitimate or undecided chat is never
 put in a scammer network, whatever identifiers it shares. Nor is an assistance case (the sender reported a loss), a
 value the sender retracted or cast doubt on, or a value a reviewer rejected (app.evidence.network_exclusions). A
 network is a lead for human review, not a finding: every shared identifier lists the case and message it came from.
@@ -106,7 +106,8 @@ def build_networks(rows: list[dict]) -> list[dict]:
         if prev is None or r["first_seen"] < prev:
             seen[r["case_id"]] = r["first_seen"]
             sources[(r["kind"], r["norm"], r["case_id"])] = r.get("message_id")
-        case_info[r["case_id"]] = {"scam_type": r.get("scam_type") or "unknown", "created_at": r.get("created_at") or ""}
+        case_info[r["case_id"]] = {"provisional": r.get("fraud_assessment") != "confirmed",
+                                   "scam_type": r.get("scam_type") or "unknown", "created_at": r.get("created_at") or ""}
     uf = _UnionFind()
     shared_keys = {k: cases for k, cases in by_key.items() if len(cases) >= 2}
     for cases in shared_keys.values():
@@ -137,7 +138,8 @@ def build_networks(rows: list[dict]) -> list[dict]:
             "first_seen": min(times) if times else None,
             "last_seen": max(times) if times else None,
             "scam_types": sorted({case_info[c]["scam_type"] for c in members} - {"unknown", "", "not_a_scam"}),
-            "status": "lead",  # shared identifiers between confirmed scam cases; a person reviews the link
+            "status": "lead",
+            "provisional": any(case_info[c]["provisional"] for c in members),
         })
     out.sort(key=lambda n: (-len(n["case_ids"]), n["network_id"]))
     return out

@@ -18,7 +18,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from app.domain import InteractionAssessment, TurnObservation
-from app.guidance import GUIDANCE, guidance, reports_loss
+from app.guidance import GUIDANCE, assistance_kind, guidance
 from app.models import (MAX_STORED_CHARS, MAX_TEXT_CHARS, Channel, Event, FinalVerdict, IntelCandidate, IntelKind,
                         PersonaTurn, Reply)
 from app.orchestrator import policy, session, state
@@ -188,6 +188,20 @@ async def _close(st: CaseState, reason: str = "", *, code: str = "", source: str
                  close_reason=reason)
 
 
+async def supersede_telegram(case_id: str) -> None:
+    """The Telegram channel serialises /start with messages for this chat."""
+    st = await _state(case_id, "telegram")
+    async with st.lock:
+        if st.channel != "telegram":
+            raise ValueError("only Telegram conversations can be superseded")
+        if st.closed or not st.scammer_count:
+            return
+        _cancel_investigations(st)
+        await _close(st, "telegram_start")
+        if not st.closed:
+            raise RuntimeError("could not close the previous Telegram conversation")
+
+
 def _cancel_investigations(st: CaseState) -> None:
     """Stop work whose result can no longer apply (terminal review, assistance). Results that still arrive are
     discarded by the resolver anyway."""
@@ -207,7 +221,7 @@ async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: O
     evidence only when the sender's own messages contain it (app.evidence); otherwise it is stored as an unverified
     suggestion with no source message, and it never becomes a key fact, a suspect field or a network link (review
     P0 3). The role (payment destination, contact, ...) is read from the source message (review P0 4)."""
-    from app.evidence import find_source, infer_role
+    from app.evidence import find_source, infer_role, literal_span
     store = get_runtime().store
     senders: Optional[list[dict]] = None
     for c in cands:
@@ -235,12 +249,16 @@ async def _store_intel(st: CaseState, cands: list[IntelCandidate], message_id: O
             else:
                 log.info("unverified %s suggestion from %s on %s (not in any sender message)", c.kind, c.source,
                          st.case_id)
-            await _emit(st, "intel.extracted", {"kind": c.kind, "value": c.value, "message_id": mid,
-                                                "source": c.source, "grounded": grounded, "role": role})
+            data = {"kind": c.kind, "value": c.value, "message_id": mid, "source": c.source,
+                    "grounded": grounded, "role": role}
+            if c.kind == "amount" and grounded and source_text:
+                data["span"] = literal_span(c.kind, c.value, source_text)
+            await _emit(st, "intel.extracted", data)
 
 
 async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]) -> None:
     from app.extraction import extract
+    # The extractor enforces MAX_TEXT_CHARS. Keep its small lookahead for amounts cut by the cap.
     try:
         cands = await asyncio.wait_for(asyncio.to_thread(extract, text), EXTRACT_TIMEOUT_S)
     except Exception:
@@ -415,7 +433,7 @@ async def _reextract(st: CaseState) -> None:
         log.exception("list_messages failed")
         return
     for m in msgs:
-        await _extract_and_store(st, (m.get("text") or "")[:MAX_TEXT_CHARS], m.get("id"))
+        await _extract_and_store(st, m.get("text") or "", m.get("id"))
 
 
 async def apply_review(case_id: str, decision: str, note: str = "", reviewer: str = "",
@@ -463,21 +481,22 @@ async def _review(st: CaseState, decision: str, note: str, reviewer: str, loss_c
         keep = decision == "confirmed_scam" and not loss_claim_by_sender and cs.assist_latch and not cs.snap.victim
         plan = policy.resolve_review(cs.snap.with_(victim=True) if keep else cs.snap, decision, loss_claim_by_sender)
         if keep:
-            plan.updates["victim"] = True
+            plan.updates.update(victim=True, assistance_kind=cs.assist_latch)
         return plan
     rows = await _apply(st, build, "reviewer", side_effects=False)
     if rows is None:  # the state did not change: record nothing, so the reviews table never disagrees with it
         raise RuntimeError(f"review of {case_id} not applied: the state commit failed")
     row = await rt.store.add_review(case_id, decision, note, reviewer)
     data = {"decision": decision, "note": note, "reviewer": reviewer, "verdict": st.verdict, "status": st.status,
-            "review_id": row["id"]}
+            "review_id": row["id"], "fraud_assessment": st.snap.fraud, "victim_report": st.snap.victim,
+            "assistance_kind": st.snap.assistance_kind}
     if loss_claim_by_sender:
         data["loss_claim_by_sender"] = True
     await _emit(st, "case.reviewed", data)
     if decision == "not_scam":
         _cancel_investigations(st)
     elif decision == "confirmed_scam" and loss_claim_by_sender and was_victim and not st.snap.victim:
-        st.assist_latch = False  # the loss claim was the suspect's: investigate again, from the stored messages
+        st.assist_latch = ""  # the loss claim was the suspect's: investigate again, from the stored messages
         _spawn(_reextract(st))
     if rows and not was_closed and st.closed:
         await _on_closed(st, "reviewed_not_scam")  # writes the report
@@ -502,15 +521,29 @@ async def quiet_case_sweeper() -> None:
         await asyncio.sleep(QUIET_SWEEP_EVERY_S)
 
 
-async def _enter_assistance(st: CaseState) -> None:
-    """The person says they lost money: assistance mode (sticky), victim_report, never a suspect."""
-    await _apply(st, lambda cs: policy.resolve_assistance(cs.snap), "orchestrator")
+def assistance_pending(case_id: str) -> bool:
+    """A channel awaiting delivery must drop any ordinary reply superseded by guidance."""
+    st = _states.get(case_id)
+    return bool(st and (st.loss_claim_pending or st.assist_latch or st.snap.victim))
+
+
+def _combine_help(*kinds: str) -> str:
+    """A follow-up or a coalesced message must not erase an earlier loss claim."""
+    return next((k for k in ("reported_loss", "possible_loss", "help") if k in kinds), "")
+
+
+async def _enter_assistance(st: CaseState, kind: str) -> None:
+    """Latch protection immediately. Persist a new reason even if guidance is already active."""
+    st.assist_latch = _combine_help(st.snap.assistance_kind, st.assist_latch, kind)
+    if not st.closed and (not st.snap.victim or st.snap.assistance_kind != st.assist_latch):
+        await _apply(st, lambda cs: policy.resolve_assistance(cs.snap, cs.assist_latch), "orchestrator")
     _cancel_investigations(st)
 
 
-def _loss_claim(st: CaseState, text: str) -> bool:
-    """A loss claim that is not yet part of a victim report."""
-    return not (st.snap.victim or st.assist_latch) and reports_loss(text)
+def _disputable(st: CaseState, kind: str) -> bool:
+    # Keep the existing dispute path for a loss claim after suspicion. A help request can instead
+    # clarify a forwarded demand, unless a reviewer already identified the sender as the offender.
+    return kind == "reported_loss" or st.snap.review == "confirmed_by_reviewer"
 
 
 async def _dispute_loss_claim(st: CaseState) -> bool:
@@ -545,12 +578,12 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     st.scammer_count += 1
     my_turn = st.scammer_count
     st.last_scammer_mid = max(st.last_scammer_mid, mid)
-    loss = _loss_claim(st, text)
-    if loss:
+    kind = assistance_kind(text, context)
+    if kind:
         # set with last_scammer_mid, before any await: the turn that answers this message (its own, or an earlier
         # one it is coalesced into) sees the claim and decides it against the committed state
-        st.loss_claim_pending = True
-    if my_turn == 1:
+        st.loss_claim_pending = _combine_help(st.loss_claim_pending, kind)
+    if my_turn == 1 and not kind:
         for f in opening_facts(text):
             memory.add_key_fact(case_id, f)
     received_data = {"role": "scammer", "text": stored, "message_id": mid, "turn": my_turn}
@@ -559,20 +592,20 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     await _emit(st, "message.received", received_data)
     # a sender already suspected of fraud does not become a victim by claiming a loss (policy.scam_signal): the
     # claim is disputed and their message is still extracted; a person with no suspicion on them is not
-    disputed = loss and policy.scam_signal(st.snap, st.basis)
+    disputed = kind and _disputable(st, kind) and policy.scam_signal(st.snap, st.basis)
     if not st.closed:
         _spawn(_moderate(st, text))
-        if not (st.snap.victim or st.assist_latch or (loss and not disputed)):
-            await _extract_and_store(st, text, mid)
+        if not (st.snap.victim or st.assist_latch or (kind and not disputed)):
+            await _extract_and_store(st, stored, mid)
 
     async with st.lock:
         if mid <= st.answered_upto:
             return Reply(case_id=case_id, text="", coalesced=True, closed=st.closed, turn=my_turn,
                          verdict=st.verdict, scam_type=st.scam_type)  # type: ignore[arg-type]
         st.answered_upto = st.last_scammer_mid
-        pending, st.loss_claim_pending = st.loss_claim_pending, False  # this turn answers every claim it covers
-        if st.snap.victim or st.assist_latch:
-            return await _guidance_turn(st, text)
+        pending, st.loss_claim_pending = st.loss_claim_pending, ""
+        if st.snap.victim or st.assist_latch or (pending and not _disputable(st, pending)):
+            return await _guidance_turn(st, text, pending)
         if pending and not st.closed:
             return await _loss_claim_turn(st, text)  # disputed, or a victim report if there is no suspicion
         if pending and not policy.scam_signal(st.snap, st.basis):
@@ -584,14 +617,11 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
         return await _turn(st, text)
 
 
-async def _guidance_turn(st: CaseState, latest: str) -> Reply:
-    """The sender says they have already lost money (review P0 13). They get the official reporting route at once:
-    1930 and cybercrime.gov.in, and their bank. No detection, no persona, no baiting, now or later in this case.
+async def _guidance_turn(st: CaseState, latest: str, kind: str = "reported_loss") -> Reply:
+    """Help seekers and people who report a loss receive conditional, vetted guidance without the persona.
     The text is fixed and vetted, so it skips the persona reply guard (which would mask the portal link)."""
     first = not (st.snap.victim or st.assist_latch)
-    st.assist_latch = True
-    if not st.snap.victim and not st.closed:
-        await _enter_assistance(st)
+    await _enter_assistance(st, kind)
     language = detect_language(latest)
     text = guidance(language, first)
     try:
@@ -600,7 +630,8 @@ async def _guidance_turn(st: CaseState, latest: str) -> Reply:
         log.exception("persisting guidance reply failed for %s", st.case_id)
         pmid = None
     await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": "guidance",
-                                      "degraded": False, "language": language})
+                                      "degraded": False, "language": language,
+                                      "assistance_kind": st.assist_latch})
     return Reply(case_id=st.case_id, text=text, closed=st.closed, turn=st.scammer_count,
                  verdict=st.verdict, scam_type=st.scam_type, mode="guidance",  # type: ignore[arg-type]
                  message_id=pmid)
@@ -666,6 +697,14 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
     await _apply_detector(st, _result_from(final, "final", seq, "chat_final", reason))
 
 
+async def _suppress_reply(st: CaseState, mid: Optional[int] = None) -> Reply:
+    """A newer help request will be answered by its own turn. Never deliver this superseded reply."""
+    if mid is not None:
+        await record_delivery(st.case_id, st.channel, mid, "failed")
+    return Reply(case_id=st.case_id, text="", coalesced=True, closed=st.closed, turn=st.scammer_count,
+                 verdict=st.verdict, scam_type=st.scam_type)
+
+
 async def _turn(st: CaseState, latest: str) -> Reply:
     rt = get_runtime()
     mem = await memory.get(st.case_id)
@@ -702,6 +741,8 @@ async def _turn(st: CaseState, latest: str) -> Reply:
             task.cancel()
         turn, err = await _run_persona(st, *persona_args(mode))
 
+    if assistance_pending(st.case_id):
+        return await _suppress_reply(st)
     withdrawn = mode == "bait" and st.snap.mode != "persona"
     if withdrawn:  # a reviewer or a newer verdict withdrew engagement while the reply was generated
         log.info("bait reply dropped on %s: mode is now %s", st.case_id, st.snap.mode)
@@ -727,10 +768,14 @@ async def _turn(st: CaseState, latest: str) -> Reply:
     except Exception:
         log.exception("persisting persona reply failed for %s", st.case_id)
         pmid = None
+    if assistance_pending(st.case_id):
+        return await _suppress_reply(st, pmid)
     await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": mode,
                                       "degraded": degraded, "language": language})
-    if turn is not None:
+    if turn is not None and not assistance_pending(st.case_id):
         await _after_persona(st, turn, mode)
+    if assistance_pending(st.case_id):
+        return await _suppress_reply(st, pmid)
     if close_now:
         code = "legit_close" if st.legit_close else ("turn_limit" if st.scammer_count >= CLOSE_AT else "goodbye")
         await _close(st, code=code)
@@ -1014,6 +1059,7 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
                      end_ms: Optional[int], delivery: Optional[str]) -> Optional[str]:
     caller = role == "caller"
     late = st.call_ended or st.closed
+    kind = assistance_kind(text, await _sender_context(st.case_id)) if caller and not late else ""
     try:  # a persona line on a call is the transcript of audio GPT-Live generated; delivery says what was heard
         mid = await _remember(st, "scammer" if caller else "persona", stored, received,
                               delivery="" if caller else (delivery or "spoken"))
@@ -1022,7 +1068,7 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
         mid = None
     if late:
         if caller:  # an identifier said at hang-up still counts; extraction is local (no model call)
-            await _extract_and_store(st, text, mid)
+            await _extract_and_store(st, stored, mid)
         await _late_line(st, role, stored, mid)
         return None
     if st.snap.transport in ("", "created", "connecting"):
@@ -1039,28 +1085,29 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
     st.caller_turns += 1
     if mid:
         st.last_scammer_mid = max(st.last_scammer_mid, mid)
-    if st.caller_turns == 1:
+    if st.caller_turns == 1 and not kind:
         for f in opening_facts(text):
             memory.add_key_fact(st.case_id, f)
     if st.snap.victim or st.assist_latch:
-        return await _call_assistance(st, text)
-    if reports_loss(text):
-        if not await _dispute_loss_claim(st):
-            return await _call_assistance(st, text)
+        return await _call_assistance(st, text, kind)
+    if kind:
+        if not _disputable(st, kind) or not await _dispute_loss_claim(st):
+            return await _call_assistance(st, text, kind)
         # the caller was already suspected of fraud: a safe reply, and the investigation goes on
         if _investigating(st):
-            await _investigate_caller(st, text, mid, start_ms, end_ms)
+            await _investigate_caller(st, stored, mid, start_ms, end_ms)
         return _loss_claim_nudge(st, text)
     if not _investigating(st):
         return _nudge(st)
-    return await _investigate_caller(st, text, mid, start_ms, end_ms)
+    return await _investigate_caller(st, stored, mid, start_ms, end_ms)
 
 
-async def _investigate_caller(st: CaseState, text: str, mid: Optional[int], start_ms: Optional[int],
+async def _investigate_caller(st: CaseState, stored: str, mid: Optional[int], start_ms: Optional[int],
                               end_ms: Optional[int]) -> Optional[str]:
     from app.detection.prefilter import prefilter
+    text = stored[:MAX_TEXT_CHARS]
     changed = await _classify(st, text, start_ms, end_ms)
-    await _extract_and_store(st, text, mid)
+    await _extract_and_store(st, stored, mid)
     if not _investigating(st):  # a reviewer or a loss report closed the investigation meanwhile
         return _nudge(st)
     st.call_lines.append(("caller", text))
@@ -1074,15 +1121,12 @@ async def _investigate_caller(st: CaseState, text: str, mid: Optional[int], star
     return _nudge(st)
 
 
-async def _call_assistance(st: CaseState, text: str) -> Optional[str]:
+async def _call_assistance(st: CaseState, text: str, kind: str) -> Optional[str]:
     """Same rule as chat: a caller who reports a loss gets the official route, never the persona. Listeners are
     told "assistance"; a bridge that listens to nothing gets the vetted guidance text as a nudge once."""
     first = not (st.snap.victim or st.assist_latch)
-    st.assist_latch = True
-    if not first:
-        return None
-    await _enter_assistance(st)
-    if _call_listeners.get(st.case_id):
+    await _enter_assistance(st, kind)
+    if not first or _call_listeners.get(st.case_id):
         return None
     lang = detect_language(text)
     nudge = ASSIST_NUDGE + GUIDANCE.get(lang, GUIDANCE["en"])

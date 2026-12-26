@@ -8,7 +8,7 @@ last case shown is the next page.
 
 Totals cover every case in the database, not only the page returned. The engagement figure replaces
 "Scammer Minutes Wasted", which was the wall-clock time from first to last message and so counted the hours a
-sender was away: sender_replies counts sender messages that answered a persona message in a confirmed scam case,
+sender was away: sender_replies counts sender messages that answered a persona message in a suspected or confirmed case,
 and reply_minutes adds up the time from each persona message to its answer, leaving out gaps longer than
 REPLY_GAP_LIMIT_S. It is a lower bound on the time a sender spent on the conversation, not a count of money or
 victims saved.
@@ -33,18 +33,22 @@ DEFAULT_PAGE = 100
 MAX_PAGE = 500
 
 DEFINITIONS = {
-    "confirmed_scams": "Cases whose final verdict is scam.",
+    "confirmed_scams": "Confirmed fraud, excluding assistance. A legacy scam verdict alone is insufficient.",
+    "suspected_scams": "Suspected fraud, excluding confirmed cases and assistance.",
+    "unknown": "Unassessed cases outside assistance. Those with sender messages also need review.",
+    "active_conversations": "All open cases, across assessments and assistance.",
+    "closed_conversations": "All closed cases, across assessments and assistance.",
     "needs_review": "Cases with at least one sender message whose fraud assessment is unknown or needs_review "
                     "(no verdict yet, no detector answer, or conflicting verdicts), victim reports left out. The "
                     "persona only gives neutral replies in these cases; a person should look at them.",
     "not_scam": "Cases judged legitimate. They never take part in networks or suspect reports.",
-    "victim_reports": "Senders who said they had lost money; they were given 1930 and cybercrime.gov.in.",
-    "active_engagements": "Cases where the persona is still talking to a confirmed scammer.",
-    "identifiers_from_sender": "Identifiers in confirmed scam cases that the sender wrote in a message "
+    "victim_reports": "Assistance, including questions without a reported loss. Excluded from fraud totals.",
+    "active_engagements": "Cases where the persona is still talking to a suspected or confirmed sender.",
+    "identifiers_from_sender": "Identifiers in suspected or confirmed cases that the sender wrote in a message "
                                "(each linked to that message).",
     "model_only_suggestions": "Identifiers a model suggested that no sender message contains. Not evidence.",
-    "sender_replies": "Sender messages that answered a persona message in a confirmed scam case.",
-    "reply_minutes": "Time from each persona message to the sender's answer, summed, in confirmed scam cases. "
+    "sender_replies": "Sender messages that answered a persona message in a suspected or confirmed case.",
+    "reply_minutes": "Time from each persona message to the sender's answer, summed, in suspected or confirmed cases. "
                      f"Waits over {REPLY_GAP_LIMIT_S // 60} minutes are left out. A lower bound on the sender's "
                      "time spent, not money or victims saved.",
     "undelivered_replies": "Persona replies the channel rejected or did not confirm.",

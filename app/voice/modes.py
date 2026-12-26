@@ -130,7 +130,7 @@ def plan_for(mode: str) -> ModePlan | None:
         return ModePlan(mode, _instr(PERSONA_INSTRUCTIONS))
     if mode == "assistance":
         return ModePlan(mode, _instr(ASSISTANCE_INSTRUCTIONS) + _instr(ASSISTANCE_GUIDANCE)
-                        + (("commentary", ASSISTANCE_COMMENTARY),))
+                        + (("commentary", ASSISTANCE_COMMENTARY),), clear_playback=True)
     if mode == "automated_observation":
         return ModePlan(mode, _instr(OBSERVATION_INSTRUCTIONS), clear_playback=True, withhold_output=True)
     if mode == "neutral":

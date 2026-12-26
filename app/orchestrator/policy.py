@@ -170,6 +170,8 @@ def resolve_review(s: Snapshot, decision: str, loss_claim_by_sender: bool = Fals
         plan.basis = "reviewer"
         if clear:  # the person who claimed a loss is the suspect after all: suspect fields and networks apply
             plan.updates["victim"] = False
+            if s.assistance_kind:
+                plan.updates["assistance_kind"] = ""
             if s.mode == "assistance":
                 plan.changes.append(Change("mode", "neutral", "reviewer_loss_claim_by_sender",
                                            "the loss claim was the sender's own trick: not a victim report"))
@@ -200,12 +202,14 @@ def resolve_loss_dispute(s: Snapshot) -> Plan:
                                 "decides")], basis="disputed")
 
 
-def resolve_assistance(s: Snapshot) -> Plan:
-    """The person reports a loss: assistance mode (sticky), victim_report, and never a suspect."""
-    plan = Plan(changes=[Change("mode", "assistance", "victim_report", "the person reports a loss")],
-                updates={"victim": True})
-    if s.fraud == "suspected":
-        plan.changes.insert(0, Change("fraud", "needs_review", "victim_report",
-                                      "the person reports a loss; they are not a suspect"))
+def resolve_assistance(s: Snapshot, kind: str = "reported_loss") -> Plan:
+    """The protected sender may be asking for advice without reporting any completed loss."""
+    why = {"reported_loss": "the person reports a loss", "help": "the person seeks assistance",
+           "possible_loss": "the person is uncertain about a possible loss"}[kind]
+    plan = Plan(changes=[Change("mode", "assistance", "victim_report", why)],
+                updates={"victim": True, "assistance_kind": kind})
+    if s.fraud == "suspected" or (kind == "possible_loss" and s.fraud in ("unknown", "legitimate")
+                                  and s.review != "rejected_by_reviewer"):
+        plan.changes.insert(0, Change("fraud", "needs_review", "victim_report", why))
         plan.basis = "assistance"
     return plan

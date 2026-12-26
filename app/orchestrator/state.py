@@ -64,8 +64,8 @@ class CaseState:
     last_scammer_mid: int = 0
     answered_upto: int = 0
     moderation_flagged: bool = False
-    assist_latch: bool = False  # guidance is given from the first loss report even if its commit failed
-    loss_claim_pending: bool = False  # a chat loss claim waits for the turn that answers it (disputed or victim)
+    assist_latch: str = ""  # reason for protection even if committing the assistance transition failed
+    loss_claim_pending: str = ""  # reason for the guidance needed by the turn that answers this burst
     loss_claims: int = 0  # disputed loss claims answered with the guidance text
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one chat turn at a time
     state_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one state commit at a time (short)

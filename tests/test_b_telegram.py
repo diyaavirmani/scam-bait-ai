@@ -35,11 +35,14 @@ class FakeStore:
         self.cases.append(case)
         return case
 
-    async def get_or_create_case(self, channel, external_id):
+    async def current_case(self, channel, external_id):
         for case in reversed(self.cases):
             if case["external_id"] == external_id and case["status"] != "closed":
                 return case
-        return await self.new_case(channel, external_id)
+        return None
+
+    async def get_or_create_case(self, channel, external_id):
+        return await self.current_case(channel, external_id) or await self.new_case(channel, external_id)
 
 
 @pytest.fixture
@@ -64,6 +67,10 @@ def env(monkeypatch):
         r = state["reply"] or Reply(case_id=case_id, text="Haan ji, who is calling?", turn=len(orch_calls))
         return r.model_copy(update={"case_id": case_id})
 
+    async def close_previous(case_id):
+        next(c for c in store.cases if c["id"] == case_id)["status"] = "closed"
+
+    monkeypatch.setattr(orchestrator, "supersede_telegram", close_previous)
     monkeypatch.setattr(orchestrator, "handle_message", fake_handle)
     app = FastAPI()
     app.include_router(router)
@@ -168,10 +175,11 @@ async def test_start_opens_new_case(env):
     await _post(env, _update(1, text="hello"))
     first = env["store"].cases[0]["id"]
     await _post(env, _update(2, text="/start"))
-    assert len(env["store"].cases) == 2
+    assert len(env["store"].cases) == 1 and env["store"].cases[0]["status"] == "closed"
     assert env["sent"][-1] == ("sendMessage", {"chat_id": 42, "text": "Hello? Who is this?"})
     assert len(env["orch"]) == 1  # /start is not passed to the orchestrator
     await _post(env, _update(3, text="I am from your bank"))
+    assert len(env["store"].cases) == 2
     assert env["orch"][-1][0] == env["store"].cases[1]["id"] != first
 
 

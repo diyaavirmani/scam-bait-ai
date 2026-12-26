@@ -91,6 +91,7 @@ class Snapshot:
     automation_kind: str = "unknown"
     current_interaction: str = "unknown"
     revision: int = 0
+    assistance_kind: str = ""
 
     def with_(self, **kw) -> "Snapshot":
         return replace(self, **kw)
@@ -212,6 +213,7 @@ def snapshot_from_row(case: dict) -> Snapshot:
     interaction = case.get("interaction_type") or "unknown"
     return Snapshot(transport=case.get("transport_status") or "", interaction=interaction, fraud=fraud,
                     commercial=case.get("commercial_intent") or "unknown", mode=mode, review=review, victim=victim,
+                    assistance_kind=case.get("assistance_kind") or ("reported_loss" if victim else ""),
                     automation_kind=case.get("automation_kind") or "unknown",
                     current_interaction=interaction if interaction in ("human", "automated") else "unknown",
                     revision=int(case.get("decision_revision") or 0))
@@ -222,4 +224,5 @@ def columns(s: Snapshot) -> dict:
     return {"transport_status": s.transport, "interaction_type": s.interaction, "automation_kind": s.automation_kind,
             "commercial_intent": s.commercial, "fraud_assessment": s.fraud, "conversation_mode": s.mode,
             "review_status": REVIEW_STATE_TO_DECISION.get(s.review, ""), "victim_report": 1 if s.victim else 0,
+            "assistance_kind": s.assistance_kind,
             "decision_revision": s.revision, "verdict": legacy_verdict(s.fraud), "status": legacy_status(s)}

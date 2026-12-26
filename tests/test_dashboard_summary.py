@@ -61,7 +61,7 @@ async def test_engagement_counts_answers_and_leaves_out_long_waits(env):
     t = d["totals"]
     assert t["sender_replies"] == 2 and t["long_gaps"] == 1
     assert t["reply_minutes"] == 1.0  # the old figure (first to last message) would be 59.5 minutes here
-    assert t["confirmed_scams"] == 2 and t["not_scam"] == 1 and t["victim_reports"] == 1
+    assert t["confirmed_scams"] == 0 and t["suspected_scams"] == 1 and t["not_scam"] == 1 and t["victim_reports"] == 1
     assert t["undelivered_replies"] == 1
     assert REPLY_GAP_LIMIT_S == 600 and "lower bound" in d["definitions"]["reply_minutes"]
 
@@ -80,7 +80,8 @@ async def test_one_request_carries_list_counts_intel_and_feed(env):
 
     d = (await client.get("/api/v1/dashboard", params={"limit": 5})).json()
     assert d["total_cases"] == 8 and len(d["cases"]) == 5
-    assert d["totals"]["needs_review"] == 6 and d["totals"]["confirmed_scams"] == 1
+    assert d["totals"]["needs_review"] == 6 and d["totals"]["confirmed_scams"] == 0
+    assert d["totals"]["suspected_scams"] == 1
     assert d["totals"]["identifiers_from_sender"] == 1 and d["totals"]["model_only_suggestions"] == 1
     row = next(c for c in d["cases"] if c["id"] == ids[0])
     assert row["turns"] == 1 and row["message_count"] == 1 and row["intel_count"] == 1

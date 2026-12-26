@@ -186,6 +186,7 @@ class CallBridge:
         self._audio_ready = False
         self._accepting_media = True
         self._withhold = False
+        self._drain_until = 0.0  # discard old speech before requesting assistance audio
         self._investigating = True
         self._twilio_gone = False  # nothing more is sent to Twilio (the socket closed or failed)
         self._twilio_error: Optional[str] = None  # a send failed on the socket: failed unless Twilio's stop explains it
@@ -723,7 +724,9 @@ class CallBridge:
         if self._closing:
             self.after_close_bytes += n
             return
-        if self._withhold:  # automated_observation: the app enforces silence [OAI-PROMPT]
+        if self._withhold:
+            if self.mode == "assistance":
+                self._drain_until = self._now() + RESPONSE_GAP_S
             self.withheld_bytes += n
             return
         if self._twilio_gone:  # it can never reach the caller; playback tracking has stopped
@@ -830,7 +833,9 @@ class CallBridge:
             return None
         self._mode_seq += 1
         self.mode = mode
-        self._withhold = plan.withhold_output
+        self._withhold = plan.withhold_output or mode == "assistance"
+        if mode == "assistance":
+            self._drain_until = self._now() + RESPONSE_GAP_S
         return plan
 
     async def on_mode(self, mode: str, reason_code: str) -> None:
@@ -866,6 +871,14 @@ class CallBridge:
             if plan.clear_playback:
                 await self._clear("mode_" + plan.mode)
             for kind, content in plan.steps:
+                if kind == "commentary" and plan.mode == "assistance":
+                    # GPT-Live has no response IDs or cancel event. Clear buffered media, drop the
+                    # old response through its quiet gap, then request the reviewed guidance.
+                    while self._now() < self._drain_until and seq == self._mode_seq and not self._closing:
+                        await asyncio.sleep(self._drain_until - self._now())
+                    if seq != self._mode_seq or self._closing:
+                        return
+                    self._withhold = False
                 build = lp.instructions_append if kind == "instructions" else lp.commentary_append
                 await self._send_live(build(content, self._event_id("mode")))
             if plan.end_stream and "grace" not in self._tasks:
@@ -892,7 +905,7 @@ class CallBridge:
         now = self._now()
         if self._closing:
             self.late_deltas += 1
-        if not self._investigating:
+        if not self._investigating or (speaker == "persona" and self.mode == "assistance" and self._withhold):
             self.deltas_withheld += 1
             return
         utt = self._utt[speaker]
