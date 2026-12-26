@@ -24,8 +24,10 @@ export function Assessment({ data }: { data: Snapshot }) {
     suspected: 'pg-amber', confirmed: 'pg-risk', needs_review: 'pg-amber', legitimate: 'pg-green',
   } as Record<string, string>)[c.fraud_assessment] || 'pg-neutral';
   return <section className="pg-assessment" aria-label="Current assessment">
-    <p className="pg-overline">Current assessment</p>
-    <span role="status" className={'pg-tag mt-2 ' + tone}>{label}</span>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 justify-between">
+      <h2 className="pg-overline">Current assessment</h2>
+      <span role="status" className={'pg-tag ' + tone}>{label}</span>
+    </div>
     {data.provider === 'simulated' && <p className="pg-copy mt-2">Model estimates are simulated. Local checks are active.</p>}
     {decision.explanation && <p className="pg-copy mt-2">{decision.explanation}</p>}
     <dl className="pg-facts">

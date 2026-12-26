@@ -36,20 +36,19 @@ export const Calls = ({ store }: { store: Store }) => {
     <div>
       <PageHeader title="Calls" subtitle="Twilio Voice investigations, final transcripts and playback outcomes." connected={store.connected} />
       {calls.length === 0 ? (
-        <Panel><Empty text="No calls loaded" /><LoadMore store={store} /></Panel>
+        <Panel><Empty text={store.loaded ? "No calls loaded" : "Loading calls..."} hint="Call transcripts appear here when a voice investigation starts." /><LoadMore store={store} /></Panel>
       ) : (
-        <div className="flex flex-col lg:flex-row gap-6">
-          <div className="flex-1 min-w-0 flex flex-col gap-6">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <div className="min-w-0 flex flex-col gap-4">
             {cd && info && (
-              <div className="bg-gradient-to-br from-charcoal to-black rounded-[32px] p-6 text-white shadow-lg flex flex-col items-center justify-center min-h-[300px] text-center">
-                <div className="w-16 h-16 bg-white/10 rounded-full mb-4 flex items-center justify-center border border-white/10 relative">
-                  <PhoneCall size={28} />
-                  {info.status === 'Live' && <div className="absolute inset-0 rounded-full border border-mint-500 motion-safe:animate-ping opacity-20" />}
+              <div className="rounded-xl p-5 text-white bg-[var(--ink)]">
+                <div className="w-11 h-11 bg-white/10 text-teal-200 rounded-lg float-right ml-2 flex items-center justify-center">
+                  <PhoneCall size={20} />
                 </div>
                 <p className="text-sm text-gray-300">{cd.case.synthetic ? 'Simulated call' : 'Twilio Voice'}</p>
                 <h2 className="text-2xl font-bold mb-2">{info.caller || 'Caller'}</h2>
-                <div className="flex flex-wrap justify-center gap-3">
-                  <span>{info.status}</span>
+                <div className="flex flex-wrap items-center gap-3 border-t border-white/20 pt-3 text-sm font-semibold">
+                  <span className={info.status === 'Failed' ? 'text-red-300' : info.status === 'Live' ? 'text-teal-200' : ''}>{info.status}</span>
                   {info.duration != null && <span>{info.duration} s</span>}
                 </div>
                 <p className="mt-2 text-sm text-gray-300">Interaction {cd.case.interaction_type || 'unknown'}
@@ -59,9 +58,9 @@ export const Calls = ({ store }: { store: Store }) => {
               </div>
             )}
             <Panel title="Calls">
-              <div className="space-y-2">
+              <div className="space-y-2 scroll-list max-h-48 lg:max-h-[55vh]">
                 {calls.map(c => (
-                  <button key={c.id} onClick={() => setSel(c.id)} className={`w-full text-left p-3 rounded-lg border text-sm flex flex-wrap items-center gap-2 ${row.id === c.id ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100'}`}>
+                  <button key={c.id} onClick={() => setSel(c.id)} aria-current={row.id === c.id || undefined} className="case-option flex flex-wrap items-center gap-2">
                     <Reference item={c} />
                     <span className="text-xs text-slate-600">{c.synthetic ? 'Simulation' : 'Voice'} · {c.status} · {formatTime(c.updated_at)}</span>
                     <VerdictBadge c={c} />
@@ -71,7 +70,7 @@ export const Calls = ({ store }: { store: Store }) => {
               <LoadMore store={store} />
             </Panel>
           </div>
-          <div className="w-full lg:w-[460px] min-w-0 flex flex-col gap-6">
+          <div className="min-w-0 flex flex-col gap-4">
             {!cd ? <DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} /> : <>
               <ModeNote c={cd.case} />
               <Panel title={cd.case.status === 'closed' ? 'Transcript' : 'Live Transcript'}>

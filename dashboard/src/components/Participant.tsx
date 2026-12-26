@@ -35,14 +35,14 @@ export function Participant({ data, jump }: {
   const item = data.participant;
   const index = data.messages.findIndex(m => m.id === item?.message_id);
   const source = (mid: number, label: string) => jump
-    ? <button className="text-blue-700 underline" onClick={() => jump(mid)}>{label}</button>
-    : <a className="text-blue-700 underline" href={'/cases?case=' + encodeURIComponent(data.case.id) + '&message=' + mid}>{label}</a>;
-  return <section aria-label="Participant intent" className="my-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-    <h3 className="text-xs font-semibold text-slate-600">Participant intent</h3>
+    ? <button className="source-link" onClick={() => jump(mid)}>{label}</button>
+    : <a className="source-link" href={'/cases?case=' + encodeURIComponent(data.case.id) + '&message=' + mid}>{label}</a>;
+  return <section aria-label="Participant intent" className="my-4 rounded-lg bg-slate-50 p-3 text-[13px] text-slate-700 leading-relaxed">
+    <h3 className="eyebrow">Participant intent</h3>
     {!item ? <p>{data.messages.length ? 'Assessment unavailable' : 'Waiting for a message'}</p> : <>
-      <p className="my-1 font-semibold text-slate-900">{labels[item.intent] || 'Unclear intent'}</p>
+      <p className="my-1 text-sm font-bold text-slate-900">{labels[item.intent] || 'Unclear intent'}</p>
       <p>{reasons[item.reason] || 'More context is needed.'}</p>
-      <p className="mt-1">{modes[item.mode] || 'Awaiting assessment'} {index >= 0 && source(item.message_id, 'Message ' + (index + 1))}</p>
+      <p className="mt-1 flex flex-wrap items-center gap-x-2">{modes[item.mode] || 'Awaiting assessment'} {index >= 0 && source(item.message_id, 'Message ' + (index + 1))}</p>
       {item.history.length > 1 && <details className="mt-2"><summary className="cursor-pointer">Changes in intent</summary>
         <ol>{item.history.map(row => <li key={row.message_id}>{source(row.message_id, labels[row.intent] || 'Unclear intent')}</li>)}</ol>
       </details>}

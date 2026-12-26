@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowRight, ChevronRight, HelpCircle, Eraser, FileSearch, History, MessagesSquare,
-  Play, Plus, ShieldCheck, X,
+  Play, Plus, LockKeyhole, X,
 } from 'lucide-react';
+import { Brand } from '../components/Brand';
 import { modeLabels, time, type Mode, type Provider, type Choose } from './api';
 import { useInvestigation, type Controller } from './useInvestigation';
 import { ImportConversation } from './ImportConversation';
@@ -30,7 +31,7 @@ type Modal = 'help' | 'history' | 'reset';
 function Dialog({ modal, close, ctrl }: { modal: Modal; close: () => void; ctrl: Controller }) {
   const ref = useRef<HTMLDialogElement>(null);
   const session = ctrl.session!;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = ref.current!;
     node.showModal();
     return () => node.close();
@@ -71,13 +72,13 @@ function Welcome({ ctrl, choose }: { ctrl: Controller; choose: Choose }) {
   return <main className="pg-welcome">
     <section className="pg-intro">
       <div>
-        <h1>Investigation Playground</h1>
+        <h1 tabIndex={-1}>Investigation Playground</h1>
         <p>Explore how ScamBait AI recognises suspicious messages, checks evidence and responds to people who need help.</p>
       </div>
       {scenarios.length > 0 && <button className="pg-btn pg-primary" disabled={disabled}
         onClick={() => choose('guided', scenarios[0].id, true)}><Play />Try a sample investigation</button>}
     </section>
-    <div className="grid gap-3 sm:grid-cols-3 my-6">
+    <div className="grid gap-3 md:grid-cols-3 mt-6 mb-8">
       {modes.map(({ mode, icon: Icon, detail }) => <button key={mode} className="pg-card" disabled={disabled}
         onClick={() => {
           if (mode === 'guided') {
@@ -90,17 +91,17 @@ function Welcome({ ctrl, choose }: { ctrl: Controller; choose: Choose }) {
         <span className="pg-copy">{detail}</span>
       </button>)}
     </div>
-    <section ref={section} tabIndex={-1} className="py-3" aria-label="Guided scenarios">
+    <section ref={section} tabIndex={-1} className="pg-catalogue" aria-label="Guided scenarios">
       <h2 className="text-xl font-bold tracking-tight">Choose a guided scenario</h2>
-      <p className="pg-copy mt-1 mb-4">Choose a scenario below to start paused. The agent assesses each fictional message as it arrives.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <p className="pg-copy mt-1 mb-4">Start paused and step through each message at your own pace.</p>
+      <div className="pg-scenarios">
         {scenarios.map((s, index) => <button className="pg-scenario" key={s.id} disabled={disabled}
           onClick={() => choose('guided', s.id)}>
           <span className="pg-index">{String(index + 1).padStart(2, '0')}</span>
           <span className="min-w-0 flex-1">
             <strong>{s.title}</strong>
             <span className="pg-copy block my-1">{s.description}</span>
-            <span className="text-xs font-semibold text-blue-700">{s.steps} messages</span>
+            <span className="text-xs font-medium text-teal-800">{s.steps} messages</span>
           </span>
           <ChevronRight />
         </button>)}
@@ -122,6 +123,15 @@ export function Playground() {
     }
   }, [session, busy]);
   useEffect(() => { document.title = 'Investigation Playground · ScamBait AI'; }, []);
+  const view = snapshot?.case.id || (importing ? 'import' : 'welcome');
+  const lastView = useRef(view);
+  useLayoutEffect(() => {
+    // Move keyboard focus only when the view changes, never on a live refresh.
+    if (view === lastView.current || !session || busy === 'reset' || (ctrl.selected && !snapshot)) return;
+    lastView.current = view;
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLElement>('.pg main h1')?.focus({ preventScroll: true });
+  }, [view, session, busy, ctrl.selected, snapshot]);
   const choose: Choose = (mode, scenario, play) => {
     if (busy) return;
     setImporting(mode === 'imported');
@@ -134,21 +144,23 @@ export function Playground() {
   return <div className={'pg' + (workspace ? ' pg-active' : '')}>
     <header className="pg-top">
       <div className="pg-top-inner">
-        <div className="pg-brand"><ShieldCheck />ScamBait AI</div>
-        <span className="pg-tag pg-blue">Synthetic demo</span>
-        {session && <ModelStatus provider={snapshot?.provider || session.provider} />}
+        <Brand />
+        <div className="pg-flags">
+          <span className="pg-tag pg-demo">Synthetic demo</span>
+          {session && <ModelStatus provider={snapshot?.provider || session.provider} />}
+        </div>
         {session && <nav className="pg-actions" aria-label="Session controls">
           {(workspace || importing || ctrl.selected) && <button className="pg-btn" disabled={!!busy}
             onClick={() => choose()}><Plus />New investigation</button>}
           <button className="pg-icon" title="Session history" aria-label="Session history" onClick={() => show('history')}><History /><span className="hidden lg:inline text-xs">History</span></button>
-          <button className="pg-icon" title="How it works" aria-label="How it works" onClick={() => show('help')}><HelpCircle /></button>
+          <button className="pg-icon" title="How it works" aria-label="How it works" onClick={() => show('help')}><HelpCircle /><span className="hidden lg:inline text-xs">How it works</span></button>
           <button className="pg-icon" title="Reset session" aria-label="Reset session" disabled={busy === 'reset'}
             onClick={() => show('reset')}><Eraser /><span className="hidden lg:inline text-xs">Reset</span></button>
         </nav>}
       </div>
     </header>
     <div className="pg-alerts">
-      <p className="pg-privacy">Use fictional or redacted information. Never share passwords or OTPs. AI findings support review. No complaints are filed.</p>
+      <p className="pg-privacy"><LockKeyhole aria-hidden="true" />Use fictional or redacted information. Never share passwords or OTPs. AI findings support review. No complaints are filed.</p>
       {session && ctrl.connected === false && <p role="status" className="pg-banner">Live updates disconnected. Reconnecting… <button className="pg-link" onClick={ctrl.refresh}>Refresh</button></p>}
       {stale && <p role="alert" className="pg-banner">Updates may be delayed. <button className="pg-link" onClick={ctrl.refresh}>Reconnect</button></p>}
       {limit && <p role="status" className="pg-banner">{!ctrl.canSend ? 'The processing limit has been reached.' : 'This session is full.'} You can still open session history.</p>}

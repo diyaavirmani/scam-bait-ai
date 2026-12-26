@@ -23,7 +23,6 @@ export const Intelligence = ({ store }: { store: Store }) => {
     .flatMap(([id, list]) => list.map((i) => ({ ...i, case_id: id })))
     .filter(i => i.category === 'rejected' ? showRejected : showModel || isGrounded(i))),
     [store.intelByCase, store.rows, scope, showModel, showRejected]);
-  const toggle = 'px-3 py-1.5 rounded-lg border text-xs font-semibold';
   return (
     <div>
       <PageHeader title="Intelligence"
@@ -32,49 +31,62 @@ export const Intelligence = ({ store }: { store: Store }) => {
       <div className="flex flex-wrap items-center gap-2 mb-6">
         {(['confirmed', 'suspected', 'all'] as const).map(option => (
           <button key={option} onClick={() => setScope(option)} aria-pressed={scope === option}
-            className={`${toggle} ${scope === option ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-slate-200 text-slate-600'}`}>
+            className="filter-btn">
             {option === 'confirmed' ? 'Confirmed scams' : option === 'suspected' ? 'Suspected scams' : 'All cases, including assistance'}
           </button>
         ))}
-        <label className="ml-2 text-xs text-slate-600 flex items-center gap-1">
-          <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> show unverified suggestions
+        <label className="text-[13px] text-slate-700 flex items-center gap-2 px-1 min-h-10 cursor-pointer">
+          <input type="checkbox" className="w-4 h-4" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} /> Show unverified suggestions
         </label>
-        <label className="ml-2 text-xs text-slate-600 flex items-center gap-1">
-          <input type="checkbox" checked={showRejected} onChange={e => setShowRejected(e.target.checked)} /> show rejected history
+        <label className="text-[13px] text-slate-700 flex items-center gap-2 px-1 min-h-10 cursor-pointer">
+          <input type="checkbox" className="w-4 h-4" checked={showRejected} onChange={e => setShowRejected(e.target.checked)} /> Show rejected history
         </label>
       </div>
-      {rows.length === 0 ? <Panel><Empty text="No identifiers for this view yet" /></Panel> : (
+      {rows.length === 0 ? <Panel><Empty text="No identifiers for this view yet"
+        hint={scope === 'all' ? 'Identifiers appear when supported details are found in a conversation.' :
+          'Choose a different case filter to see identifiers from other investigations.'} /></Panel> : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-4">
             {GROUPS.map((g) => (
-              <Panel key={g.title} title={g.title} right={<span className="text-xs text-slate-400">{rows.filter((r) => g.kinds.includes(r.kind)).length}</span>}>
+              <Panel key={g.title} title={g.title} right={<span className="text-xs text-slate-600">{rows.filter((r) => g.kinds.includes(r.kind)).length}</span>}>
                 <IntelCard items={rows.filter((r) => g.kinds.includes(r.kind))} max={20} />
               </Panel>
             ))}
           </div>
-          <div className="bg-white rounded-[32px] shadow-soft border border-white/60 overflow-hidden">
-            <div className="hidden xl:grid grid-cols-12 gap-4 p-6 border-b border-gray-100 text-xs font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50">
-              <div className="col-span-2">Type</div><div className="col-span-3">Value</div><div className="col-span-2">Used as</div>
-              <div className="col-span-1">Support</div><div className="col-span-2">Case</div><div className="col-span-2">First seen</div>
+          <section className="surface">
+            <h2 className="px-4 py-3 text-base font-bold">Identifier history</h2>
+            <div className="overflow-y-auto max-h-[480px]" tabIndex={0} role="region" aria-label="Identifier history">
+              <table className="intel-table w-full table-fixed text-left text-[13px]" aria-label="Identifiers by case">
+                <thead className="sticky top-0 bg-slate-100 text-slate-600">
+                  <tr>
+                    <th className="w-[14%]">Type</th><th className="w-[24%]">Value</th>
+                    <th>Used as</th><th>Support</th><th className="w-[20%]">Case</th><th>First seen</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {rows.map((r, i) => (
+                    <tr key={r.case_id + r.kind + r.value + i} className="hover:bg-slate-50">
+                      <td data-label="Type">{KIND_LABEL[r.kind] || r.kind}</td>
+                      <td data-label="Value"><span className="font-mono font-medium">{r.value}</span></td>
+                      <td data-label="Used as">{(r.role && ROLE_LABEL[r.role]) || 'Not stated'}</td>
+                      <td data-label="Support">{isGrounded(r) ? r.category?.replace(/_/g, ' ') || 'Sender message'
+                        : <span className="text-amber-800 font-semibold">{r.category === 'rejected' ? 'Rejected' : 'Unverified'}</span>}</td>
+                      <td data-label="Case">
+                        <div className="flex flex-col items-start gap-1">
+                          <a className="font-mono source-link" href={'/cases?case=' + encodeURIComponent(r.case_id)}>{r.case_id}</a>
+                          {store.rows[r.case_id] && <VerdictBadge c={store.rows[r.case_id]} />}
+                        </div>
+                      </td>
+                      <td data-label="First seen">{formatTime(r.first_seen) || 'Unknown'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="p-2 space-y-1 max-h-[480px] overflow-y-auto">
-              {rows.map((r, i) => (
-                <div key={r.case_id + r.kind + r.value + i} className="grid grid-cols-4 xl:grid-cols-12 gap-3 p-3 items-center rounded-2xl hover:bg-gray-50 text-sm">
-                  <div className="col-span-2"><span className="px-3 py-1 bg-gray-100 rounded-lg text-xs font-medium text-gray-600">{KIND_LABEL[r.kind] || r.kind}</span></div>
-                  <div className="col-span-3 font-mono text-charcoal break-all">{r.value}</div>
-                  <div className="col-span-2 text-xs text-gray-500">{(r.role && ROLE_LABEL[r.role]) || 'not stated'}</div>
-                  <div className="col-span-1 break-words text-xs">{isGrounded(r) ? <span className="text-gray-500">{r.category?.replace(/_/g, ' ') || 'sender message'}</span> : <span className="text-yellow-800 font-semibold">{r.category === 'rejected' ? 'Rejected' : 'Unverified'}</span>}</div>
-                  <div className="col-span-2 break-all text-xs font-mono text-gray-500 flex flex-col gap-1 items-start">
-                    <span>{r.case_id}</span>{store.rows[r.case_id!] && <VerdictBadge c={store.rows[r.case_id!]} />}
-                  </div>
-                  <div className="col-span-2 text-xs text-gray-400">{formatTime(r.first_seen)}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+          </section>
         </>
       )}
-      <Panel className="mt-6"><LoadMore store={store} /></Panel>
+      <LoadMore store={store} />
     </div>
   );
 };

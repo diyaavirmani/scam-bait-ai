@@ -14,6 +14,9 @@ interface ConversationProps {
 function Composer({ ctrl }: { ctrl: Controller }) {
   const [text, setText] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (ctrl.manual) box.current?.focus();
+  }, [ctrl.manual]);
   const limit = ctrl.snapshot!.case.turns >= ctrl.session!.limits.messages;
   const disabled = !!ctrl.busy || ctrl.stale || !ctrl.canSend || limit;
   const submit = () => {
@@ -62,7 +65,7 @@ function Playback({ ctrl, choose }: Pick<ConversationProps, 'ctrl' | 'choose'>) 
         <span className="text-xs font-semibold text-slate-600">Message {step} of {scenario.steps}</span>
         <progress value={step} max={scenario.steps} aria-label="Scenario messages played" className="flex-1 min-w-0 h-2" />
       </div>
-      <div className="flex flex-wrap gap-2 my-3">
+      <div className="pg-transport">
         <button className="pg-btn pg-primary" disabled={!running && blocked} onClick={() => setRunning(!running)}>
           {running ? <><Pause />Pause</> : <><Play />{step ? 'Resume' : 'Start'}</>}
         </button>
@@ -70,7 +73,7 @@ function Playback({ ctrl, choose }: Pick<ConversationProps, 'ctrl' | 'choose'>) 
           onClick={() => ctrl.send({ type: 'next', step })}><StepForward />Next message</button>
         <button className="pg-btn" onClick={manual}>Take control</button>
       </div>
-      <div className="flex gap-4 flex-wrap">
+      <div className="flex gap-x-4 gap-y-1 flex-wrap justify-between">
         <button className="pg-link" disabled={!!busy || ctrl.full || !canSend}
           onClick={() => choose('guided', scenario.id)}><RotateCcw />Restart scenario</button>
         <button className="pg-link" disabled={!!busy} onClick={() => { setRunning(false); void ctrl.send({ type: 'finish' }); }}>
@@ -99,7 +102,6 @@ export function Conversation({ ctrl, choose, focus, evidence, report }: Conversa
   const feed = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const [unread, setUnread] = useState(false);
-  const [selected, setSelected] = useState<number>();
   const latest = () => {
     if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
     pinned.current = true;
@@ -114,17 +116,14 @@ export function Conversation({ ctrl, choose, focus, evidence, report }: Conversa
     if (!focus) return;
     const node = feed.current?.querySelector<HTMLElement>('[data-message-id="' + focus.id + '"]');
     if (!node) return;
-    setSelected(focus.id);
     node.focus({ preventScroll: true });
     node.scrollIntoView({ block: 'center' });
-    const timer = window.setTimeout(() => setSelected(undefined), 4500);
-    return () => window.clearTimeout(timer);
   }, [focus]);
   return <>
     <header className="pg-conversation-head">
       <div className="min-w-0">
         <p className="pg-overline">{closed ? 'Investigation complete' : guided ? 'Guided simulation' : scenario ? 'Manual chat' : 'Interactive chat'}</p>
-        <h1>{scenario?.title || (imported ? 'Imported conversation' : 'Conversation')}</h1>
+        <h1 tabIndex={-1}>{scenario?.title || (imported ? 'Imported conversation' : 'Conversation')}</h1>
       </div>
       {!closed && <button className="pg-btn" disabled={!!busy || !messages.length}
         onClick={() => { ctrl.setRunning(false); void ctrl.send({ type: 'finish' }); }}>Finish investigation</button>}
@@ -139,11 +138,11 @@ export function Conversation({ ctrl, choose, focus, evidence, report }: Conversa
         <span className="pg-emblem"><MessagesSquare /></span>
         <h2>{guided ? 'Ready to play' : 'Try a fictional message'}</h2>
         <p>{guided ? scenario?.description : 'Write as the person contacting the agent. Try a payment request, an ordinary notice or a request for help.'}</p>
-        {guided && <p>Start playback or send one message at a time. Pause at any point to inspect the findings.</p>}
+        {guided && <p>Play continuously or step through one message at a time. Pause to review findings.</p>}
       </div>}
       {imported && <p className="pg-copy">Imported text with speaker roles supplied by you. No replies were sent.</p>}
       {messages.map(message => <article key={message.id} data-message-id={message.id} tabIndex={-1}
-        aria-current={selected === message.id || undefined}
+        aria-current={focus?.id === message.id || undefined}
         className={'pg-bubble ' + (message.role === 'sender' ? 'pg-incoming' : 'pg-answer')}>
         <div className="flex flex-wrap justify-between items-center gap-x-3 text-xs mb-1">
           <b>{messageLabel(message, imported)}</b>
@@ -157,7 +156,7 @@ export function Conversation({ ctrl, choose, focus, evidence, report }: Conversa
       {closed && <p className="pg-resolved"><CheckCircle2 />Completed · {words(c.completion_reason)}</p>}
     </div>
     {unread && <button onClick={latest} className="pg-link mx-auto py-2"><ArrowDown />New messages</button>}
-    {selected != null && <button onClick={evidence} className="pg-link mx-auto py-2">Return to evidence</button>}
+    {focus && <button onClick={evidence} className="pg-link mx-auto py-2">Return to evidence</button>}
     <span role="status" className={pending || busy === 'finish' ? 'pg-pending' : 'sr-only'}>
       {pending ? 'Assessing conversation…' : busy === 'finish' ? 'Finishing investigation…' : ''}
     </span>

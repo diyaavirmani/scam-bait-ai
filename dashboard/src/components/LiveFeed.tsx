@@ -8,19 +8,19 @@ export interface FeedMsg extends Msg { meta?: { model?: string; ms?: number; pro
 
 export const PersonaBadge = ({ meta }: { meta?: FeedMsg['meta'] }) => {
   if (!meta) return null;
-  if (meta.degraded) return <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-yellow-50 text-yellow-700 border border-yellow-200">fallback reply</span>;
+  if (meta.degraded) return <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-yellow-50 text-yellow-700 border border-yellow-200">fallback reply</span>;
   if (!meta.model) return null;
   const provider = meta.provider === 'openai' ? 'OpenAI' : 'Cerebras';
   const time = seconds(meta.ms);
   return (
-    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-100">
+    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-slate-50 text-slate-700 border border-slate-100">
       {provider} {meta.model}{time ? ', ' + time : ''}
     </span>
   );
 };
 
 const Tag = ({ text, tone, title }: { text: string; tone: string; title?: string }) => (
-  <span title={title} className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${tone}`}>{text}</span>
+  <span title={title} className={`text-xs font-semibold px-1.5 py-0.5 rounded border ${tone}`}>{text}</span>
 );
 
 interface ReviewView {
@@ -34,7 +34,7 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
   const shown = review ? messages : messages.slice(-limit);
   if (shown.length === 0) return <Empty text={empty || 'Waiting for the first message'} />;
   return (
-    <div className="h-full w-full overflow-y-auto space-y-3 pr-2 pb-2 flex flex-col">
+    <div tabIndex={0} aria-label="Messages" role="region" className="h-full w-full overflow-y-auto focus-visible:-outline-offset-2 space-y-3 p-1.5 flex flex-col">
       {shown.map((msg) => {
         const isSender = msg.role === 'scammer';
         const isScammer = isSender && isLead(msg, 'confirmed');
@@ -49,23 +49,23 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
           <div key={msg.case_id + msg.id} data-message-id={review ? msg.id : undefined}
             aria-current={selected || undefined} tabIndex={review ? -1 : undefined}
             className={cn('flex shrink-0 gap-3 p-3 rounded-xl text-sm max-w-[95%]',
-            selected && review?.highlight && 'ring-2 ring-inset ring-blue-600',
-            isScammer ? 'bg-red-50 text-red-900 self-start mr-auto border border-red-100 shadow-sm'
-              : isSender ? 'bg-white text-slate-800 self-start mr-auto border border-slate-200 shadow-sm'
-                : 'bg-blue-50 text-blue-900 self-end ml-auto border border-blue-100 shadow-sm',
-            ['undelivered', 'failed', 'canceled'].includes(msg.delivery || '') && 'opacity-70 border-dashed')}>
-            <div className={cn('w-8 h-8 rounded-full flex items-center justify-center shrink-0 border',
-              isScammer ? 'bg-white border-red-200 text-red-500' : isSender ? 'bg-slate-50 border-slate-200 text-slate-500'
-                : 'bg-white border-blue-200 text-blue-500')}>
+            selected && review?.highlight && 'ring-2 ring-inset ring-teal-600',
+            isScammer ? 'bg-red-50 text-red-900 self-start mr-auto border border-red-100 '
+              : isSender ? 'bg-white text-slate-800 self-start mr-auto border border-slate-200 '
+                : 'bg-teal-50 text-teal-900 self-end ml-auto border border-teal-100 ',
+            ['undelivered', 'failed', 'canceled'].includes(msg.delivery || '') && 'border-dashed')}>
+            <div className={cn('w-8 h-8 rounded-full hidden sm:flex items-center justify-center shrink-0 border',
+              isScammer ? 'bg-white border-red-200 text-red-700' : isSender ? 'bg-slate-50 border-slate-200 text-slate-600'
+                : 'bg-white border-teal-200 text-teal-700')}>
               {isScammer ? <ShieldAlert size={14} /> : isSender ? <MessageSquare size={14} /> : <User size={14} />}
             </div>
             <div className="min-w-0">
-              <p className="font-semibold text-xs mb-1 opacity-70 flex flex-wrap items-center gap-2">
+              <p className="font-semibold text-xs mb-1 flex flex-wrap items-center gap-2">
                 <span>{actor}, {imported && !msg.source_timestamp ? 'imported at ' : ''}{when}</span>
                 {!review && msg.channel && <ChannelBadge channel={msg.channel} />}
                 {imported && <Tag text="Imported" tone="bg-white text-slate-700" />}
                 {review && <span>#{msg.id}</span>}
-                {selected && <Tag text="Linked message" tone="bg-blue-700 text-white" />}
+                {selected && <Tag text="Linked message" tone="bg-teal-700 text-white" />}
                 {review?.evidence.has(msg.id) && <Tag text="Evidence reference" tone="bg-slate-50 text-slate-700" />}
                 {isSender && <Tag {...caseLabel(msg)} />}
                 {!isSender && !imported && <PersonaBadge meta={msg.meta} />}

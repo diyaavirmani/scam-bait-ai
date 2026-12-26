@@ -1,7 +1,7 @@
 import { ReviewControls } from '../components/ReviewControls';
 import { Related } from '../components/Related';
 import { Participant } from '../components/Participant';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, FileText, ListChecks, MessagesSquare, Play, FileSearch } from 'lucide-react';
 import { modeLabels, time, words, type Snapshot, type Choose } from './api';
 import { KIND_LABEL, ROLE_LABEL } from '../lib/utils';
@@ -37,7 +37,7 @@ function EvidenceList({ data, jump, ctrl }: { data: Snapshot; jump: Jump; ctrl: 
       const superseded = item.superseded_by != null;
       return <article key={i} className="pg-evidence">
         <span className="pg-overline">{KIND_LABEL[item.kind] || words(item.kind)}</span>
-        <p className={'font-bold my-1 ' + (superseded ? 'line-through text-slate-500' : '')}>{item.value}</p>
+        <p className={'font-semibold text-base my-1 ' + (superseded ? 'line-through text-slate-500' : '')}>{item.value}</p>
         <p className="pg-copy">{superseded ? 'Superseded' : labels[item.category] || words(item.category)}
           {item.role && item.role !== 'unspecified' && ' · ' + (ROLE_LABEL[item.role] || words(item.role))}
         </p>
@@ -78,20 +78,20 @@ function Sidebar({ ctrl, choose }: { ctrl: Controller; choose: Choose }) {
   const disabled = !!ctrl.busy || ctrl.full || !ctrl.canSend;
   return <aside className="pg-sidebar">
     <p className="pg-overline">Investigation modes</p>
-    <div className="mt-3 mb-6">
+    <div className="mt-2 mb-5">
       {([['interactive', MessagesSquare], ['guided', Play], ['imported', FileSearch]] as const).map(([mode, Icon]) =>
         <button type="button" key={mode} className="pg-mode" disabled={disabled}
           aria-current={ctrl.snapshot!.case.mode === mode ? 'page' : undefined}
           onClick={() => mode === 'guided' ? choose() : choose(mode)}><Icon />{modeLabels[mode]}</button>)}
     </div>
-    <p className="pg-overline">Guided scenarios</p>
-    <div className="mt-2 mb-6">
+    <p className="pg-overline border-t pt-4">Guided scenarios</p>
+    <div className="mt-2 mb-5">
       {ctrl.session!.scenarios.map(s => <button className="pg-row" key={s.id} disabled={disabled}
         aria-current={s.id === ctrl.scenario?.id ? 'page' : undefined} onClick={() => choose('guided', s.id)}>
         {s.title}
       </button>)}
     </div>
-    <p className="pg-overline mb-2">Session history</p>
+    <p className="pg-overline border-t pt-4 mb-2">Session history</p>
     <HistoryList ctrl={ctrl} />
   </aside>;
 }
@@ -108,11 +108,29 @@ export function Workspace({ ctrl, choose }: { ctrl: Controller; choose: Choose }
   const activeTab = !mobile && tab === 'chat' ? 'evidence' : tab;
   const [focus, setFocus] = useState<{ id: number }>();
   const panel = useRef<HTMLElement>(null);
+  // On mobile the previous panel can be display:none. Reset after React reveals the new one.
+  useLayoutEffect(() => {
+    if (panel.current && activeTab !== 'chat') panel.current.scrollTop = 0;
+  }, [activeTab]);
   const data = ctrl.snapshot!;
-  const jump = (id: number) => { setFocus({ id }); setTab('chat'); };
+  const origin = useRef<HTMLElement | null>(null);
+  const jump = (id: number) => {
+    origin.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+    setFocus({ id });
+    setTab('chat');
+  };
   const select = (id: Tab) => {
-    if (panel.current) panel.current.scrollTop = 0;
+    setFocus(undefined);
+    if (panel.current && id === activeTab) panel.current.scrollTop = 0;
     setTab(id);
+  };
+  const moveTo = (id: Tab) => {
+    select(id);
+    requestAnimationFrame(() => {
+      const target = id === 'chat' ? document.querySelector<HTMLElement>('.pg-chat h1')
+        : id === 'evidence' && origin.current?.isConnected ? origin.current : panel.current;
+      target?.focus();
+    });
   };
   return <main className={'pg-workspace pg-tab-' + tab}>
     <Sidebar ctrl={ctrl} choose={choose} />
@@ -123,17 +141,17 @@ export function Workspace({ ctrl, choose }: { ctrl: Controller; choose: Choose }
     </nav>
     <section className="pg-chat" aria-label="Investigation conversation">
       <Conversation ctrl={ctrl} choose={choose} focus={focus}
-        evidence={() => select('evidence')} report={() => select('report')} />
+        evidence={() => moveTo('evidence')} report={() => moveTo('report')} />
     </section>
-    <aside className="pg-findings" aria-label="Investigation findings" ref={panel}>
+    <aside className="pg-findings" aria-label="Investigation findings" ref={panel} tabIndex={0}>
       {tab !== 'report' && <Assessment data={data} />}
-      {tab !== 'report' && <Participant data={data} jump={jump} />}
+      {activeTab !== 'activity' && activeTab !== 'report' && <Participant data={data} jump={jump} />}
       {(tab === 'evidence' || tab === 'chat') && <EvidenceList data={data} jump={jump} ctrl={ctrl} />}
       {tab === 'evidence' || tab === 'chat' ? <Related rows={data.related || []} jump={jump} open={ctrl.open} /> : null}
       {tab === 'activity' && <Timeline data={data} jump={jump} />}
-      {tab === 'report' && <Report ctrl={ctrl} back={() => select('chat')} choose={choose} />}
+      {tab === 'report' && <Report ctrl={ctrl} back={() => moveTo('chat')} choose={choose} />}
       {tab !== 'report' && ctrl.closed &&
-        <button className="pg-link mt-5" onClick={() => select('report')}><FileText />Report · {words(data.report_state.status)}</button>}
+        <button className="pg-link mt-5" onClick={() => moveTo('report')}><FileText />Report · {words(data.report_state.status)}</button>}
     </aside>
   </main>;
 }

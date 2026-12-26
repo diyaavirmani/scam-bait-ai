@@ -81,6 +81,7 @@ async function getJSON(url: string, signal?: AbortSignal) {
 
 function toCaseData(d: any): CaseData {
   return {
+    participant: d.participant, checklist: d.checklist, related: d.related,
     report_state: d.report_state, messages: d.messages || [],
     case: { ...d.case, turns: d.turns, current_interaction: d.state?.current_interaction ?? d.case.current_interaction },
     intel: d.intel || [], events: d.events || [], evidence: d.evidence || [], reviews: d.reviews || [],
@@ -437,6 +438,15 @@ export function useCaseDetail(store: Store, id: string | null | undefined) {
   const related = store.networks.find(n => id && n.case_ids.includes(id));
   const membership = JSON.stringify(related || null);
   const previous = useRef<{ id: string; membership: string }>();
+  const disconnected = useRef(false);
+  useEffect(() => {
+    if (!store.connected) {
+      if (previous.current?.id === id) disconnected.current = true;
+    } else if (disconnected.current) {
+      disconnected.current = false;
+      if (id) loadDetail(id, true);
+    }
+  }, [id, store.connected, loadDetail]);
   useEffect(() => {
     if (!id || store.networkStatus !== 'ready') return;
     if (previous.current?.id === id && previous.current.membership !== membership) loadDetail(id, true);

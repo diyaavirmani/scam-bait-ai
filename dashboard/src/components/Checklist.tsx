@@ -24,14 +24,17 @@ export function Checklist({ value, openSource, messages }: {
 }) {
   return <section aria-label="Investigation checklist" className="mt-3 border-t border-slate-200 pt-3">
     <details>
-      <summary className="cursor-pointer font-semibold">Investigation checklist
-        <span className="block font-normal text-slate-600">{value.established} of {value.applicable} applicable objectives established</span>
+      <summary className="cursor-pointer font-semibold text-sm text-slate-900">Investigation checklist
+        <span className="block mt-1 text-[13px] leading-snug font-normal text-slate-600">{value.established} of {value.applicable} applicable objectives established</span>
+        {value.applicable > 0 && <span aria-hidden="true" className="block my-2 h-1.5 rounded-full bg-slate-200">
+          <span className="block h-full bg-teal-700 rounded-full" style={{ width: (100 * value.established / value.applicable) + '%' }} />
+        </span>}
       </summary>
       <ul className="my-2 divide-y divide-slate-200">{value.objectives.map(item =>
         <li className="py-2 break-words" key={item.id}>
-          <div className="flex flex-wrap justify-between gap-x-2">
+          <div className="flex flex-wrap justify-between items-center gap-x-2">
             <strong>{objective[item.id]}</strong>
-            <span className={item.status === 'needs_review' ? 'text-amber-800' : item.status === 'established' ? 'text-emerald-800' : 'text-slate-600'}>
+            <span className={'text-xs font-medium ' + (item.status === 'needs_review' ? 'text-amber-800' : item.status === 'established' ? 'text-teal-800' : 'text-slate-600')}>
               {status[item.status]}
             </span>
           </div>
@@ -42,7 +45,7 @@ export function Checklist({ value, openSource, messages }: {
           })}</div>
         </li>)}</ul>
     </details>
-    <p className="mt-2 text-xs font-semibold text-slate-600">Next action</p>
-    <p>{next[value.next_action]}</p>
+    <p className="mt-3 font-semibold text-slate-600">Next action</p>
+    <p className="font-semibold text-teal-800">{next[value.next_action]}</p>
   </section>;
 }

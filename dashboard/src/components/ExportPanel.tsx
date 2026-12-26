@@ -57,7 +57,7 @@ export const ExportPanel = ({ cd, report, checking, refresh }: Props) => {
     }
   };
   return (
-    <Panel title="Export">
+    <Panel id="case-export" title="Export">
       {!isLead(cd.case) && <Notice tone="info">This export records the conversation and names no suspects.</Notice>}
       {isLead(cd.case, 'suspected') && <Notice tone="info">This export describes provisional leads only.</Notice>}
       {checking ? <p className="text-sm mb-3">Checking package status...</p> : report.status !== 'available' && (
@@ -66,12 +66,12 @@ export const ExportPanel = ({ cd, report, checking, refresh }: Props) => {
       <div className="flex gap-3 flex-wrap mb-4">
         {(['csv', 'pdf'] as const).map(ext => (
           <button key={ext} disabled={busy || checking} onClick={() => download(ext)}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
+            className="action">
             <Download size={16} /> {ext.toUpperCase()}
           </button>
         ))}
       </div>
-      <p className="text-xs text-slate-600 mb-2">Use files with the same package ID. Changes to a case, its evidence or its report can create a new package.</p>
+      <p className="text-[13px] text-slate-600 mb-2">Use files with the same package ID. Changes to a case, its evidence or its report can create a new package.</p>
       {error && <p role="alert" className="text-sm text-red-700 mb-2">{error}</p>}
       {Object.entries(files).map(([ext, file]) => (
         <p key={ext} className="text-xs font-mono text-slate-600 break-all">

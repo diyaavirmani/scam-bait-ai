@@ -47,20 +47,20 @@ const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps
     }
   };
   return (
-    <section role="group" aria-label={item.value} className="border rounded-lg p-3 text-sm min-w-0 break-words">
+    <section role="group" aria-label={item.value} className="border border-slate-200 rounded-lg p-3 sm:p-4 text-sm min-w-0">
       <div className="flex flex-wrap gap-2 items-center">
-        <span className="text-xs font-bold uppercase text-slate-500">{KIND_LABEL[item.kind] || item.kind}</span>
-        <span className="font-mono break-all">{item.value}</span>
+        <span className="eyebrow">{KIND_LABEL[item.kind] || item.kind}</span>
+        <span className="font-mono text-base font-semibold">{item.value}</span>
         <span className={'text-xs px-2 py-1 rounded font-semibold ' + (item.category === 'rejected'
-          ? 'bg-red-50 text-red-800' : supported ? 'bg-blue-50 text-blue-800' : 'bg-yellow-50 text-yellow-800')}>
+          ? 'bg-red-50 text-red-800' : supported ? 'bg-teal-50 text-teal-800' : 'bg-yellow-50 text-yellow-800')}>
           {tag}
         </span>
       </div>
-      <div className="my-2 flex gap-x-3 gap-y-1 flex-wrap text-xs text-slate-600">
+      <div className="my-2 flex items-center gap-x-3 gap-y-1 flex-wrap text-[13px] text-slate-600">
         {origin && <span>Source: {origin}</span>}
         {item.role && item.role !== 'unspecified' && <span>Role: {ROLE_LABEL[item.role] || item.role}</span>}
         {sources.map(s => (
-          <button key={s.message_id} className="underline font-semibold text-blue-700"
+          <button key={s.message_id} className="source-link"
             onClick={() => open(s.message_id)}>Message {s.message_id}</button>
         ))}
       </div>
@@ -68,7 +68,7 @@ const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps
         <p className="text-xs mb-2 text-yellow-800">No supporting message. A model suggestion cannot be confirmed without a source.</p>
       )}
       {item.reason && <p className="text-xs mb-2 text-slate-600">{item.reason}</p>}
-      {history.length > 0 && <details className="mb-2 text-xs text-slate-600">
+      {history.length > 0 && <details className="mb-2 text-[13px] text-slate-600">
         <summary className="cursor-pointer font-semibold">Review history ({history.length})</summary>
         {history.slice().reverse().map(r => <p className="mt-1" key={r.id}>
           {r.decision}{r.corrected_value && ' to ' + r.corrected_value}{r.reviewer ? ' by ' + r.reviewer : ''}, {formatDateTime(r.created_at)}{r.note && ' / ' + r.note}
@@ -77,10 +77,14 @@ const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps
       {item.intel_ids.length ? (
         <>
           <div className="grid sm:grid-cols-2 gap-2">
-            <input disabled={pending} maxLength={80} value={reviewer} onChange={e => setReviewer(e.target.value)}
-              aria-label="Evidence reviewer" placeholder="Reviewer (optional)" className="border rounded-md p-2 min-w-0" />
-            <input disabled={pending} maxLength={2000} value={note} onChange={e => { setEditingAt(prev => prev ?? item.revision); setNote(e.target.value); }}
-              aria-label="Evidence note" placeholder="Evidence note" className="border rounded-md p-2 min-w-0" />
+            <label className="text-[13px] font-medium">Reviewer (optional)
+              <input disabled={pending} maxLength={80} value={reviewer} onChange={e => setReviewer(e.target.value)}
+              aria-label="Evidence reviewer" placeholder="Reviewer (optional)" className="data-input mt-1" />
+            </label>
+            <label className="text-[13px] font-medium">Evidence note
+              <input disabled={pending} maxLength={2000} value={note} onChange={e => { setEditingAt(prev => prev ?? item.revision); setNote(e.target.value); }}
+              aria-label="Evidence note" placeholder="Evidence note" className="data-input mt-1" />
+            </label>
           </div>
           <ReviewControls disabled={pending} supported={item.confirmable ?? supported}
             decision={item.review?.decision} save={save}
@@ -98,13 +102,13 @@ const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps
 export const EvidencePanel = ({ cd, store, open }: { cd: CaseData; store: Store; open: (id: number) => void }) => {
   const records = newestIntel((cd.evidence_records || []).map(r => ({ ...r, id: Math.max(0, ...r.intel_ids) })));
   return (
-    <Panel title="Evidence review">
-      <p className="text-xs text-slate-600 mb-3">
+    <Panel id="case-evidence" title="Evidence review">
+      <p className="text-[13px] text-slate-600 mb-3 leading-relaxed">
         Review each item against its source. These decisions affect evidence and network leads. The fraud assessment is separate.
       </p>
       {records.length === 0 && !cd.intel.length && <Empty text="No identifiers yet" />}
       {records.length === 0 && cd.intel.length > 0 && <p className="text-sm text-slate-600">Checking evidence status...</p>}
-      <div className="space-y-3 max-h-[600px] overflow-y-auto">
+      <div className="space-y-3 sm:max-h-[600px] scroll-list">
         {records.map(item => (
           <EvidenceItem key={item.kind + ':' + item.norm} item={item} records={records} caseId={cd.case.id} store={store} open={open}
             history={(cd.item_reviews || []).filter(r => r.kind === item.kind && r.norm === item.norm)} />

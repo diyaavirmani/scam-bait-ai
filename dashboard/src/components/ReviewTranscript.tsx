@@ -33,16 +33,16 @@ export const ReviewTranscript = ({ cd, message, loading }: {
     setSeen(messages.length);
   };
   return (
-    <Panel title="Transcript" right={<span className="text-xs text-slate-500">{messages.length} messages</span>}>
+    <Panel id="case-transcript" title="Transcript" right={<span className="text-xs text-slate-500">{messages.length} messages</span>}>
       {message !== null && !loading && selected === null && (
         <Notice tone="warn">The linked message is unavailable in this case. Check the evidence reference.</Notice>
       )}
       {!!cd.case.imported && <Notice tone="info">Imported transcript. Sender roles and times were supplied with the transcript.</Notice>}
-      <div className="h-80 sm:h-96" ref={region} role="region" aria-label="Conversation transcript">
+      <div className={messages.length ? 'h-80 sm:h-96' : ''} ref={region} role="region" aria-label="Conversation transcript">
         <LiveFeed messages={messages} empty="No messages yet" review={{ selected, highlight, evidence: sources }} />
       </div>
       {messages.length > seen && (
-        <button className="text-sm text-blue-700 mt-3 underline" onClick={latest}>View new messages</button>
+        <button className="text-sm text-teal-700 mt-3 underline" onClick={latest}>View new messages</button>
       )}
     </Panel>
   );

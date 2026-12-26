@@ -34,10 +34,8 @@ function Downloads({ id }: { id: string }) {
     }
   };
   return <>
-    <div className="flex flex-wrap gap-2">
-      <button className="pg-btn pg-primary" disabled={busy} onClick={() => download('pdf')}><Download />Download PDF</button>
-      <button className="pg-btn" disabled={busy} onClick={() => download('csv')}><Download />Download CSV</button>
-    </div>
+    <button className="pg-btn pg-primary" disabled={busy} onClick={() => download('pdf')}><Download />Download PDF</button>
+    <button className="pg-btn" disabled={busy} onClick={() => download('csv')}><Download />Download CSV</button>
     {failed && <p className="pg-banner mt-2" role="alert">Download failed. Check the session and try again.</p>}
   </>;
 }
@@ -52,18 +50,20 @@ export function Report({ ctrl, back, choose }: { ctrl: Controller; back: () => v
     !['unverified', 'rejected'].includes(e.category) && (e.message_id || e.sources?.length));
   return <section>
     <h2 className="pg-heading"><FileText />Investigation report</h2>
-    <p role="status" className="pg-copy mb-3">
+    <p role="status" className={status === 'failed' || status === 'outdated' ? 'pg-banner' : 'pg-copy mb-3'}>
       {current ? 'Available · Version ' + report.version + (at ? ' · ' + time(at, true) : '') :
         status === 'failed' ? 'Generation failed. Your messages and evidence are still available.' :
         status === 'outdated' ? 'Outdated. A change to this investigation requires a new report.' :
         status === 'generating' ? 'Generating report…' :
         ctrl.closed ? 'No report has been generated yet.' : 'Finish the investigation to prepare a report.'}
     </p>
-    {current ? <Downloads id={c.id} /> : ctrl.closed && status !== 'generating' &&
+    {current ? <div className="flex flex-wrap gap-2 items-center mb-4">
+      <Downloads id={c.id} />
+      <ReportDownload path={path} version={report.version} />
+    </div> : ctrl.closed && status !== 'generating' &&
       <button className="pg-btn" disabled={!!ctrl.busy || !ctrl.canSend} onClick={() => ctrl.send({ type: 'report' })}>
         {ctrl.busy === 'report' ? 'Requesting report…' : 'Regenerate report'}
       </button>}
-    {current && <ReportDownload path={path} version={report.version} />}
     {previous.length > 0 && <details className="my-2 text-sm">
       <summary className="cursor-pointer font-semibold">Previous versions ({previous.length})</summary>
       <p>Historical copies may contain outdated conclusions.</p>
@@ -75,6 +75,20 @@ export function Report({ ctrl, back, choose }: { ctrl: Controller; back: () => v
       </div>)}
     </details>}
     {ctrl.closed && <>
+      {current && <div className="space-y-2 text-sm leading-relaxed whitespace-pre-wrap mt-4 pt-4 border-t">
+        {report.summary && <>
+          <h3 className="font-bold">Summary</h3>
+          <p>{report.summary}</p>
+        </>}
+        {report.risk && <p><b>Reported risk</b> {words(report.risk)}</p>}
+        {report.key_points?.length ? <ul className="list-disc pl-4">{report.key_points.map((item, i) => <li key={i}>{item}</li>)}</ul> : null}
+        {report.modus_operandi && <p>{report.modus_operandi}</p>}
+        {report.recommended_action && <p><b>Suggested next steps</b> {report.recommended_action}</p>}
+      </div>}
+      <div className="mt-4"><Assessment data={data} /></div>
+      {current && <ReportFacts report={report} />}
+      {!report?.analytics && grounded.filter(e => e.kind === 'amount').map((e, i) => <p key={i} className="mt-2"><b>{e.value}</b> · {words(e.role || 'amount')}</p>)}
+      <h3 className="font-bold mt-4">Investigation details</h3>
       <dl className="pg-facts mb-4">
         <dt>Investigation</dt><dd>{c.id}</dd>
         <dt>Mode</dt><dd>{modeLabels[c.mode]}</dd>
@@ -85,16 +99,6 @@ export function Report({ ctrl, back, choose }: { ctrl: Controller; back: () => v
         <dt>Linked findings</dt><dd>{grounded.length}</dd>
         <dt>Reason</dt><dd>{words(c.completion_reason)}</dd>
       </dl>
-      <Assessment data={data} />
-      {current && <div className="space-y-3 leading-relaxed whitespace-pre-wrap">
-        <ReportFacts report={report} />
-        {report.summary && <p>{report.summary}</p>}
-        {report.risk && <p><b>Reported risk</b> {words(report.risk)}</p>}
-        {report.key_points?.length ? <ul className="list-disc pl-4">{report.key_points.map((item, i) => <li key={i}>{item}</li>)}</ul> : null}
-        {report.modus_operandi && <p>{report.modus_operandi}</p>}
-        {report.recommended_action && <p><b>Suggested next steps</b> {report.recommended_action}</p>}
-      </div>}
-      {!report?.analytics && grounded.filter(e => e.kind === 'amount').map((e, i) => <p key={i} className="mt-2"><b>{e.value}</b> · {words(e.role || 'amount')}</p>)}
       <button className="pg-btn mt-5" onClick={() => choose()}>Start new investigation</button>
     </>}
     <p className="mt-4"><button className="pg-link" onClick={back}><ArrowLeft />Return to conversation</button></p>

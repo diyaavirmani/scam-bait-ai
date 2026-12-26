@@ -11,7 +11,7 @@ import { IntelCard } from '../components/IntelCard';
 
 export const VerdictBadge = ({ c }: { c: Case }) => {
   const { text, tone } = caseLabel(c);
-  return <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${tone}`}>{text}</span>;
+  return <span className={`text-xs font-semibold px-2 py-0.5 rounded border ${tone}`}>{text}</span>;
 };
 
 /** Shown in place of a case that is loading or that failed to load (never an empty pane that looks like no data). */
@@ -39,9 +39,9 @@ export const LoadMore = ({ store }: { store: Store }) => {
   const total = store.snapshot?.total_cases ?? shown;
   if (shown >= total) return null;
   return (
-    <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+    <div className="mt-4 flex flex-wrap gap-2 items-center justify-between text-xs text-slate-600">
       <span>{shown} of {total} cases loaded</span>
-      <button disabled={store.loadingMore} onClick={store.loadMore} className="px-3 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 font-semibold">
+      <button disabled={store.loadingMore} onClick={store.loadMore} className="secondary shrink-0">
         {store.loadingMore ? 'Loading...' : 'Load more'}
       </button>
     </div>
@@ -59,14 +59,14 @@ export const DetectionPanel = ({ cd, health }: { cd: CaseData; health: Health | 
       {rows.length === 0 ? <Empty text="No verdict yet" /> : (
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {rows.slice(-8).map((e, i) => (
-            <div key={(e.id ?? i) + ''} className="grid grid-cols-6 gap-2 items-center break-words text-xs p-2 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="col-span-2 text-xs font-bold uppercase text-slate-500">{e.data.recheck ? 'recheck' : e.data.stage}</span>
-              <span className="col-span-3">Cerebras <b>{pct(e.data.p_cerebras)}</b></span>
-              <span className="col-span-3">Decisions {e.data.reason_code === 'low_risk_primary'
+            <div key={(e.id ?? i) + ''} className="grid grid-cols-2 gap-2 items-center text-[13px] p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="text-xs font-bold uppercase text-slate-600">{e.data.recheck ? 'recheck' : e.data.stage}</span>
+              <span className="text-right">Cerebras <b>{pct(e.data.p_cerebras)}</b></span>
+              <span className="col-span-full">Decisions {e.data.reason_code === 'low_risk_primary'
                 ? 'Not requested' : e.data.decisions_available === false
                 ? <span className="text-slate-600">Unavailable at detection</span> : <b>{pct(e.data.p_decisions)}</b>}</span>
-              <span className={`col-span-2 font-bold ${e.data.verdict === 'scam' ? 'text-red-600' : e.data.verdict === 'not_scam' ? 'text-green-600' : 'text-slate-500'}`}>{e.data.verdict}</span>
-              <span className="col-span-2 text-[11px] text-slate-500">{deciderLabel(e.data.decided_by)}</span>
+              <span className={`font-bold ${e.data.verdict === 'scam' ? 'text-red-600' : e.data.verdict === 'not_scam' ? 'text-green-600' : 'text-slate-500'}`}>{e.data.verdict}</span>
+              <span className="text-right text-xs text-slate-600">{deciderLabel(e.data.decided_by)}</span>
               {e.data.reason_code && <span className="col-span-full text-slate-600">
                 {e.data.reason_code.replaceAll('_', ' ')}
                 {e.data.models && Object.values(e.data.models).length > 0 && ' · ' + Object.values(e.data.models).join(', ')}
@@ -100,8 +100,8 @@ export const SpeedPanel = ({ store }: { store: Store }) => {
           {limits.map((l: any) => (
             <div key={l.model}>
               <div className="flex justify-between text-xs text-slate-500 mb-1"><span>{l.model}</span><span>{l.rpm_used} of {l.rpm_limit} per min{l.waiting ? ', ' + l.waiting + ' waiting' : ''}</span></div>
-              <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full ${l.waiting ? 'bg-yellow-400' : 'bg-mint-500'}`} style={{ width: Math.min(100, (100 * l.rpm_used) / Math.max(1, l.rpm_limit)) + '%' }} />
+              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className={`h-full rounded-full ${l.waiting ? 'bg-yellow-400' : 'bg-teal-600'}`} style={{ width: Math.min(100, (100 * l.rpm_used) / Math.max(1, l.rpm_limit)) + '%' }} />
               </div>
             </div>
           ))}
@@ -133,11 +133,11 @@ export const LiveChats = ({ store }: { store: Store }) => {
           <LoadMore store={store} />
         </Panel>
       ) : (
-        <div className="grid grid-cols-12 gap-6">
-          <Panel title="Chats" className="col-span-12 lg:col-span-3">
-            <div className="space-y-2 max-h-[640px] overflow-y-auto">
+        <div className="grid gap-4 items-start lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[minmax(15rem,24%)_minmax(0,1.2fr)_minmax(0,1fr)]">
+          <Panel title="Chats" className="lg:sticky lg:top-4">
+            <div className="space-y-2 scroll-list max-h-48 lg:max-h-[65vh]">
               {chats.map((c) => (
-                <button key={c.id} onClick={() => setSel(c.id)} className={`w-full text-left p-3 rounded-lg border text-sm ${row?.id === c.id ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100 hover:bg-slate-100'}`}>
+                <button key={c.id} onClick={() => setSel(c.id)} aria-current={row?.id === c.id || undefined} className="case-option">
                   <div className="flex flex-wrap items-center gap-2"><ChannelBadge channel={c.channel} /><Reference item={c} /></div>
                   {c.last_message && <p className="truncate my-2">{c.last_message}</p>}
                   <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-600">
@@ -148,20 +148,20 @@ export const LiveChats = ({ store }: { store: Store }) => {
             </div>
             <LoadMore store={store} />
           </Panel>
-          {row && !cd && <div className="col-span-12 lg:col-span-9"><DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} /></div>}
+          {row && !cd && <div className="lg:col-start-2"><DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} /></div>}
           {row && cd && (
             <>
-              <Panel title="Transcript" right={<ChannelBadge channel={cd.case.channel} />} className="col-span-12 lg:col-span-5 self-start">
+              <Panel title="Transcript" right={<ChannelBadge channel={cd.case.channel} />} className="lg:col-start-2">
                 <p className="mb-3 text-xs text-slate-600"><Reference item={cd.case} /> · {cd.case.status} · {scammerTurns} of {maxTurns} sender messages</p>
                 <ModeNote c={cd.case} />
-                <div className="h-[440px]"><LiveFeed messages={cd.messages.map((m) => ({
+                <div className="h-[min(440px,50dvh)]"><LiveFeed messages={cd.messages.map((m) => ({
                   ...m, channel: cd.case.channel, fraud_assessment: cd.case.fraud_assessment,
                   victim_report: cd.case.victim_report, verdict: cd.case.verdict, meta: meta[m.id],
                 }))} limit={cd.messages.length} /></div>
                 <CommunicationStats item={cd.case} />
                 <Completion key={cd.case.id} cd={cd} store={store} />
               </Panel>
-              <div className="col-span-12 lg:col-span-4 space-y-6 min-w-0">
+              <div className="lg:col-start-2 xl:col-start-3 space-y-4 min-w-0">
                 <DetectionPanel cd={cd} health={store.health} />
                 <ReportPanel key={cd.case.id} cd={cd} checking={state === 'loading'} store={store} />
                 {reportState(cd).status === 'not_generated' && state !== 'loading' && rollingSummary(cd) &&

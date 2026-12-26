@@ -13,14 +13,14 @@ const ICON: Record<string, any> = {
 export const IntelTags = ({ item }: { item: Intel }) => (
   <>
     {!isGrounded(item) && (
-      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-yellow-50 text-yellow-800 border-yellow-200">
+      <span className="text-xs font-semibold px-1.5 py-0.5 rounded border bg-yellow-50 text-yellow-800 border-yellow-200">
         {item.category === 'rejected' ? 'Rejected, excluded from evidence' : 'Unverified, not evidence'}
       </span>
     )}
-    {item.category === 'human_reviewed' && <span className="text-xs text-blue-700">Reviewed</span>}
-    {item.category === 'corrected' && <span className="text-xs text-blue-700">Corrected</span>}
+    {item.category === 'human_reviewed' && <span className="text-xs text-teal-700">Reviewed</span>}
+    {item.category === 'corrected' && <span className="text-xs text-teal-700">Corrected</span>}
     {item.role && ROLE_LABEL[item.role] && (
-      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-white text-slate-500 border-slate-200 whitespace-nowrap">
+      <span className="text-xs font-semibold px-1.5 py-0.5 rounded border bg-white text-slate-600 border-slate-200">
         {ROLE_LABEL[item.role]}
       </span>
     )}
@@ -31,9 +31,9 @@ export const IntelCard = ({ items, max = 50, empty }: { items: Intel[]; max?: nu
   const [expanded, setExpanded] = useState(false);
   const ordered = newestIntel(items);
   return (
-    <div className="flex flex-col gap-2 overflow-y-auto pr-2 max-h-[420px]">
+    <div className="flex flex-col gap-2 scroll-list max-h-[380px]">
       {items.length > max && (
-        <button className="text-xs font-semibold text-blue-700 text-left" aria-expanded={expanded}
+        <button className="source-link text-sm self-start" aria-expanded={expanded}
           onClick={() => setExpanded(value => !value)}>
           {expanded ? 'Show less' : 'Show all ' + items.length}
         </button>
@@ -42,11 +42,11 @@ export const IntelCard = ({ items, max = 50, empty }: { items: Intel[]; max?: nu
         const Icon = ICON[item.kind] || Hash;
         return (
           <div key={(item.case_id || '') + item.kind + item.value + idx}
-            className={`flex flex-wrap items-center gap-2 p-3 rounded-lg border transition-colors ${isGrounded(item) ? 'bg-slate-50 border-slate-100 hover:bg-slate-100' : 'bg-white border-dashed border-yellow-300'}`}>
-            <div className="text-blue-500 bg-blue-50 p-1.5 rounded-md"><Icon size={12} /></div>
+            className={`flex flex-wrap items-center gap-2 p-2.5 rounded-lg border ${isGrounded(item) ? 'bg-slate-50 border-slate-200' : 'bg-white border-dashed border-yellow-300'}`}>
+            <div className="text-teal-700 bg-teal-50 p-1.5 rounded-md"><Icon size={16} /></div>
             <span className="text-sm font-medium text-slate-700 font-mono break-all">{item.value}</span>
             <IntelTags item={item} />
-            <span className="ml-auto text-[10px] uppercase font-bold text-slate-400 bg-white px-1.5 py-0.5 rounded border border-slate-200 whitespace-nowrap">
+            <span className="ml-auto text-xs font-semibold text-slate-600 bg-white px-1.5 py-0.5 rounded border border-slate-200">
               {KIND_LABEL[item.kind] || item.kind}
             </span>
           </div>

@@ -11,18 +11,18 @@ export function ReportFacts({ report }: { report: Report }) {
   const facts = report.analytics;
   if (!facts) return null;
   const { active, human_reviewed, rejected, corrected, unverified } = facts.evidence;
-  return <section aria-label="Report facts" className="my-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700">
-    <h3 className="mb-1 font-semibold text-slate-900">Evidence at generation</h3>
+  return <section aria-label="Report facts" className="my-4 rounded-lg bg-slate-50 p-3 text-[13px] leading-relaxed text-slate-700">
+    <h3 className="mb-1 text-sm font-bold text-slate-900">Evidence at generation</h3>
     <p>{active} supported, including {human_reviewed} confirmed by a reviewer.</p>
     <p>{corrected} corrected · {rejected} excluded · {unverified} unverified</p>
     {!!facts.financial.length && <>
-      <h4 className="font-semibold mt-3">Financial mentions</h4>
+      <h4 className="font-bold text-sm mt-3 pt-3 border-t border-slate-200">Financial mentions</h4>
       <p>Participant statements only. No payment or loss has been independently verified.</p>
       <ul className="mt-2 divide-y divide-slate-200">{facts.financial.map((row, i) =>
         <li key={i} className="py-2 flex justify-between flex-wrap gap-x-2">
           <span>{role[row.role] || 'Context uncertain'}{row.corrected && ' (corrected)'}</span>
           <strong>{row.value || 'Amount unspecified'}</strong>
-          <small className="w-full">Source message ID {row.message_id}
+          <small className="w-full text-xs text-slate-600">Source message ID {row.message_id}
             {!!row.correction_message_ids.length && ' · Updated in ' + row.correction_message_ids.join(', ')}</small>
         </li>)}</ul>
     </>}
@@ -54,7 +54,7 @@ export function ReportDownload({ path, version, historical = false }: {
     }
   };
   return <>
-    <button type="button" className="py-2 font-semibold underline text-sm text-blue-800" disabled={state === 'pending'} onClick={download}>
+    <button type="button" className="secondary text-[13px]" disabled={state === 'pending'} onClick={download}>
       {state === 'pending' ? 'Preparing download…' : historical ? 'Download version ' + version + ' JSON' : 'Download JSON'}
     </button>
     {state === 'error' && <p role="alert" className="text-red-700">Download failed. Refresh the report and retry.</p>}

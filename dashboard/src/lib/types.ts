@@ -122,6 +122,7 @@ export interface ChecklistState {
   objectives: { id: string; observation: string; status: string; message_ids: number[]; evidence_ids: number[] }[];
 }
 export interface RelatedCase {
+  via?: string | null;
   case_id: string; channel: string | null; relationship: 'shared' | 'similar' | 'both' | 'indirect';
   shared: {kind: string; here: number; there: number}[];
   script: {similarity: number; sources: number[][]} | null;

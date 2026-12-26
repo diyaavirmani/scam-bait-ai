@@ -11,15 +11,15 @@ const LABEL = {
 };
 
 const ReportBody = ({ report, generated }: { report: Report; generated?: string | null }) => (
-  <div className="text-sm text-slate-600 space-y-2 break-words">
-    <p className="text-xs text-slate-500">
+  <div className="text-sm text-slate-700 leading-relaxed space-y-3">
+    <p className="text-[13px] text-slate-600">
       {report.generated_by === 'deterministic' ? 'Case record' : 'Model-written'}
       {report.version ? ', version ' + report.version : ''}{generated ? ', generated ' + formatDateTime(generated) : ''}
     </p>
     <p className="font-semibold text-slate-800">{report.summary}</p>
     {report.modus_operandi && <p>{report.modus_operandi}</p>}
     {Array.isArray(report.key_points) && <ul className="list-disc pl-5">{report.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>}
-    {report.risk && <p className="text-xs text-slate-500">Risk: {report.risk}. {report.recommended_action && 'Recommended: ' + report.recommended_action}</p>}
+    {report.risk && <p className="text-[13px] text-slate-600">Risk: {report.risk}. {report.recommended_action && 'Recommended: ' + report.recommended_action}</p>}
     <ReportFacts report={report} />
     {!!report.identifiers_removed && <p className="text-xs text-yellow-800">
       {report.identifiers_removed} unsupported or ineligible identifiers omitted.
@@ -45,9 +45,11 @@ export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
       setFailed(true);
     }
   };
-  if (checking && !pending) return <Panel title={title}><p role="status">Checking report status...</p></Panel>;
+  if (checking && !pending) return <Panel id="case-report" title={title}><p role="status">Checking report status...</p></Panel>;
   return (
-    <Panel title={title} right={<span role="status" className="text-sm font-semibold text-slate-700">{LABEL[status]}</span>}>
+    <Panel id="case-report" title={title} right={<span role="status" className={'text-[13px] rounded-md px-2 py-1 font-semibold ' +
+      (status === 'available' ? 'bg-teal-50 text-teal-800' : status === 'failed' ? 'bg-red-50 text-red-800' :
+        status === 'outdated' ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700')}>{LABEL[status]}</span>}>
       {failed && <Notice tone="error">The report request could not be completed. Check the current case and try again.</Notice>}
       {status === 'failed' && <Notice tone="error">The report could not be generated.</Notice>}
       {status === 'outdated' && <Notice tone="warn">
@@ -55,7 +57,9 @@ export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
       </Notice>}
       {status === 'generating' && report && <Notice tone="info">Showing a previous version while the new report is generated.</Notice>}
       {report && <ReportBody report={report} generated={generated_at} />}
-      {report && status === 'available' && <ReportDownload path={path} version={report.version} />}
+      {report && status === 'available' && <span className="inline-block mt-3 mr-2">
+        <ReportDownload path={path} version={report.version} />
+      </span>}
       {!!previous.length && (
         <details className="text-sm text-slate-700 mt-3">
           <summary className="cursor-pointer font-semibold">Previous versions ({previous.length})</summary>
@@ -67,7 +71,7 @@ export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
         </details>
       )}
       {store && <button onClick={generate} disabled={status === 'generating'}
-        className="mt-3 px-3 py-2 text-sm font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+        className="action mt-3">
         {status === 'not_generated' ? 'Generate report' : status === 'failed' ? 'Retry report'
           : status === 'generating' ? 'Generating report...' : 'Regenerate report'}
       </button>}

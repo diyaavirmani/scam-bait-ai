@@ -1,73 +1,90 @@
-import { Reply, Fingerprint, MessagesSquare } from 'lucide-react';
+import { FileCheck2, FolderSearch, MessageSquare, MessagesSquare, PhoneCall } from 'lucide-react';
 import type { Snapshot } from '../lib/types';
+import { Panel } from './Layout';
 
-const Tile = ({ icon: Icon, value, label, sub, tone, title }: any) => (
-  <div title={title} className="flex-1 bg-white rounded-xl p-6 flex items-center gap-6 shadow-sm border border-slate-200">
-    <div className={`p-4 rounded-xl ${tone}`}><Icon size={28} /></div>
-    <div className="min-w-0">
-      <h2 className="text-3xl font-bold text-slate-900">{value}</h2>
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      {sub && <p className="text-xs text-slate-400 mt-1">{sub}</p>}
-    </div>
-  </div>
-);
+const counts = [
+  ['suspected_scams', 'Suspected scams', 'text-amber-800'], ['confirmed_scams', 'Confirmed scams', 'text-red-700'],
+  ['not_scam', 'Legitimate', 'text-teal-800'], ['unknown', 'Unknown', ''],
+  ['needs_review', 'Needs review', 'text-amber-800'], ['victim_reports', 'Victim assistance', ''],
+  ['active_conversations', 'Active conversations', ''], ['closed_conversations', 'Closed conversations', ''],
+] as const;
 
-/** Totals over every case in the database (server side), each with its definition on hover. */
+/** All-case metrics come from the server. A loaded page may contain only part of the caseload. */
 export const StatsHeader = ({ snapshot }: { snapshot: Snapshot | null }) => {
-  if (!snapshot) {
-    return (
-      <div className="mb-6 p-6 bg-white rounded-xl border border-slate-200 text-sm text-slate-400">Totals not loaded.</div>
-    );
-  }
+  if (!snapshot) return <div className="surface p-5 text-sm text-slate-600" role="status">Totals not loaded.</div>;
   const t = snapshot.totals;
-  const def = snapshot.definitions;
-  const gapMin = Math.round(snapshot.reply_gap_limit_s / 60);
   const channelTotals = [
-    ['Investigations', t.cases ?? snapshot.total_cases], ['Current calls', t.active_calls],
-    ['Incoming SMS', t.incoming_sms], ['Telegram chats', t.telegram_conversations],
-    ['Available reports', t.available_reports],
-  ] as const;
-  const counts = [
-    ['suspected_scams', 'Suspected scams'], ['confirmed_scams', 'Confirmed scams'],
-    ['not_scam', 'Legitimate'], ['unknown', 'Unknown'], ['needs_review', 'Needs review'], ['victim_reports', 'Victim assistance'],
-    ['active_conversations', 'Active conversations'], ['closed_conversations', 'Closed conversations'],
+    ['Investigations', t.cases ?? snapshot.total_cases, FolderSearch],
+    ['Current calls', t.active_calls, PhoneCall], ['Incoming SMS', t.incoming_sms, MessageSquare],
+    ['Telegram chats', t.telegram_conversations, MessagesSquare], ['Available reports', t.available_reports, FileCheck2],
   ] as const;
   return (
-    <div className="space-y-4 mb-6">
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {channelTotals.map(([label, value]) => (
-            <div key={label}>
-              <p className="text-2xl font-bold text-slate-900">{value ?? 'n/a'}</p>
-              <p className="text-sm font-medium text-slate-600">{label}</p>
-            </div>
-          ))}
+    <section aria-label="Investigation totals" className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      {channelTotals.map(([label, value, Icon], i) =>
+        <div key={label} className={'surface px-4 py-3.5 grid grid-cols-[1fr_auto] items-center gap-1 ' +
+          (i === 0 ? 'col-span-2 md:col-span-1' : '')}>
+          <span className="text-[13px] leading-snug font-medium text-slate-600 col-span-2">{label}</span>
+          <strong className="text-[28px] leading-tight tracking-tight">{value ?? 'n/a'}</strong>
+          <Icon size={19} className="text-teal-700" aria-hidden="true" />
+        </div>)}
+    </section>
+  );
+};
+
+export const Assessments = ({ snapshot }: { snapshot: Snapshot }) => (
+  <Panel title="Case assessments">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+      {counts.map(([key, label, tone]) => (
+        <div key={key} className="flex items-center gap-2" title={snapshot.definitions[key]}>
+          <strong className={'text-lg min-w-5 ' + tone}>{snapshot.totals[key] ?? 'n/a'}</strong>
+          <span className="text-[13px] leading-snug text-slate-700">{label}</span>
         </div>
-        {t.channel_counts && <p className="text-xs text-slate-600 mt-3">
-          Investigations by channel · Twilio Voice {t.channel_counts.call ?? 0} · Twilio SMS {t.channel_counts.sms ?? 0}
-          {' · '}Telegram {t.channel_counts.telegram ?? 0} · HTTP API {t.channel_counts.api ?? 0}
-        </p>}
-        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 mt-4 pt-4 border-t border-slate-100">
-          {counts.map(([key, label]) => (
-            <div key={key} title={def[key]}>
-              <p className="text-2xl font-bold text-slate-900">{t[key] ?? 'n/a'}</p>
-              <p className="text-sm font-medium text-slate-600">{label}</p>
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-slate-500 mt-3">
-          Assistance is counted separately. Needs review includes unknown assessments with messages.
-          Active and closed are lifecycle counts across categories.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Tile icon={Reply} value={t.sender_replies} label="Sender replies to the assistant" tone="bg-purple-50 text-purple-500"
-          sub={`${t.reply_minutes} min of reply time, excluding waits over ${gapMin} min`} title={def.sender_replies + ' ' + def.reply_minutes} />
-        <Tile icon={Fingerprint} value={t.identifiers_from_sender} label="Sender identifiers" tone="bg-mint-50 text-mint-600"
-          sub={`${t.model_only_suggestions} model-only suggestions, excluded from evidence`} title={def.identifiers_from_sender + ' ' + def.model_only_suggestions} />
-        <Tile icon={MessagesSquare} value={t.active_engagements} label="Active engagements" tone="bg-pastelRed-50 text-pastelRed-500"
-          sub={`${t.undelivered_replies} failed or unconfirmed replies`} title={def.active_engagements + ' ' + def.undelivered_replies} />
-      </div>
+      ))}
     </div>
+    <p className="text-xs text-slate-600 leading-relaxed border-t mt-4 pt-3">
+      Assistance is counted separately. Unknown cases with messages also need review. Active and closed totals include all categories.
+    </p>
+  </Panel>
+);
+
+export const Engagement = ({ snapshot }: { snapshot: Snapshot }) => {
+  const t = snapshot.totals;
+  const definitions = snapshot.definitions;
+  const metrics = [
+    ['sender_replies', 'Sender replies to the assistant', 'reply_minutes',
+      `${t.reply_minutes} min of reply time, excluding waits over ${Math.round(snapshot.reply_gap_limit_s / 60)} min`],
+    ['identifiers_from_sender', 'Sender identifiers', 'model_only_suggestions',
+      `${t.model_only_suggestions} model-only suggestions excluded from evidence`],
+    ['active_engagements', 'Active engagements', 'undelivered_replies',
+      `${t.undelivered_replies} failed or unconfirmed replies`],
+  ] as const;
+  return (
+    <section aria-label="Engagement" className="surface grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x">
+      {metrics.map(([key, label, subKey, detail]) => (
+        <div key={key} className="px-4 py-3.5" title={[definitions[key], definitions[subKey]].join(' ')}>
+          <div className="flex items-center gap-2">
+            <strong className="text-xl">{t[key]}</strong>
+            <span className="text-[13px] font-semibold">{label}</span>
+          </div>
+          <p className="text-xs leading-relaxed text-slate-600 mt-1">{detail}</p>
+        </div>
+      ))}
+    </section>
+  );
+};
+
+export const Definitions = ({ snapshot }: { snapshot: Snapshot }) => {
+  const rows = Object.entries(snapshot.definitions);
+  if (!rows.length) return null;
+  return (
+    <details className="surface p-4 text-sm">
+      <summary className="font-semibold text-teal-800">How metrics are counted</summary>
+      <dl className="mt-3 divide-y divide-slate-200">
+        {rows.map(([key, text]) => <div key={key} className="py-2 grid sm:grid-cols-[14rem_1fr] gap-2">
+          <dt className="font-medium first-letter:uppercase">{key.replace(/_/g, ' ')}</dt>
+          <dd className="text-slate-600">{text}</dd>
+        </div>)}
+      </dl>
+    </details>
   );
 };

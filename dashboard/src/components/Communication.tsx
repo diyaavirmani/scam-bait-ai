@@ -8,7 +8,7 @@ const channels: Record<string, string> = {
 };
 
 export const ChannelBadge = ({ channel }: { channel: string }) => (
-  <span className="inline-block text-[11px] font-semibold rounded px-2 py-0.5 bg-slate-100 text-slate-700">
+  <span className="inline-block text-xs font-semibold rounded px-2 py-0.5 bg-slate-100 text-slate-700">
     {channels[channel] || 'Unknown channel'}
   </span>
 );
@@ -19,8 +19,7 @@ export const ChannelFilter = ({ value, onChange, calls = false }: {
   <div role="group" aria-label="Filter by channel" className="flex flex-wrap gap-2 mb-4">
     {['', ...Object.keys(channels)].filter(key => calls || key !== 'call').map(key => (
       <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={value === key}
-        className={'text-sm font-semibold rounded-lg border px-3 py-2 ' + (value === key
-          ? 'bg-blue-50 border-blue-300 text-blue-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100')}>
+        className="filter-btn max-sm:text-[13px] max-sm:px-2">
         {channels[key] || (calls ? 'All cases' : 'All messages')}
       </button>
     ))}
@@ -67,7 +66,7 @@ export const Completion = ({ cd, store }: { cd: CaseData; store: Store }) => {
   return (
     <div className="mt-4 space-y-2">
       <button disabled={busy} onClick={finish}
-        className="px-3 py-2 rounded-lg bg-charcoal text-white text-sm font-semibold hover:bg-black disabled:opacity-50">
+        className="action">
         {busy ? 'Finishing...' : 'Finish investigation'}
       </button>
       <p className="text-xs text-slate-600">Closes the investigation and requests a report. The fraud assessment stays unchanged.</p>

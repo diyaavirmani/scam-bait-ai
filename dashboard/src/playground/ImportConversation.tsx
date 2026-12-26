@@ -48,6 +48,11 @@ export function ImportConversation({ ctrl, close }: { ctrl: Controller; close: (
   const [pending, setPending] = useState(false);
   const [preview, setPreview] = useState<ImportLine[]>();
   const active = useRef<AbortController>();
+  const previewTitle = useRef<HTMLHeadingElement>(null);
+  const hasPreview = !!preview;
+  useEffect(() => {
+    if (hasPreview) previewTitle.current?.focus();
+  }, [hasPreview]);
   useEffect(() => () => active.current?.abort(), []);
   const { entries, speakers, error: invalid } = parse(text);
   const disabled = pending || !!ctrl.busy;
@@ -80,7 +85,7 @@ export function ImportConversation({ ctrl, close }: { ctrl: Controller; close: (
   const hasSender = preview?.some(line => line.role === 'sender');
   return <main className="pg-import">
     <button className="pg-link mb-5" onClick={close} disabled={!!ctrl.busy}><ArrowLeft />Back to modes</button>
-    <h1 className="text-2xl font-bold">Analyse conversation</h1>
+    <h1 tabIndex={-1} className="text-2xl font-bold">Analyse conversation</h1>
     <p className="pg-copy mt-2">Remove personal information first. You’ll see a masked preview before analysis. Nobody in the conversation will be contacted.</p>
     {!preview ? <>
       <div className="flex flex-wrap items-center justify-between mt-6 mb-2 gap-2">
@@ -106,7 +111,7 @@ export function ImportConversation({ ctrl, close }: { ctrl: Controller; close: (
         <FileSearch />{pending ? 'Preparing preview…' : 'Preview conversation'}
       </button>
     </> : <>
-      <h2 className="mt-6 mb-2 font-bold">Check the speaker for each message</h2>
+      <h2 ref={previewTitle} tabIndex={-1} className="mt-6 mb-2 font-bold">Check the speaker for each message</h2>
       <p className="pg-copy">Sender messages are assessed. Recipient replies provide context only. Review the text again for private details.</p>
       <ol className="divide-y divide-slate-200 my-3">
         {preview.map((line, i) => <li key={i} className="flex flex-wrap items-start py-3 gap-3">
@@ -127,7 +132,7 @@ export function ImportConversation({ ctrl, close }: { ctrl: Controller; close: (
       </ol>
       {!hasSender && <p role="alert">Choose at least one incoming sender message.</p>}
       <div className="flex flex-wrap gap-3 mt-5">
-        <button className="pg-btn" disabled={disabled} onClick={() => { setPreview(undefined); ctrl.dismiss(); }}>Edit conversation</button>
+        <button className="pg-btn" disabled={disabled} onClick={() => { setPreview(undefined); ctrl.dismiss(); requestAnimationFrame(() => document.getElementById('pg-paste')?.focus()); }}>Edit conversation</button>
         <button className="pg-btn pg-primary" disabled={disabled || !hasSender || !ctrl.canSend || ctrl.full}
           onClick={() => ctrl.send({ type: 'import', messages: preview }, close)}>
           {ctrl.busy === 'import' ? 'Analysing…' : 'Analyse conversation'}

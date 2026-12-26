@@ -1,4 +1,4 @@
-import { Database, Cpu, BrainCircuit, Radio, Server, PhoneCall, MessagesSquare, MessageSquare, type LucideIcon } from 'lucide-react';
+import { RefreshCw, Database, Cpu, BrainCircuit, Radio, Server, PhoneCall, MessagesSquare, MessageSquare, type LucideIcon } from 'lucide-react';
 import type { Health } from '../lib/types';
 import type { Store } from '../lib/store';
 import type { Provider, ProviderState } from '../lib/health';
@@ -12,13 +12,20 @@ const labels: Record<ProviderState, string> = {
 };
 
 interface CardProps { icon: LucideIcon; label: string; value: string; children?: React.ReactNode; }
+function statusTone(value: string) {
+  if (['Reachable', 'Connected', 'Healthy', 'Operational'].includes(value)) return 'text-teal-800 bg-teal-50';
+  if (['Unavailable', 'Unreachable', 'Offline'].includes(value)) return 'text-red-800 bg-red-50';
+  if (['Reconnecting', 'Degraded', 'Stale'].includes(value)) return 'text-amber-900 bg-amber-50';
+  return 'text-slate-700 bg-slate-100';
+}
+
 const StatusCard = ({ icon: Icon, label, value, children }: CardProps) => (
-  <div className="bg-white rounded-[24px] p-5 shadow-soft border border-slate-200 min-w-0">
-    <div className="flex items-center gap-2 mb-3 text-slate-600">
-      <Icon size={20} /><p className="text-sm font-medium">{label}</p>
+  <div className="surface p-4">
+    <div className="flex items-center gap-2 mb-3">
+      <Icon className="shrink-0 text-slate-600" size={18} /><h3 className="text-sm font-semibold">{label}</h3>
     </div>
-    <h3 className="text-lg font-bold text-charcoal break-words">{value}</h3>
-    {children && <div className="text-xs text-slate-600 space-y-1 mt-3 pt-3 border-t border-slate-100">{children}</div>}
+    <span className={'inline-flex rounded-md px-2 py-1 text-[13px] font-semibold ' + statusTone(value)}>{value}</span>
+    {children && <div className="empty:hidden text-[13px] text-slate-600 space-y-1 mt-3 leading-relaxed">{children}</div>}
   </div>
 );
 
@@ -55,20 +62,33 @@ export const System = ({ store }: { store: Store }) => {
   const h = store.health;
   return (
     <div>
-      <PageHeader title="System Health" subtitle="Updated every 15 seconds. Provider status comes from recent requests. Channel configuration alone cannot confirm live operation." connected={store.connected} />
-      <button onClick={store.refreshHealth} className="mb-4 px-3 py-2 rounded-lg text-sm font-semibold border bg-white text-blue-700">
-        Refresh health
-      </button>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatusCard icon={Server} label="Backend API" value={h ? 'Reachable' : store.systemStatus} />
-        <StatusCard icon={Database} label="Database (SQLite)" value={h ? (h.checks.database ? 'Connected' : 'Unreachable') : 'Unknown'} />
-        <StatusCard icon={Radio} label="Live event stream (SSE)" value={store.connected ? 'Connected' : 'Reconnecting'} />
-        <ChannelCard icon={PhoneCall} label="Twilio Voice" channel="voice" health={h} />
-        <ProviderCard icon={Cpu} label="Cerebras" item={h?.providers?.cerebras} />
-        <ProviderCard icon={BrainCircuit} label="OpenAI" item={h?.providers?.openai} />
-        <ChannelCard icon={MessageSquare} label="Twilio SMS" channel="sms" health={h} />
-        <ChannelCard icon={MessagesSquare} label="Telegram" channel="telegram" health={h} />
-      </div>
+      <PageHeader title="System Health" subtitle="Updated every 15 seconds. Provider status reflects recent requests. Channel configuration alone cannot confirm live operation."
+        connected={store.connected} action={<button onClick={store.refreshHealth} className="secondary">
+          <RefreshCw size={16} />Refresh health
+        </button>} />
+      <section className="mb-6">
+        <h2 className="eyebrow mb-3">Infrastructure</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <StatusCard icon={Server} label="Backend API" value={h ? 'Reachable' : store.systemStatus} />
+          <StatusCard icon={Database} label="Database (SQLite)" value={h ? (h.checks.database ? 'Connected' : 'Unreachable') : 'Unknown'} />
+          <StatusCard icon={Radio} label="Live event stream (SSE)" value={store.connected ? 'Connected' : 'Reconnecting'} />
+        </div>
+      </section>
+      <section className="mb-6">
+        <h2 className="eyebrow mb-3">AI providers</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <ProviderCard icon={Cpu} label="Cerebras" item={h?.providers?.cerebras} />
+          <ProviderCard icon={BrainCircuit} label="OpenAI" item={h?.providers?.openai} />
+        </div>
+      </section>
+      <section className="mb-6">
+        <h2 className="eyebrow mb-3">Channels</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <ChannelCard icon={PhoneCall} label="Twilio Voice" channel="voice" health={h} />
+          <ChannelCard icon={MessageSquare} label="Twilio SMS" channel="sms" health={h} />
+          <ChannelCard icon={MessagesSquare} label="Telegram" channel="telegram" health={h} />
+        </div>
+      </section>
       <SpeedPanel store={store} />
     </div>
   );
