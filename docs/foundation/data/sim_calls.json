@@ -1,0 +1,154 @@
+{
+  "label": "synthetic simulation, not telephone capacity",
+  "machine": {
+    "platform": "macOS-26.6.2-x86_64-i386-64bit",
+    "python": "3.12.14",
+    "cpu_count": 12
+  },
+  "runs": [
+    {
+      "sessions": 1,
+      "wall_ms": 2428,
+      "checks": {
+        "all_calls_bridged": true,
+        "no_cross_session_contamination": true,
+        "no_lost_caller_lines": true,
+        "each_case_closed_once": true,
+        "reports_once_where_provider_works": true,
+        "bounded_outbox": true,
+        "bounded_prestart": true,
+        "interrupted_response_cleared": true,
+        "delayed_final_flushed": true,
+        "voice_state_released": true,
+        "no_orphan_tasks": true
+      },
+      "persona_delivery": {
+        "interrupted": 1,
+        "played": 3
+      },
+      "messages_stored": 7,
+      "max_outbox_peak": 1,
+      "max_prestart_buffered_ms": 20,
+      "clears_sent": 1,
+      "greeting_latency_ms_p50": 19,
+      "turn_latency_ms_p50": 256,
+      "voice_state": {
+        "calls": 1,
+        "tokens": 0,
+        "tombstones": 0
+      },
+      "orphan_tasks": 0,
+      "errors": [],
+      "ok": true
+    },
+    {
+      "sessions": 5,
+      "wall_ms": 3250,
+      "checks": {
+        "all_calls_bridged": true,
+        "no_cross_session_contamination": true,
+        "no_lost_caller_lines": true,
+        "each_case_closed_once": true,
+        "reports_once_where_provider_works": true,
+        "bounded_outbox": true,
+        "bounded_prestart": true,
+        "interrupted_response_cleared": true,
+        "delayed_final_flushed": true,
+        "voice_state_released": true,
+        "no_orphan_tasks": true
+      },
+      "persona_delivery": {
+        "interrupted": 1,
+        "played": 16,
+        "unknown": 3
+      },
+      "messages_stored": 36,
+      "max_outbox_peak": 1,
+      "max_prestart_buffered_ms": 40,
+      "clears_sent": 1,
+      "greeting_latency_ms_p50": 19,
+      "turn_latency_ms_p50": 256,
+      "voice_state": {
+        "calls": 5,
+        "tokens": 0,
+        "tombstones": 0
+      },
+      "orphan_tasks": 0,
+      "errors": [],
+      "ok": true
+    },
+    {
+      "sessions": 10,
+      "wall_ms": 3316,
+      "checks": {
+        "all_calls_bridged": true,
+        "no_cross_session_contamination": true,
+        "no_lost_caller_lines": true,
+        "each_case_closed_once": true,
+        "reports_once_where_provider_works": true,
+        "bounded_outbox": true,
+        "bounded_prestart": true,
+        "interrupted_response_cleared": true,
+        "delayed_final_flushed": true,
+        "voice_state_released": true,
+        "no_orphan_tasks": true
+      },
+      "persona_delivery": {
+        "interrupted": 1,
+        "played": 33,
+        "unknown": 6
+      },
+      "messages_stored": 71,
+      "max_outbox_peak": 1,
+      "max_prestart_buffered_ms": 60,
+      "clears_sent": 1,
+      "greeting_latency_ms_p50": 44,
+      "turn_latency_ms_p50": 256,
+      "voice_state": {
+        "calls": 10,
+        "tokens": 0,
+        "tombstones": 0
+      },
+      "orphan_tasks": 0,
+      "errors": [],
+      "ok": true
+    },
+    {
+      "sessions": 25,
+      "wall_ms": 3530,
+      "checks": {
+        "all_calls_bridged": true,
+        "no_cross_session_contamination": true,
+        "no_lost_caller_lines": true,
+        "each_case_closed_once": true,
+        "reports_once_where_provider_works": true,
+        "bounded_outbox": true,
+        "bounded_prestart": true,
+        "interrupted_response_cleared": true,
+        "delayed_final_flushed": true,
+        "voice_state_released": true,
+        "no_orphan_tasks": true
+      },
+      "persona_delivery": {
+        "interrupted": 1,
+        "played": 84,
+        "unknown": 15
+      },
+      "messages_stored": 176,
+      "max_outbox_peak": 2,
+      "max_prestart_buffered_ms": 160,
+      "clears_sent": 1,
+      "greeting_latency_ms_p50": 122,
+      "turn_latency_ms_p50": 257,
+      "voice_state": {
+        "calls": 25,
+        "tokens": 0,
+        "tombstones": 0
+      },
+      "orphan_tasks": 0,
+      "errors": [],
+      "ok": true
+    }
+  ],
+  "ok": true
+}

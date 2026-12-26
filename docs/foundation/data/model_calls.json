@@ -1,0 +1,286 @@
+{
+  "label": "offline fake-provider counts, not live measurements",
+  "method": "Count model calls per fixed fixture with fake providers (offline; no network, no API keys, no cost). See scripts/count_model_calls.py.",
+  "baseline": {
+    "commit": "a608f87",
+    "classifier": "none (module not present)",
+    "fixtures": {
+      "normal_chat": {
+        "calls": {
+          "decisions": 4,
+          "flag": 4,
+          "moderation": 4,
+          "persona": 4
+        },
+        "total_calls": 16,
+        "input_chars": 22194,
+        "approx_input_tokens": 5548,
+        "final_verdict": "not_scam",
+        "final_status": "watching",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      },
+      "suspicious_chat": {
+        "calls": {
+          "decisions": 4,
+          "flag": 2,
+          "moderation": 8,
+          "persona": 8
+        },
+        "total_calls": 22,
+        "input_chars": 39973,
+        "approx_input_tokens": 9993,
+        "final_verdict": "scam",
+        "final_status": "engaged",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      },
+      "voice_call": {
+        "calls": {
+          "call_batch": 15,
+          "decisions": 11,
+          "report": 1
+        },
+        "total_calls": 27,
+        "input_chars": 18078,
+        "approx_input_tokens": 4519,
+        "final_verdict": "scam",
+        "final_status": "closed",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      },
+      "automated_legit_notification": {
+        "calls": {
+          "call_batch": 4,
+          "decisions": 3,
+          "report": 1
+        },
+        "total_calls": 8,
+        "input_chars": 5340,
+        "approx_input_tokens": 1335,
+        "final_verdict": "unknown",
+        "final_status": "closed",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      },
+      "automated_commercial_call": {
+        "calls": {
+          "call_batch": 4,
+          "decisions": 3,
+          "report": 1
+        },
+        "total_calls": 8,
+        "input_chars": 5357,
+        "approx_input_tokens": 1339,
+        "final_verdict": "unknown",
+        "final_status": "closed",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      },
+      "mixed_call": {
+        "calls": {
+          "call_batch": 10,
+          "decisions": 7,
+          "report": 1
+        },
+        "total_calls": 18,
+        "input_chars": 12615,
+        "approx_input_tokens": 3153,
+        "final_verdict": "scam",
+        "final_status": "closed",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      },
+      "detector_outage": {
+        "calls": {
+          "decisions": 3,
+          "flag": 3,
+          "moderation": 3,
+          "persona": 3
+        },
+        "total_calls": 12,
+        "input_chars": 17031,
+        "approx_input_tokens": 4257,
+        "final_verdict": "unknown",
+        "final_status": "watching",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      },
+      "case_close_with_report": {
+        "calls": {
+          "decisions": 6,
+          "flag": 2,
+          "moderation": 15,
+          "persona": 15,
+          "report": 1
+        },
+        "total_calls": 39,
+        "input_chars": 84555,
+        "approx_input_tokens": 21138,
+        "final_verdict": "scam",
+        "final_status": "closed",
+        "fraud_assessment": null,
+        "conversation_mode": null
+      }
+    },
+    "total_calls": 150,
+    "approx_input_tokens": 51282
+  },
+  "current": {
+    "commit": "cd1dd1f",
+    "classifier": "scripted keyword stand-in",
+    "fixtures": {
+      "normal_chat": {
+        "calls": {
+          "decisions": 3,
+          "flag": 3,
+          "moderation": 4,
+          "persona": 4
+        },
+        "total_calls": 14,
+        "input_chars": 21287,
+        "approx_input_tokens": 5321,
+        "final_verdict": "not_scam",
+        "final_status": "watching",
+        "fraud_assessment": "legitimate",
+        "conversation_mode": "neutral"
+      },
+      "suspicious_chat": {
+        "calls": {
+          "decisions": 4,
+          "flag": 2,
+          "moderation": 8,
+          "persona": 8
+        },
+        "total_calls": 22,
+        "input_chars": 41216,
+        "approx_input_tokens": 10304,
+        "final_verdict": "scam",
+        "final_status": "engaged",
+        "fraud_assessment": "suspected",
+        "conversation_mode": "persona"
+      },
+      "voice_call": {
+        "calls": {
+          "call_batch": 6,
+          "decisions": 6,
+          "report": 1
+        },
+        "total_calls": 13,
+        "input_chars": 9950,
+        "approx_input_tokens": 2487,
+        "final_verdict": "scam",
+        "final_status": "closed",
+        "fraud_assessment": "suspected",
+        "conversation_mode": "closed"
+      },
+      "automated_legit_notification": {
+        "calls": {
+          "call_batch": 3,
+          "decisions": 3
+        },
+        "total_calls": 6,
+        "input_chars": 3533,
+        "approx_input_tokens": 883,
+        "final_verdict": "not_scam",
+        "final_status": "closed",
+        "fraud_assessment": "legitimate",
+        "conversation_mode": "closed"
+      },
+      "automated_commercial_call": {
+        "calls": {
+          "call_batch": 3,
+          "decisions": 3
+        },
+        "total_calls": 6,
+        "input_chars": 3590,
+        "approx_input_tokens": 897,
+        "final_verdict": "not_scam",
+        "final_status": "closed",
+        "fraud_assessment": "legitimate",
+        "conversation_mode": "closed"
+      },
+      "mixed_call": {
+        "calls": {
+          "call_batch": 5,
+          "decisions": 5,
+          "report": 1
+        },
+        "total_calls": 11,
+        "input_chars": 8237,
+        "approx_input_tokens": 2059,
+        "final_verdict": "scam",
+        "final_status": "closed",
+        "fraud_assessment": "suspected",
+        "conversation_mode": "closed"
+      },
+      "detector_outage": {
+        "calls": {
+          "decisions": 2,
+          "flag": 2,
+          "moderation": 3,
+          "persona": 3
+        },
+        "total_calls": 10,
+        "input_chars": 15680,
+        "approx_input_tokens": 3920,
+        "final_verdict": "unknown",
+        "final_status": "watching",
+        "fraud_assessment": "needs_review",
+        "conversation_mode": "neutral"
+      },
+      "case_close_with_report": {
+        "calls": {
+          "decisions": 6,
+          "flag": 2,
+          "moderation": 15,
+          "persona": 15,
+          "report": 1
+        },
+        "total_calls": 39,
+        "input_chars": 81371,
+        "approx_input_tokens": 20342,
+        "final_verdict": "scam",
+        "final_status": "closed",
+        "fraud_assessment": "suspected",
+        "conversation_mode": "closed"
+      }
+    },
+    "total_calls": 121,
+    "approx_input_tokens": 46213
+  },
+  "total_calls_per_fixture": {
+    "normal_chat": {
+      "baseline": 16,
+      "current": 14
+    },
+    "suspicious_chat": {
+      "baseline": 22,
+      "current": 22
+    },
+    "voice_call": {
+      "baseline": 27,
+      "current": 13
+    },
+    "automated_legit_notification": {
+      "baseline": 8,
+      "current": 6
+    },
+    "automated_commercial_call": {
+      "baseline": 8,
+      "current": 6
+    },
+    "mixed_call": {
+      "baseline": 18,
+      "current": 11
+    },
+    "detector_outage": {
+      "baseline": 12,
+      "current": 10
+    },
+    "case_close_with_report": {
+      "baseline": 39,
+      "current": 39
+    }
+  }
+}

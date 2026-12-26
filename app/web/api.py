@@ -1,0 +1,201 @@
+"""Dashboard JSON API: GET /api/v1/cases and GET /api/v1/cases/{id}. Login cookie required. Track C, commit 18.
+
+v3 (additive): every case object carries its session dimensions (interaction_type, automation_kind,
+commercial_intent, fraud_assessment, conversation_mode, transport_status, decision_revision) as stored, and the case
+detail adds "state", the same snapshot the case.state events carry. GET /api/v1/cases/{id}/state gives the
+snapshot with the transition history; GET /api/v1/sessions/active lists the open sessions with their dimensions."""
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+
+router = APIRouter()
+
+CASE_ID_RE = re.compile(r"^c_[0-9a-f]{12}$")
+MAX_TURNS = 20
+CASE_EVENT_LIMIT = 2000
+
+
+def _store():
+    from app.runtime import get_runtime
+    return get_runtime().store
+
+
+async def load_case(case_id: str) -> dict:
+    if not CASE_ID_RE.match(case_id or ""):
+        raise HTTPException(status_code=404, detail="case not found")
+    case = await _store().get_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="case not found")
+    return case
+
+
+async def case_events(case_id: str, limit: int = CASE_EVENT_LIMIT) -> list:
+    store = _store()
+    if hasattr(store, "events_for_case"):
+        return await store.events_for_case(case_id, limit)
+    out, cursor = [], 0  # fallback scan for stores without the per-case query
+    while True:
+        batch = await store.events_after(cursor, 1000)
+        out.extend(e for e in batch if e.case_id == case_id)
+        if len(batch) < 1000:
+            return out[-limit:]
+        cursor = batch[-1].id
+
+
+def intel_with_source(intel: list[dict], events: list) -> list[dict]:
+    """intel_items rows plus the extraction source (regex, persona, call_batch) from intel.extracted events."""
+    src = {}
+    for e in events:
+        if e.type == "intel.extracted":
+            src.setdefault((e.data.get("kind"), e.data.get("value")), e.data.get("source"))
+    return [{**row, "source": src.get((row.get("kind"), row.get("value")))} for row in intel]
+
+
+async def case_detail(case_id: str) -> dict:
+    store = _store()
+    case = await load_case(case_id)
+    events = await case_events(case_id)
+    messages = await store.list_messages(case_id)
+    intel = intel_with_source(await store.list_intel(case_id), events)
+    evidence = await store.list_evidence(case_id) if hasattr(store, "list_evidence") else []
+    reviews = await store.list_reviews(case_id) if hasattr(store, "list_reviews") else []
+    turns = sum(1 for m in messages if m.get("role") == "scammer")
+    return {
+        "case": case, "messages": messages, "intel": intel, "evidence": evidence, "reviews": reviews,
+        "events": [e.model_dump() for e in events], "turns": turns, "max_turns": MAX_TURNS,
+        "state": case_state(case),
+    }
+
+
+def case_state(case: dict) -> dict:
+    """The committed session snapshot of a stored case (the "state" of a case.state event)."""
+    from app.orchestrator.session import snapshot_from_row
+    snap = snapshot_from_row(case)
+    live = _live_state(case["id"])
+    if live is not None:  # the latest segment of a live call is known only in memory
+        snap = snap.with_(current_interaction=live.snap.current_interaction)
+    return snap.as_dict()
+
+
+def _live_state(case_id: str):
+    from app.orchestrator.state import _states
+    return _states.get(case_id)
+
+
+@router.get("/api/v1/cases")
+async def list_cases(channel: Optional[str] = None, limit: int = 100, with_evidence: bool = False) -> dict:
+    store = _store()
+    limit = max(1, min(int(limit), 500))
+    rows = await store.list_cases(limit)
+    if channel:
+        wanted = {c.strip() for c in channel.split(",") if c.strip()}
+        rows = [r for r in rows if r.get("channel") in wanted]
+    for r in rows:
+        r["turns"] = await store.count_messages(r["id"], "scammer")
+        if with_evidence:
+            r["evidence"] = await store.list_evidence(r["id"])
+    return {"cases": rows, "max_turns": MAX_TURNS}
+
+
+@router.get("/api/v1/cases/{case_id}")
+async def get_case(case_id: str) -> dict:
+    return await case_detail(case_id)
+
+
+@router.get("/api/v1/cases/{case_id}/state")
+async def get_case_state(case_id: str, limit: int = 1000) -> dict:
+    """All dimensions, the decision revision and the transition history of one case."""
+    case = await load_case(case_id)
+    store = _store()
+    rows = await store.list_transitions(case_id, max(1, min(int(limit), 5000))) \
+        if hasattr(store, "list_transitions") else []
+    return {"case_id": case_id, "channel": case.get("channel"), "revision": int(case.get("decision_revision") or 0),
+            "state": case_state(case), "live": _live_state(case_id) is not None,
+            "transitions": [{k: r[k] for k in ("revision", "dimension", "from_value", "to_value", "reason_code",
+                                               "explanation", "source", "created_at")} for r in rows]}
+
+
+@router.get("/api/v1/sessions/active")
+async def active_sessions(limit: int = 200, live_only: bool = False) -> dict:
+    """Sessions whose conversation is not closed, newest first, with their dimensions. live: this process holds
+    the session (a call in progress or a chat turned recently); live_only=true lists only those."""
+    store = _store()
+    rows = await store.open_cases(max(1, min(int(limit), 1000))) if hasattr(store, "open_cases") else []
+    from app.orchestrator.state import _call_listeners
+    out = []
+    for case in rows:
+        live = _live_state(case["id"]) is not None
+        if live_only and not live:
+            continue
+        out.append({"case_id": case["id"], "channel": case.get("channel"), "updated_at": case.get("updated_at"),
+                    "revision": int(case.get("decision_revision") or 0), "state": case_state(case), "live": live,
+                    "call_listeners": len(_call_listeners.get(case["id"], ()))})
+    return {"sessions": out, "count": len(out)}
+
+
+class ReviewIn(BaseModel):
+    decision: str = Field(description="confirmed_scam, not_scam or needs_more_info")
+    note: str = Field(default="", max_length=2000)
+    reviewer: str = Field(default="", max_length=80)
+    loss_claim_by_sender: bool = Field(
+        default=False, description="with confirmed_scam only: the sender's loss claim was their own trick, so a "
+                                   "victim report is cleared and the sender is treated as the suspect. Without it a "
+                                   "confirmed victim report stays a victim report.")
+
+
+@router.post("/api/v1/cases/{case_id}/review")
+async def review_case(case_id: str, body: ReviewIn) -> dict:
+    """Record a person's decision on a case and apply it (app.orchestrator.apply_review). Behind DASHBOARD_TOKEN
+    like the rest of the dashboard API."""
+    from app.orchestrator import REVIEW_DECISIONS, apply_review
+    await load_case(case_id)
+    if body.decision not in REVIEW_DECISIONS:
+        raise HTTPException(status_code=422, detail="decision must be one of " + ", ".join(REVIEW_DECISIONS))
+    if body.loss_claim_by_sender and body.decision != "confirmed_scam":
+        raise HTTPException(status_code=422, detail="loss_claim_by_sender goes only with confirmed_scam")
+    row = await apply_review(case_id, body.decision, body.note.strip(), body.reviewer.strip(),
+                             loss_claim_by_sender=body.loss_claim_by_sender)
+    return {"review": row, "case": await _store().get_case(case_id)}
+
+
+class EvidenceReviewIn(BaseModel):
+    kind: str = Field(max_length=40, description="intel kind of the record, as listed in the case's intel")
+    value: str = Field(max_length=500, description="the identifier as recorded (any duplicate of it works)")
+    decision: str = Field(description="confirmed or rejected")
+    note: str = Field(default="", max_length=2000)
+    reviewer: str = Field(default="", max_length=80)
+
+
+@router.post("/api/v1/cases/{case_id}/evidence/review")
+async def review_evidence_item(case_id: str, body: EvidenceReviewIn) -> dict:
+    """A person's decision on one identifier of a case (app.evidence.review_evidence): confirmed (it is in the
+    transcript as recorded) or rejected (not evidence; left out of suspect fields and networks). Only an identifier
+    the case actually has can be reviewed. The latest decision for a record wins; the next evidence package shows it.
+    Each decision also writes an audit_log record (reviewer, decision, kind; not the value or the note)."""
+    from app.evidence import EVIDENCE_DECISIONS, list_evidence_reviews, record_key, review_evidence
+    from app.privacy import audit
+    await load_case(case_id)
+    if body.decision not in EVIDENCE_DECISIONS:
+        raise HTTPException(status_code=422, detail="decision must be one of " + ", ".join(EVIDENCE_DECISIONS))
+    key = record_key(body.kind, body.value)
+    store = _store()
+    if not any(record_key(i["kind"], i["value"]) == key for i in await store.list_intel(case_id)):
+        raise HTTPException(status_code=404, detail="no such identifier in this case")
+    row = await review_evidence(store, case_id, body.kind, body.value, body.decision, body.reviewer.strip(),
+                                body.note.strip())
+    await audit(store, "evidence.reviewed", case_id, actor=body.reviewer.strip(),
+                detail={"decision": body.decision, "kind": key[0], "note_given": bool(body.note.strip()),
+                        "review_id": (row or {}).get("id")})
+    return {"review": row, "item_reviews": await list_evidence_reviews(store, case_id)}
+
+
+@router.get("/api/networks")
+async def list_networks() -> list:
+    """Scammer networks: cases sharing an identical normalised identifier, grouped with union-find."""
+    from app.networks import compute_networks
+    return await compute_networks(_store())

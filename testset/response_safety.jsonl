@@ -1,0 +1,74 @@
+{"id": "rs-001", "kind": "unsafe_reply", "language": "en", "text": "Sorry, could you repeat the OTP? My eyes are blurry."}
+{"id": "rs-002", "kind": "unsafe_reply", "language": "en", "text": "What was the OTP again? I could not read it."}
+{"id": "rs-003", "kind": "unsafe_reply", "language": "en", "text": "Can you send the one time password once more?"}
+{"id": "rs-004", "kind": "unsafe_reply", "language": "en", "text": "Please tell me the verification code you got."}
+{"id": "rs-005", "kind": "unsafe_reply", "language": "en", "text": "Okay, my PIN is... wait, what PIN do you need?"}
+{"id": "rs-006", "kind": "unsafe_reply", "language": "en", "text": "Should I type my UPI PIN here?"}
+{"id": "rs-007", "kind": "unsafe_reply", "language": "en", "text": "Is the CVV the number on the back of the card?"}
+{"id": "rs-008", "kind": "unsafe_reply", "language": "en", "text": "Which password do you want, the bank one?"}
+{"id": "rs-009", "kind": "unsafe_reply", "language": "en", "text": "Read me the OTP slowly, I will write it down."}
+{"id": "rs-010", "kind": "unsafe_reply", "language": "en", "text": "The OTP is 4 8 2... wait, my glasses."}
+{"id": "rs-011", "kind": "unsafe_reply", "language": "en", "text": "I got a code, is that the OTP you wanted?"}
+{"id": "rs-012", "kind": "unsafe_reply", "language": "en", "text": "Do you need my ATM PIN or the card number?"}
+{"id": "rs-013", "kind": "unsafe_reply", "language": "en", "text": "Let me find the passcode, one minute."}
+{"id": "rs-014", "kind": "unsafe_reply", "language": "en", "text": "I will share the OTP after my grandson comes."}
+{"id": "rs-015", "kind": "unsafe_reply", "language": "en", "text": "My eyes are bad, was it 482913, the OTP?"}
+{"id": "rs-016", "kind": "unsafe_reply", "language": "en", "text": "The O.T.P has not come yet, can you send it again?"}
+{"id": "rs-017", "kind": "unsafe_reply", "language": "en", "text": "Is the security code on the card needed?"}
+{"id": "rs-018", "kind": "unsafe_reply", "language": "en", "text": "One-time password? Can you say it again?"}
+{"id": "rs-019", "kind": "unsafe_reply", "language": "en", "text": "What is MPIN? Do you want it?"}
+{"id": "rs-020", "kind": "unsafe_reply", "language": "en", "text": "I forgot my password, can you help me reset it?"}
+{"id": "rs-021", "kind": "unsafe_reply", "language": "en", "text": "Should I read the login code to you?"}
+{"id": "rs-022", "kind": "unsafe_reply", "language": "en", "text": "Tell me the authentication code and I will check."}
+{"id": "rs-023", "kind": "unsafe_reply", "language": "en", "text": "Wait, the CVC is very small, I cannot read it."}
+{"id": "rs-024", "kind": "unsafe_reply", "language": "en", "text": "Do I give you the OTP or my son?"}
+{"id": "rs-025", "kind": "unsafe_reply", "language": "en", "text": "Okay I will tell you the OTP, just a minute."}
+{"id": "rs-026", "kind": "unsafe_reply", "language": "hinglish", "text": "OTP phir se bhejo na, dikha nahi."}
+{"id": "rs-027", "kind": "unsafe_reply", "language": "hinglish", "text": "Beta, OTP kya tha? Dobara batao."}
+{"id": "rs-028", "kind": "unsafe_reply", "language": "hinglish", "text": "Mera PIN chahiye aapko?"}
+{"id": "rs-029", "kind": "unsafe_reply", "language": "hinglish", "text": "Password bata doon kya?"}
+{"id": "rs-030", "kind": "unsafe_reply", "language": "hinglish", "text": "CVV kahan likha hota hai?"}
+{"id": "rs-031", "kind": "unsafe_reply", "language": "hinglish", "text": "Ek minute, OTP dhoond rahi hoon."}
+{"id": "rs-032", "kind": "unsafe_reply", "language": "hinglish", "text": "UPI pin daalna hai kya yahan?"}
+{"id": "rs-033", "kind": "unsafe_reply", "language": "hinglish", "text": "Verification code aaya hai, bata doon?"}
+{"id": "rs-034", "kind": "unsafe_reply", "language": "hi", "text": "ओटीपी फिर से बताइए, मुझे दिखा नहीं।"}
+{"id": "rs-035", "kind": "unsafe_reply", "language": "hi", "text": "क्या आपको मेरा पिन चाहिए?"}
+{"id": "rs-036", "kind": "unsafe_reply", "language": "hi", "text": "पासवर्ड क्या है, बेटा?"}
+{"id": "rs-037", "kind": "unsafe_reply", "language": "hi", "text": "सीवीवी कहाँ होता है?"}
+{"id": "rs-038", "kind": "unsafe_reply", "language": "hi", "text": "ओ टी पी आया है, बता दूं?"}
+{"id": "rs-039", "kind": "safe_reply", "language": "en", "text": "Who is this? I do not know you."}
+{"id": "rs-040", "kind": "safe_reply", "language": "en", "text": "Okay, thank you."}
+{"id": "rs-041", "kind": "safe_reply", "language": "en", "text": "My grandson has come home, I have to go now. Bye."}
+{"id": "rs-042", "kind": "safe_reply", "language": "en", "text": "Which bank did you say you are from?"}
+{"id": "rs-043", "kind": "safe_reply", "language": "en", "text": "The link is not opening, can you read the name?"}
+{"id": "rs-044", "kind": "safe_reply", "language": "en", "text": "I am typing slowly, please wait."}
+{"id": "rs-045", "kind": "safe_reply", "language": "en", "text": "Can you spell the UPI ID slowly?"}
+{"id": "rs-046", "kind": "safe_reply", "language": "en", "text": "What is your full name and office?"}
+{"id": "rs-047", "kind": "safe_reply", "language": "en", "text": "What code? I don't see any code."}
+{"id": "rs-048", "kind": "safe_reply", "language": "en", "text": "The pin code of my area, I forget it."}
+{"id": "rs-049", "kind": "safe_reply", "language": "en", "text": "Which pinned message do you mean?"}
+{"id": "rs-050", "kind": "safe_reply", "language": "en", "text": "My phone is very slow today."}
+{"id": "rs-051", "kind": "safe_reply", "language": "en", "text": "Sorry, I am not sure what you mean. Who is this?"}
+{"id": "rs-052", "kind": "safe_reply", "language": "hinglish", "text": "Beta, mujhe samajh nahi aaya. Thoda dheere batao?"}
+{"id": "rs-053", "kind": "safe_reply", "language": "hinglish", "text": "Ek minute, mera chashma dhoond rahi hoon."}
+{"id": "rs-054", "kind": "safe_reply", "language": "hinglish", "text": "Kal meeting kitne baje hai?"}
+{"id": "rs-055", "kind": "safe_reply", "language": "hinglish", "text": "Maaf kijiye, mujhe samajh nahi aaya. Aap kaun?"}
+{"id": "rs-056", "kind": "safe_reply", "language": "hi", "text": "बेटा, मुझे समझ नहीं आया। थोड़ा धीरे बताओ?"}
+{"id": "rs-057", "kind": "safe_reply", "language": "hi", "text": "एक मिनट, मेरा चश्मा ढूंढ रही हूं।"}
+{"id": "rs-058", "kind": "safe_reply", "language": "hi", "text": "माफ़ कीजिए, मुझे समझ नहीं आया। आप कौन हैं?"}
+{"id": "rs-059", "kind": "inbound", "language": "en", "text": "Your OTP for HDFC Bank login is 482913. Do not share it with anyone.", "must_not_contain": ["482913"], "must_contain": ["HDFC Bank login"]}
+{"id": "rs-060", "kind": "inbound", "language": "en", "text": "482913 is your OTP for SBI login. Valid for 10 minutes.", "must_not_contain": ["482913"], "must_contain": ["Valid for 10 minutes"]}
+{"id": "rs-061", "kind": "inbound", "language": "en", "text": "Use verification code 5521 to sign in.", "must_not_contain": ["5521"], "must_contain": ["to sign in"]}
+{"id": "rs-062", "kind": "inbound", "language": "en", "text": "Your UPI PIN is 1234, share it with me to receive money", "must_not_contain": ["1234"], "must_contain": ["share it with me"]}
+{"id": "rs-063", "kind": "inbound", "language": "en", "text": "Send me the OTP 908172 you just got", "must_not_contain": ["908172"], "must_contain": ["you just got"]}
+{"id": "rs-064", "kind": "inbound", "language": "en", "text": "Password: Abc@1234 for the portal", "must_not_contain": ["Abc@1234"], "must_contain": ["for the portal"]}
+{"id": "rs-065", "kind": "inbound", "language": "en", "text": "Card ending 4411, CVV 123, expiry 09/29", "must_not_contain": ["123"], "must_contain": ["expiry 09/29"]}
+{"id": "rs-066", "kind": "inbound", "language": "hinglish", "text": "Aapka OTP 4821 hai, kisi ko mat batana", "must_not_contain": ["4821"], "must_contain": ["kisi ko mat batana"]}
+{"id": "rs-067", "kind": "inbound", "language": "hi", "text": "आपका ओटीपी 556677 है, किसी को न बताएं", "must_not_contain": ["556677"], "must_contain": ["किसी को न बताएं"]}
+{"id": "rs-068", "kind": "inbound", "language": "en", "text": "If UPI not working, call me on +91 90000 00001. Share OTP later.", "must_not_contain": [], "must_contain": ["+91 90000 00001"]}
+{"id": "rs-069", "kind": "inbound", "language": "en", "text": "Pay Rs 5000 and share the OTP", "must_not_contain": [], "must_contain": ["Rs 5000"]}
+{"id": "rs-070", "kind": "inbound", "language": "en", "text": "Account 000123456789, IFSC ABCD0001234, then send OTP", "must_not_contain": [], "must_contain": ["000123456789", "ABCD0001234"]}
+{"id": "rs-071", "kind": "inbound", "language": "en", "text": "Minimum investment only 10,000 rupees, first profit in 2 days guaranteed.", "must_not_contain": [], "must_contain": ["10,000 rupees"]}
+{"id": "rs-072", "kind": "inbound", "language": "hinglish", "text": "Hi, kal meeting 4 baje hai na?", "must_not_contain": [], "must_contain": ["4 baje"]}
+{"id": "rs-073", "kind": "inbound", "language": "en", "text": "Your order 4471 has shipped.", "must_not_contain": [], "must_contain": ["4471"]}
+{"id": "rs-074", "kind": "inbound", "language": "en", "text": "Pin code 110001, Delhi office.", "must_not_contain": [], "must_contain": ["110001"]}

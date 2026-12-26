@@ -1,0 +1,217 @@
+"""In-memory call state for the voice track: one-time stream tokens, per-call entries, the end-once guard.
+
+One uvicorn worker (docs/CONTRACTS.md), so module-level dicts are the whole truth for live calls. Nothing grows for
+ever: an ended call stays ENDED_TTL_S (late status callbacks still find it), then moves to a bounded LRU of
+tombstones (call_sid -> case_id) so a callback after that is still recognised and never ends the call twice.
+Entries that never got a bridge or a terminal callback are dropped after STALE_ENTRY_S. Expired tokens are pruned.
+
+call.status data: {call_sid, status, transport, from_masked, detail}. status keeps the strings the dashboards read
+(ringing, connecting, live, ended, error, plus Twilio's own CallStatus and StreamEvent values); transport is the
+app.domain.TransportStatus value (created, connecting, live, disconnecting, ended, failed) or None when the status
+does not change the transport (TRANSPORT_FOR_STATUS, documented in docs/foundation/VOICE_RELIABILITY.md).
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import re
+import secrets
+import time
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from typing import Any, Optional
+
+from app import orchestrator
+from app.models import Event
+
+log = logging.getLogger("scambait.voice")
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, "") or default)
+    except ValueError:
+        return default
+
+
+TOKEN_TTL_SECONDS = 120  # Twilio opens the stream a second or two after the webhook answers
+TERMINAL_CALL_STATUSES = frozenset({"completed", "failed", "busy", "no-answer", "canceled"})
+ENDED_TTL_S = _env_float("VOICE_ENDED_TTL_S", 600.0)
+STALE_ENTRY_S = _env_float("VOICE_STALE_ENTRY_S", 3600.0)
+TOMBSTONE_MAX = 1000
+MAX_TOKENS = 5000
+
+TRANSPORT_FOR_STATUS: dict[str, str] = {
+    # our own statuses
+    "ringing": "created", "connecting": "connecting", "live": "live", "disconnecting": "disconnecting",
+    "ended": "ended",
+    # Twilio CallStatus (/voice/status)
+    "queued": "created", "initiated": "created", "completed": "ended", "canceled": "ended",
+    "busy": "failed", "no-answer": "failed", "failed": "failed",
+    # Twilio StreamEvent (/voice/stream-status)
+    "stream-started": "connecting", "stream-stopped": "disconnecting",
+}
+
+
+@dataclass
+class CallEntry:
+    call_sid: str
+    case_id: str
+    from_masked: str
+    bridge_active: bool = False
+    ended: bool = False
+    failed: bool = False
+    created_at: float = field(default_factory=time.monotonic)
+    ended_at: Optional[float] = None
+
+
+_calls: dict[str, CallEntry] = {}
+_tokens: dict[str, tuple[str, float]] = {}  # token -> (call_sid, expires_at monotonic)
+_ended: "OrderedDict[str, str]" = OrderedDict()  # tombstones: call_sid -> case_id, oldest first
+
+
+def reset() -> None:
+    """Tests only."""
+    _calls.clear()
+    _tokens.clear()
+    _ended.clear()
+
+
+def mask_number(raw: Optional[str]) -> str:
+    """Keep only the last 4 digits of a phone number. Full numbers are never logged or emitted."""
+    digits = re.sub(r"\D", "", raw or "")
+    return "***" + digits[-4:] if len(digits) >= 4 else "***"
+
+
+def _tombstone(call_sid: str, case_id: str) -> None:
+    _ended[call_sid] = case_id
+    _ended.move_to_end(call_sid)
+    while len(_ended) > TOMBSTONE_MAX:
+        _ended.popitem(last=False)
+
+
+def sweep(now: Optional[float] = None) -> int:
+    """Drop ended calls older than ENDED_TTL_S, stale never-bridged calls and expired tokens. Returns calls dropped."""
+    now = time.monotonic() if now is None else now
+    dropped = 0
+    for sid, entry in list(_calls.items()):
+        if entry.bridge_active:
+            continue
+        old_end = entry.ended and entry.ended_at is not None and now - entry.ended_at >= ENDED_TTL_S
+        stale = not entry.ended and now - entry.created_at >= STALE_ENTRY_S
+        if old_end or stale:
+            del _calls[sid]
+            _tombstone(sid, entry.case_id)
+            dropped += 1
+    for tok, (_, exp) in list(_tokens.items()):
+        if exp < now:
+            _tokens.pop(tok, None)
+    return dropped
+
+
+def register_call(call_sid: str, case_id: str, from_masked: str) -> CallEntry:
+    sweep()
+    entry = _calls.get(call_sid)
+    if entry is None or entry.case_id != case_id:
+        entry = CallEntry(call_sid=call_sid, case_id=case_id, from_masked=from_masked)
+        _calls[call_sid] = entry
+        _ended.pop(call_sid, None)
+    return entry
+
+
+def get_call(call_sid: str) -> Optional[CallEntry]:
+    return _calls.get(call_sid)
+
+
+def ended_case(call_sid: str) -> Optional[str]:
+    """case_id of a call that ended and was swept (tombstone), else None."""
+    return _ended.get(call_sid)
+
+
+def counts() -> dict[str, int]:
+    return {"calls": len(_calls), "tokens": len(_tokens), "tombstones": len(_ended)}
+
+
+def issue_token(call_sid: str, ttl: float = TOKEN_TTL_SECONDS) -> str:
+    now = time.monotonic()
+    for tok, (_, exp) in list(_tokens.items()):
+        if exp < now:
+            _tokens.pop(tok, None)
+    while len(_tokens) >= MAX_TOKENS:  # dicts keep insertion order: the oldest token goes first
+        _tokens.pop(next(iter(_tokens)))
+    token = secrets.token_urlsafe(24)
+    _tokens[token] = (call_sid, now + ttl)
+    return token
+
+
+def consume_token(token: Optional[str], call_sid: Optional[str]) -> bool:
+    """True once for a live token bound to this call_sid. Any presented token is burnt, match or not."""
+    if not token or not call_sid:
+        return False
+    item = _tokens.pop(token, None)
+    if item is None:
+        return False
+    bound_sid, expires_at = item
+    return secrets.compare_digest(bound_sid, call_sid) and time.monotonic() <= expires_at
+
+
+async def emit(event_type: str, case_id: Optional[str], data: dict) -> None:
+    """Emit through the bus (app.events.emit). Never raises into the call path."""
+    try:
+        from app.events import emit as bus_emit
+        await bus_emit(Event(case_id=case_id, channel="call", type=event_type, data=data))
+    except Exception:
+        log.exception("emit failed for type=%s", event_type)
+
+
+async def emit_status(call_sid: str, status: str, detail: Optional[str] = None,
+                      case_id: Optional[str] = None, from_masked: Optional[str] = None,
+                      transport: Optional[str] = None, extra: Optional[dict[str, Any]] = None) -> None:
+    entry = _calls.get(call_sid)
+    if entry is not None:
+        case_id = case_id or entry.case_id
+        from_masked = from_masked or entry.from_masked
+    else:
+        case_id = case_id or _ended.get(call_sid)
+    data: dict[str, Any] = {"call_sid": call_sid, "status": status,
+                            "transport": transport or TRANSPORT_FOR_STATUS.get(status),
+                            "from_masked": from_masked or "***", "detail": detail}
+    if extra:
+        data.update(extra)
+    await emit("call.status", case_id, data)
+
+
+def mark_failed(call_sid: str) -> None:
+    """The transport failed (no GPT-Live, start timeout, bridge crash): the final status says failed."""
+    entry = _calls.get(call_sid)
+    if entry is not None:
+        entry.failed = True
+
+
+async def finish_call(call_sid: str, metrics: Optional[dict[str, Any]] = None) -> bool:
+    """Run orchestrator.end_call once per call, then emit call.status ended. Safe to call from the stream
+    stop, the socket close and the status callbacks: only the first caller does the work (V-08)."""
+    entry = _calls.get(call_sid)
+    if entry is None or entry.ended:
+        return False
+    entry.ended = True  # set before any await so concurrent callers return at once
+    entry.ended_at = time.monotonic()
+    try:
+        await orchestrator.end_call(entry.case_id)
+    except asyncio.CancelledError:
+        task = asyncio.current_task()
+        if task is not None and task.cancelling():
+            raise  # this task itself is being cancelled
+        # end_call's own closing work was cancelled (a shutdown cancels background tasks): the case stays open for
+        # a later end_call, and this call's clean-up below still runs
+        log.warning("end_call work was cancelled for call %s", call_sid)
+        await emit_status(call_sid, "error", detail="end_call cancelled")
+    except Exception as exc:
+        log.exception("end_call failed for call %s", call_sid)
+        await emit_status(call_sid, "error", detail=f"end_call failed: {type(exc).__name__}")
+    await emit_status(call_sid, "ended", transport="failed" if entry.failed else "ended",
+                      extra={"metrics": metrics} if metrics else None)
+    entry.ended_at = time.monotonic()
+    sweep()
+    return True

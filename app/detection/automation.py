@@ -1,0 +1,457 @@
+"""Automated-interaction classifier: human, automated (prerecorded, IVR, marketing, transactional) or mixed.
+
+Local, deterministic and cheap: no model calls, no I/O, no audio. Each line is capped at MAX_TEXT_CHARS, only the
+newest MAX_OBSERVATIONS observations and MAX_TOTAL_CHARS of caller text are read, and every rule is a set lookup, a
+padded substring check or a token-window scan, so the work is linear in the capped text.
+
+Scoring: each fired signal adds its weight to the automated side (weight > 0) or to the live-person side
+(weight < 0). No single signal reaches DECIDE, so a label needs at least two signals on one side and a lead of
+MARGIN over the other side; anything less is "unknown". Commercial vocabulary only sets commercial_intent and
+never votes on automation.
+
+It says nothing about fraud, AI-generated speech or who is speaking: an automated call is not evidence of fraud and
+a human caller is not evidence of legitimacy. Fraud is a separate assessment made elsewhere.
+
+classification_version counts label changes for the session; the earlier labels are kept in the "history" signal.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from typing import Optional, Sequence
+
+from app.domain import InteractionAssessment, Signal, TurnObservation
+from app.models import MAX_TEXT_CHARS
+
+MAX_OBSERVATIONS = 120
+MAX_TOTAL_CHARS = 24000
+MIN_WORDS = 4  # fewer caller words than this is never enough to label a session
+DECIDE = 0.5
+MARGIN = 0.2
+LINE_AUTO, LINE_HUMAN, LINE_MARGIN = 0.3, 0.25, 0.15  # per-line labels, used only to find where a session changes
+LONG_SPEECH_MS, VERY_LONG_SPEECH_MS = 12000, 20000
+RESPONSE_GAP_MS = (150, 4000)  # a caller line that starts this long after the persona stopped reads as a reply
+SHORT_LINE_WORDS = 12
+REPEAT_N = 5
+HISTORY_LIMIT = 20
+MAX_LISTED = 6
+UNKNOWN_INSUFFICIENT, UNKNOWN_AMBIGUOUS = 0.1, 0.25
+
+_TOKEN_RE = re.compile(r"[\w\u0900-\u0963\u0966-\u097f]+")  # \w alone splits Devanagari at vowel signs
+
+
+def _tokens(text: str) -> list[str]:
+    return _TOKEN_RE.findall(unicodedata.normalize("NFC", text).lower())
+
+
+def _words(*items: str) -> frozenset[str]:
+    return frozenset(t for item in items for t in _tokens(item))
+
+
+def _phrases(*items: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(" ".join(_tokens(p)) for p in items))
+
+
+# digit-selection instructions: a verb next to an option number ("press 1", "1 dabayein", "ek dabaiye")
+_IVR_VERBS = _words("press", "dial", "select", "dabayein", "dabaye", "dabaiye", "dabaen", "dabayen", "dabaayein",
+                    "dabaaye", "dabaaiye", "dabao", "dabaiyega", "दबाएं", "दबाएँ", "दबाइए", "दबाइये", "दबाये",
+                    "दबायें")
+_NUMBER_WORDS = _words("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "star", "hash",
+                       "ek", "do", "teen", "char", "chaar", "paanch", "panch", "chhe", "saat", "aath", "nau", "shunya",
+                       "एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "सात", "आठ", "नौ", "शून्य")
+_IVR_PHRASES = _phrases("main menu", "repeat this menu", "repeat the menu", "repeat these options",
+                        "following options", "dobara sunne ke liye", "menu dobara", "मुख्य मेनू",
+                        "दोबारा सुनने के लिए")
+
+# scripted or announcement phrasing that a live caller rarely uses
+_ANNOUNCE_WORDS = _words("swachalit", "prerecorded", "स्वचालित")
+_ANNOUNCE_PHRASES = _phrases(
+    "this is an automated call", "this is an automated message", "automated call", "automated message",
+    "recorded message", "pre recorded", "this is a recorded", "do not reply", "please do not reply",
+    "thank you for calling", "your call is important to us", "this call may be recorded",
+    "for quality and training purposes", "for quality purposes", "stay on the line", "please hold",
+    "dear customer", "dear valued customer", "to unsubscribe", "to opt out", "terms and conditions apply",
+    "t c apply", "this is a reminder", "this is to inform you", "this is to remind you", "we are pleased to inform",
+    "kindly note", "for more details visit", "for more information visit", "welcome to",
+    "yeh ek swachalit call hai", "ye ek swachalit call hai", "recorded sandesh", "call karne ke liye dhanyavaad",
+    "dhanyavaad call karne ke liye", "kripya dhyan dein", "line par bane rahein", "line par bane rahe",
+    "priya grahak", "aapki call hamare liye mahatvapurn hai", "jawab na dein", "reply na karein",
+    "aapko suchit kiya jata hai", "adhik jankari ke liye",
+    "यह एक स्वचालित कॉल है", "प्रिय ग्राहक", "कृपया ध्यान दें", "कॉल करने के लिए धन्यवाद", "लाइन पर बने रहें",
+    "जवाब न दें", "सूचित किया जाता है", "अधिक जानकारी के लिए", "रिकॉर्डेड संदेश")
+
+# markers of a live person talking with the other side
+_LIVE_WORDS = _words("hello", "helo", "hallo", "hellow", "haanji", "hanji", "achha", "acha", "accha", "arre", "arey",
+                     "yaar", "bhaiya", "hmm", "umm", "uh", "huh", "boliye", "bolo", "batao", "bataiye", "suniye",
+                     "suno", "ruko", "rukiye", "samjhe", "हेलो", "हैलो", "अच्छा", "भैया", "बोलिए", "बताइए",
+                     "सुनिए", "रुकिए")
+_LIVE_PHRASES = _phrases(
+    "can you hear me", "can you hear", "are you there", "hello hello", "who is this", "who are you",
+    "who is speaking", "what is your name", "your good name", "my name is", "i am calling", "i m calling",
+    "i am speaking", "speaking from", "one minute", "one second", "just a minute", "hold on", "listen to me",
+    "do you understand", "what happened", "tell me", "i mean", "i told you", "as i said", "yes sir", "ok sir",
+    "okay sir", "no sir", "sorry sir", "yes madam", "ok madam", "haan ji", "ji haan", "ji sir", "haan bolo",
+    "haan boliye", "sun rahe ho", "sun rahe hain", "sun rahi ho", "sunai de raha", "sunai de rahi", "awaaz aa rahi",
+    "aawaz aa rahi", "awaz aa rahi", "aap kaun", "kaun bol raha", "kaun bol rahe", "kya hua", "kya bol rahe",
+    "ek minute", "theek hai", "thik hai", "mera naam", "aapka naam", "main bol raha", "main bol rahi",
+    "hum bol rahe", "सुन रहे", "आवाज़ आ रही", "आवाज आ रही", "हाँ जी", "हां जी", "जी हाँ", "एक मिनट", "आप कौन",
+    "कौन बोल रहा", "क्या हुआ", "मेरा नाम", "आपका नाम", "ठीक है")
+_QUESTION_STARTS = _words("what", "who", "why", "where", "when", "how", "which", "kya", "kaun", "kyun", "kyon",
+                          "kahan", "kab", "kaise", "kitna", "क्या", "कौन", "क्यों", "कहाँ", "कब", "कैसे", "कितना")
+_ANSWER_STARTS = _words("yes", "yeah", "no", "haan", "han", "nahi", "nahin", "ji", "ok", "okay", "हाँ", "हां",
+                        "नहीं", "जी")
+_STOP = _words("this", "that", "with", "from", "your", "yours", "have", "what", "will", "there", "their", "about",
+               "they", "them", "then", "when", "which", "would", "could", "should", "been", "were", "here", "just",
+               "like", "into", "only", "also", "very", "some", "more", "than", "does", "please", "kripya", "okay",
+               "hello", "sorry", "thank", "thanks", "nahi", "haan", "hain", "aapka", "aapki", "aapke", "mera",
+               "meri", "mere", "kuch", "abhi", "phir", "theek", "achha", "madam", "आपका", "आपकी", "नहीं")
+
+# commercial vocabulary: sets commercial_intent only
+_PROMO_WORDS = _words("loan", "loans", "offer", "offers", "discount", "discounts", "cashback", "sale", "property",
+                      "properties", "flat", "flats", "apartment", "apartments", "villa", "villas", "plot", "plots",
+                      "bhk", "preapproved", "insurance", "chhoot", "chhut", "muft", "लोन", "ऑफर", "छूट", "प्रॉपर्टी",
+                      "फ्लैट", "प्लॉट", "कैशबैक", "मुफ्त", "ब्याज")
+_PROMO_PHRASES = _phrases("credit card", "pre approved", "personal loan", "home loan", "interest rate",
+                          "lowest interest", "apply now", "limited period", "limited time", "special offer",
+                          "exclusive offer", "book now", "booking open", "bookings open", "lifetime free",
+                          "zero processing fee", "instant approval", "easy emi", "no cost emi", "low emi",
+                          "loan chahiye", "क्रेडिट कार्ड")
+_TRANS_WORDS = _words("delivery", "delivered", "shipment", "shipped", "dispatched", "parcel", "courier", "package",
+                      "appointment", "reminder", "scheduled", "debited", "credited", "transaction", "balance", "pnr",
+                      "statement", "refund", "renewal", "डिलीवरी", "ऑर्डर", "पार्सल", "डेबिट", "अपॉइंटमेंट",
+                      "रिमाइंडर", "भुगतान")
+_TRANS_PHRASES = _phrases("your order", "order number", "order id", "out for delivery", "will be delivered",
+                          "due date", "bill amount", "your bill", "payment received", "payment due", "premium due",
+                          "booking confirmed", "aapka order", "khate se", "khate mein", "jama kiye", "jama hue",
+                          "aapka bill", "खाते से", "खाते में", "जमा किए")
+_SERVICE_WORDS = _words("complaint", "feedback", "survey", "maintenance", "outage", "shikayat", "शिकायत")
+_SERVICE_PHRASES = _phrases("customer care", "customer service", "service request", "ticket number",
+                            "complaint number", "rate our service", "service will be", "power cut", "water supply",
+                            "network upgrade")
+_INTENT_ORDER = ("transactional", "service", "promotional")  # tie order: never call a tie marketing
+
+
+def _found(words: set[str], joined: str, singles: frozenset[str], phrases: tuple[str, ...]) -> set[str]:
+    hits = set(words & singles)
+    hits.update(p for p in phrases if f" {p} " in joined)
+    # one utterance counts once: drop a hit that is part of a longer hit ("automated call" in "this is an ...")
+    return {h for h in hits if not any(h != o and f" {h} " in f" {o} " for o in hits)}
+
+
+def _ivr(tokens: list[str]) -> set[str]:
+    hits: set[str] = set()
+    n = len(tokens)
+    for i, tok in enumerate(tokens):
+        if tok not in _IVR_VERBS:
+            continue
+        for j in (i + 1, i - 1, i + 2, i - 2):  # nearest option number first
+            if 0 <= j < n and (tokens[j] in _NUMBER_WORDS or (tokens[j].isdigit() and len(tokens[j]) <= 2)):
+                hits.add(f"{tok} {tokens[j]}" if j > i else f"{tokens[j]} {tok}")
+                break
+    return hits
+
+
+@dataclass
+class _Line:
+    tokens: list[str]
+    duration_ms: Optional[int]
+    overlapped: Optional[bool]
+    gap_ms: Optional[int]
+    ivr: set[str] = field(default_factory=set)
+    announce: set[str] = field(default_factory=set)
+    live: set[str] = field(default_factory=set)
+    promo: set[str] = field(default_factory=set)
+    trans: set[str] = field(default_factory=set)
+    service: set[str] = field(default_factory=set)
+    short_question: bool = False
+    answered: bool = False
+
+
+def _observation(o) -> TurnObservation:
+    return o if isinstance(o, TurnObservation) else TurnObservation.model_validate(o)
+
+
+def _lines(observations: Sequence[TurnObservation]) -> list[_Line]:
+    obs = [_observation(o) for o in list(observations)[-MAX_OBSERVATIONS:]]
+    budget, start = MAX_TOTAL_CHARS, 0
+    for i in range(len(obs) - 1, -1, -1):  # newest caller text first, up to MAX_TOTAL_CHARS
+        if obs[i].role == "caller":
+            budget -= min(len(obs[i].text or ""), MAX_TEXT_CHARS)
+            if budget < 0:
+                start = i + 1
+                break
+    lines: list[_Line] = []
+    persona_words: Optional[set[str]] = None  # content words of the persona line right before this caller line
+    persona_asked = False
+    for o in obs[start:]:
+        text = (o.text or "")[:MAX_TEXT_CHARS]
+        tokens = _tokens(text)
+        if o.role == "persona":
+            persona_words = {t for t in tokens if len(t) >= 4 and t not in _STOP}
+            persona_asked = "?" in text
+            continue
+        if not tokens:
+            continue
+        words, joined = set(tokens), " " + " ".join(tokens) + " "
+        duration = (o.end_ms - o.start_ms) if (o.start_ms is not None and o.end_ms is not None
+                                               and o.end_ms >= o.start_ms) else None
+        line = _Line(tokens=tokens, duration_ms=duration, overlapped=o.overlapped_persona, gap_ms=o.response_gap_ms)
+        line.ivr = _ivr(tokens) | _found(words, joined, frozenset(), _IVR_PHRASES)
+        line.announce = _found(words, joined, _ANNOUNCE_WORDS, _ANNOUNCE_PHRASES)
+        line.live = _found(words, joined, _LIVE_WORDS, _LIVE_PHRASES)
+        line.promo = _found(words, joined, _PROMO_WORDS, _PROMO_PHRASES)
+        line.trans = _found(words, joined, _TRANS_WORDS, _TRANS_PHRASES)
+        line.service = _found(words, joined, _SERVICE_WORDS, _SERVICE_PHRASES)
+        short = len(tokens) <= SHORT_LINE_WORDS
+        line.short_question = short and ("?" in text or tokens[0] in _QUESTION_STARTS)
+        if persona_words is not None and len(tokens) <= 25 and o.overlapped_persona is not True:
+            line.answered = bool(persona_words & {t for t in tokens if len(t) >= 4}) or (
+                persona_asked and tokens[0] in _ANSWER_STARTS)
+        persona_words = None
+        lines.append(line)
+    return lines
+
+
+def _repeated(lines: list[_Line]) -> int:
+    """Distinct word 5-grams (with at least 3 different words) said more than once: a looped recording."""
+    seen: set[tuple[str, ...]] = set()
+    repeated: set[tuple[str, ...]] = set()
+    for line in lines:
+        t = line.tokens
+        for i in range(len(t) - REPEAT_N + 1):
+            gram = tuple(t[i:i + REPEAT_N])
+            if gram in repeated or len(set(gram)) < 3:
+                continue
+            if gram in seen:
+                repeated.add(gram)
+            else:
+                seen.add(gram)
+    return len(repeated)
+
+
+def _listed(values: set[str]) -> list[str]:
+    return sorted(values)[:MAX_LISTED]
+
+
+@dataclass
+class _Segment:
+    label: str
+    confidence: float
+    kind: str
+    intent: str
+    auto: float
+    human: float
+    signals: list[tuple[str, object, float, str]]
+
+
+def _score(lines: list[_Line]) -> _Segment:
+    sig: list[tuple[str, object, float, str]] = []
+
+    def union(attr: str) -> set[str]:
+        return set().union(*(getattr(ln, attr) for ln in lines))
+
+    ivr, announce, live = union("ivr"), union("announce"), union("live")
+    words = sum(len(ln.tokens) for ln in lines)
+    short_q = sum(ln.short_question for ln in lines)
+    # automated side
+    if ivr:
+        sig.append(("ivr_instructions", _listed(ivr), 0.4 if len(ivr) >= 2 else 0.25,
+                    "digit-selection instructions or menu phrasing"))
+    if announce:
+        sig.append(("scripted_announcement", _listed(announce), 0.4 if len(announce) >= 2 else 0.3,
+                    "announcement or scripted phrasing"))
+    durations = [ln.duration_ms for ln in lines if ln.duration_ms is not None]
+    if durations:
+        longest = max(durations)
+        if longest >= LONG_SPEECH_MS:
+            sig.append(("long_uninterrupted_speech", longest, 0.3 if longest >= VERY_LONG_SPEECH_MS else 0.2,
+                        "longest caller utterance in ms, from transcript timings"))
+    else:
+        most = max(len(ln.tokens) for ln in lines)
+        if most >= 25:
+            sig.append(("long_line_text", most, 0.2 if most >= 40 else 0.15,
+                        "no timings: words in the longest caller line"))
+    repeats = _repeated(lines)
+    if repeats:
+        sig.append(("repeated_phrases", repeats, 0.3 if repeats >= 4 else 0.15,
+                    f"distinct {REPEAT_N}-word phrases said more than once in the session"))
+    known = [ln.overlapped for ln in lines if ln.overlapped is not None]
+    over = sum(1 for v in known if v)
+    if over and over * 2 >= len(known):
+        sig.append(("talks_over_persona", f"{over}/{len(known)}", 0.2 if over >= 2 else 0.1,
+                    "caller lines that kept going over the persona"))
+    if words >= 20 and not live and not short_q:
+        sig.append(("no_live_markers", words, 0.1, "20 or more caller words with no conversational marker"))
+    # live-person side
+    if live:
+        sig.append(("live_conversation_markers", _listed(live),
+                    -(0.4 if len(live) >= 5 else 0.35 if len(live) >= 3 else 0.25 if len(live) == 2 else 0.15),
+                    "greetings, checks and replies a live person uses"))
+    answered = sum(ln.answered for ln in lines)
+    if answered:
+        sig.append(("answers_persona", answered, -(0.3 if answered >= 2 else 0.2),
+                    "caller lines that pick up words or the question of the persona line before"))
+    responsive = sum(1 for ln in lines if ln.gap_ms is not None and RESPONSE_GAP_MS[0] <= ln.gap_ms
+                     <= RESPONSE_GAP_MS[1] and ln.overlapped is not True)
+    if responsive:
+        sig.append(("responsive_timing", responsive, -(0.2 if responsive >= 2 else 0.1),
+                    "caller lines that started a reply-like gap after the persona stopped"))
+    if len(lines) >= 3:
+        counts = sorted(len(ln.tokens) for ln in lines)
+        median = counts[len(counts) // 2]
+        if median <= SHORT_LINE_WORDS:
+            sig.append(("short_turns", median, -0.15, "median words per caller line"))
+    if short_q:
+        sig.append(("short_questions", short_q, -(0.15 if short_q >= 2 else 0.1), "short caller questions"))
+    auto = min(1.0, sum(w for _, _, w, _ in sig if w > 0))
+    human = min(1.0, -sum(w for _, _, w, _ in sig if w < 0))
+    # commercial vocabulary (weight 0: intent only)
+    found = {"promotional": union("promo"), "transactional": union("trans"), "service": union("service")}
+    if any(found.values()):
+        sig.append(("commercial_vocabulary", {k: _listed(v) for k, v in found.items() if v}, 0.0,
+                    "sets commercial_intent only; not evidence of automation"))
+    best = max(_INTENT_ORDER, key=lambda k: len(found[k]))  # max keeps the first of a tie
+    intent = best if found[best] else ""
+    if words < MIN_WORDS:
+        return _Segment("unknown", UNKNOWN_INSUFFICIENT, "unknown", "unknown", auto, human, sig)
+    if auto >= DECIDE and auto - human >= MARGIN:
+        label, conf = "automated", auto - human
+    elif human >= DECIDE and human - auto >= MARGIN:
+        label, conf = "human", human - auto
+    else:
+        return _Segment("unknown", UNKNOWN_AMBIGUOUS, "unknown", "unknown", auto, human, sig)
+    if label == "human":
+        kind, intent = "none", intent or "none"
+    else:
+        intent = intent or "other"
+        if intent == "promotional":
+            kind = "marketing"
+        elif len(ivr) >= 2:  # a menu without a sales pitch
+            kind = "ivr"
+        elif intent in ("transactional", "service"):
+            kind = "transactional"
+        else:
+            kind = "ivr" if ivr else "prerecorded"
+    return _Segment(label, round(min(0.95, 0.45 + 0.5 * conf), 2), kind, intent, auto, human, sig)
+
+
+def _line_label(line: _Line) -> str:
+    s = _score([line])
+    if s.auto >= LINE_AUTO and s.auto - s.human >= LINE_MARGIN:
+        return "automated"
+    if s.human >= LINE_HUMAN and s.human - s.auto >= LINE_MARGIN:
+        return "human"
+    return ""
+
+
+def _split(lines: list[_Line]) -> Optional[tuple[int, _Segment, _Segment]]:
+    """Where the session changes from automated to human (or back): the first line of the other kind after the
+    last line of the first kind, kept only when both sides are confident on their own. The latest change wins."""
+    labels = [_line_label(ln) for ln in lines]
+    found = []
+    for first, then in (("automated", "human"), ("human", "automated")):
+        last = max((i for i, lab in enumerate(labels) if lab == first), default=None)
+        if last is None:
+            continue
+        k = next((i for i in range(last + 1, len(labels)) if labels[i] == then), None)
+        if k is None:
+            continue
+        head, tail = _score(lines[:k]), _score(lines[k:])
+        if head.label == first and tail.label == then:
+            found.append((k, head, tail))
+    return max(found, key=lambda f: f[0]) if found else None
+
+
+def _signals(seg: _Segment, note: str = "") -> list[Signal]:
+    return [Signal(name=n, value=v, weight=round(w, 2), note=f"{note}{text}") for n, v, w, text in seg.signals]
+
+
+def _intent(*candidates: str) -> str:
+    return next((c for c in candidates if c in _INTENT_ORDER), "other")
+
+
+def _kind(*candidates: str) -> str:
+    return next((c for c in candidates if c in ("prerecorded", "ivr", "marketing", "transactional")), "prerecorded")
+
+
+def assess(observations: Sequence[TurnObservation],
+           previous: Optional[InteractionAssessment] = None) -> InteractionAssessment:
+    """Assessment of the whole session so far. previous is the last assessment for this session, so a later human
+    segment after an automated opening becomes "mixed" with the earlier history kept."""
+    prev = previous if isinstance(previous, InteractionAssessment) else (
+        InteractionAssessment.model_validate(previous) if previous else InteractionAssessment())
+    lines = _lines(observations)
+    words = sum(len(ln.tokens) for ln in lines)
+    if words < MIN_WORDS:
+        if prev.interaction_type != "unknown" or prev.classification_version:
+            return prev.model_copy(deep=True)
+        return InteractionAssessment(confidence=UNKNOWN_INSUFFICIENT, signals=[Signal(
+            name="insufficient_evidence", value={"caller_lines": len(lines), "words": words},
+            note=f"fewer than {MIN_WORDS} caller words")])
+
+    whole = _score(lines)
+    split = _split(lines)
+    signals: list[Signal]
+    if split is not None:
+        k, head, tail = split
+        auto_part = head if head.label == "automated" else tail
+        cur = {"type": "mixed", "initial": head.label, "current": tail.label, "transition": True,
+               "kind": _kind(auto_part.kind), "intent": _intent(auto_part.intent, whole.intent),
+               "confidence": min(head.confidence, tail.confidence)}
+        signals = [Signal(name="segment_transition", value={"from": head.label, "to": tail.label, "at_line": k + 1},
+                          note="caller line where the session changed")]
+        signals += _signals(head, f"lines 1-{k}: ") + _signals(tail, f"lines {k + 1}-{len(lines)}: ")
+    else:
+        cur = {"type": whole.label, "initial": whole.label, "current": whole.label, "transition": False,
+               "kind": whole.kind, "intent": whole.intent, "confidence": whole.confidence}
+        signals = _signals(whole)
+
+    p = prev.interaction_type
+    p_initial = prev.initial_interaction_type if prev.initial_interaction_type != "unknown" else p
+    if p == "unknown":
+        out = cur
+    elif p == "mixed":
+        out = {"type": "mixed", "initial": p_initial, "transition": True,
+               "current": cur["current"] if cur["current"] != "unknown" else prev.current_interaction_type,
+               "kind": _kind(prev.automation_kind, cur["kind"]), "intent": _intent(prev.commercial_intent,
+                                                                                   cur["intent"]),
+               "confidence": prev.confidence if cur["current"] == "unknown" else cur["confidence"]}
+    elif cur["transition"] or (cur["type"] in ("automated", "human") and cur["type"] != p):
+        automated_first = p == "automated"
+        out = {"type": "mixed", "initial": p_initial, "current": cur["current"], "transition": True,
+               "kind": _kind(prev.automation_kind, cur["kind"]) if automated_first else _kind(cur["kind"]),
+               "intent": (_intent(prev.commercial_intent, cur["intent"]) if automated_first
+                          else _intent(cur["intent"], prev.commercial_intent)),
+               "confidence": round(min(prev.confidence, cur["confidence"]), 2)}
+        if not cur["transition"]:
+            signals.insert(0, Signal(name="segment_transition", value={"from": p, "to": cur["type"]},
+                                     note="the new caller lines differ from the previous label"))
+    elif cur["type"] == "unknown":
+        out = {"type": p, "initial": p_initial, "current": prev.current_interaction_type, "transition": False,
+               "kind": prev.automation_kind, "intent": prev.commercial_intent, "confidence": prev.confidence}
+        signals.insert(0, Signal(name="previous_label_kept", value=p,
+                                 note="the new caller lines are not conclusive on their own"))
+    else:
+        out = {**cur, "initial": p_initial}
+
+    label = (out["type"], out["initial"], out["current"], out["kind"], out["intent"], out["transition"])
+    before = (prev.interaction_type, prev.initial_interaction_type, prev.current_interaction_type,
+              prev.automation_kind, prev.commercial_intent, prev.transition_detected)
+    history = list(next((s.value for s in prev.signals if s.name == "history" and isinstance(s.value, list)), []))
+    version = prev.classification_version
+    if label != before:
+        version += 1
+        if prev.classification_version > 0:
+            history.append({"version": prev.classification_version, "interaction_type": prev.interaction_type,
+                            "current_interaction_type": prev.current_interaction_type,
+                            "automation_kind": prev.automation_kind, "commercial_intent": prev.commercial_intent,
+                            "confidence": prev.confidence})
+    if history:
+        signals.append(Signal(name="history", value=history[-HISTORY_LIMIT:],
+                              note="earlier labels of this session, oldest first"))
+    return InteractionAssessment(
+        interaction_type=out["type"], initial_interaction_type=out["initial"],
+        current_interaction_type=out["current"], automation_kind=out["kind"], commercial_intent=out["intent"],
+        transition_detected=out["transition"], confidence=out["confidence"], signals=signals,
+        classification_version=version)

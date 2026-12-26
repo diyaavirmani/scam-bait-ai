@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Case, CaseData, Ev, Health, Intel, Msg, Network, Snapshot } from './types';
+import { useEventStream } from './useEventStream';
+
+/**
+ * Dashboard data. One request (GET /api/v1/dashboard) gives the totals over every case, a page of case rows with
+ * their counts, the identifiers of those cases and the newest messages. The full record of a case (messages,
+ * events, evidence) is loaded only when a page opens it, and a failed load is shown, never dropped. Live events
+ * update what is loaded; the totals are refreshed from the server a few seconds after activity.
+ */
+export type DetailState = 'loading' | 'error';
+
+export interface Store {
+  snapshot: Snapshot | null;
+  rows: Record<string, Case>;
+  intelByCase: Record<string, Intel[]>;
+  feed: Msg[];
+  scammerTimes: string[];
+  details: Record<string, CaseData>;
+  detailState: Record<string, DetailState>;
+  loadDetail: (id: string, force?: boolean) => void;
+  loadMore: () => void;
+  loadingMore: boolean;
+  loadError: string;
+  retry: () => void;
+  networks: Network[];
+  health: Health | null;
+  speed: Record<string, any>;
+  ratelimit: Record<string, any>;
+  connected: boolean;
+  loaded: boolean;
+  flashNetwork: string | null;
+  refreshHealth: () => void;
+}
+
+const PAGE = 100;
+const FEED_KEEP = 200;
+const REFRESH_AFTER_MS = 4000;
+const REFRESH_ON = new Set(['message.received', 'persona.reply', 'scam.detected', 'intel.extracted', 'case.summary',
+  'message.delivery', 'call.status', 'case.reviewed', 'case.state']);
+
+/** A case.state event carries the committed snapshot and its revision. An event at or below the revision already
+ * shown (a replay after reconnecting, or a late delivery) never brings back older state. Detector opinions
+ * (scam.detected) are not decisions and change neither the verdict nor the scam type shown: a result the resolver
+ * discarded would otherwise show. The scam type comes with the committed state or the next refresh. */
+function applyState(c: Case, d: any): Case {
+  const rev = typeof d.revision === 'number' ? d.revision : null;
+  const s = d.state || {};
+  if (rev === null || rev <= (c.decision_revision ?? -1)) return c;
+  return {
+    ...c, decision_revision: rev, verdict: s.verdict ?? c.verdict, status: s.status ?? c.status,
+    fraud_assessment: s.fraud ?? c.fraud_assessment, conversation_mode: s.mode ?? c.conversation_mode,
+    interaction_type: s.interaction ?? c.interaction_type, scam_type: s.scam_type ?? c.scam_type,
+    victim_report: typeof s.victim === 'boolean' ? (s.victim ? 1 : 0) : c.victim_report,
+  };
+}
+
+async function getJSON(url: string) {
+  const r = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error(url + ' answered ' + r.status);
+  return r.json();
+}
+
+function toCaseData(d: any): CaseData {
+  return { case: { ...d.case, turns: d.turns }, messages: d.messages || [], intel: d.intel || [], events: d.events || [], evidence: d.evidence || [], reviews: d.reviews || [], partial: {} };
+}
+
+function sameIntel(a: Intel, kind: string, value: string) {
+  return a.kind === kind && a.value === value;
+}
+
+function addIntel(list: Intel[], item: Intel): Intel[] {
+  const i = list.findIndex((x) => sameIntel(x, item.kind, item.value));
+  if (i < 0) return [...list, item];
+  if (!list[i].grounded && item.grounded) return list.map((x, j) => (j === i ? { ...x, ...item } : x));  // upgraded
+  return list;
+}
+
+export function useStore(): Store {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [rows, setRows] = useState<Record<string, Case>>({});
+  const [intelByCase, setIntelByCase] = useState<Record<string, Intel[]>>({});
+  const [feed, setFeed] = useState<Msg[]>([]);
+  const [scammerTimes, setScammerTimes] = useState<string[]>([]);
+  const [details, setDetails] = useState<Record<string, CaseData>>({});
+  const [detailState, setDetailState] = useState<Record<string, DetailState>>({});
+  const [networks, setNetworks] = useState<Network[]>([]);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [speed, setSpeed] = useState<Record<string, any>>({});
+  const [ratelimit, setRatelimit] = useState<Record<string, any>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [flashNetwork, setFlashNetwork] = useState<string | null>(null);
+  const pending = useRef<Ev[]>([]);
+  const ready = useRef(false);
+  const detailsRef = useRef<Record<string, CaseData>>({});
+  const inFlight = useRef<Set<string>>(new Set());
+  const refreshSeq = useRef(0);
+  const refreshTimer = useRef<number | undefined>(undefined);
+  const rowsRef = useRef<Record<string, Case>>({});
+  const cursor = useRef<{ updated_at: string; id: string } | null>(null);  // oldest case row loaded so far
+  detailsRef.current = details;
+  rowsRef.current = rows;
+
+  const applyPage = useCallback((cases: Case[], intel: Intel[]) => {
+    const last = cases[cases.length - 1];
+    const cur = cursor.current;
+    if (last && (!cur || last.updated_at < cur.updated_at || (last.updated_at === cur.updated_at && last.id < cur.id))) {
+      cursor.current = { updated_at: last.updated_at, id: last.id };
+    }
+    setRows((prev) => {
+      const next = { ...prev };
+      for (const c of cases) next[c.id] = c;
+      return next;
+    });
+    setIntelByCase((prev) => {
+      const next = { ...prev };
+      for (const c of cases) next[c.id] = [];
+      for (const i of intel) if (i.case_id) next[i.case_id] = [...(next[i.case_id] || []), i];
+      return next;
+    });
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const seq = ++refreshSeq.current;
+    try {
+      const d: Snapshot = await getJSON('/api/v1/dashboard?limit=' + PAGE);
+      if (seq !== refreshSeq.current) return;  // a newer refresh is on its way
+      setSnapshot(d);
+      applyPage(d.cases, d.intel);
+      setFeed(d.feed);
+      setScammerTimes(d.scammer_times);
+      setLoadError('');
+    } catch (e: any) {
+      if (seq === refreshSeq.current) setLoadError(String(e?.message || e));
+    }
+  }, [applyPage]);
+
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current !== undefined) return;
+    refreshTimer.current = window.setTimeout(() => {
+      refreshTimer.current = undefined;
+      refresh();
+    }, REFRESH_AFTER_MS);
+  }, [refresh]);
+
+  const loadMore = useCallback(async () => {
+    setLoadingMore(true);
+    try {
+      const c = cursor.current;
+      const after = c ? '&before=' + encodeURIComponent(c.updated_at) + '&before_id=' + encodeURIComponent(c.id) : '';
+      const d = await getJSON('/api/v1/dashboard?limit=' + PAGE + after);
+      applyPage(d.cases, d.intel);
+    } catch (e: any) {
+      setLoadError(String(e?.message || e));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [applyPage]);
+
+  const loadDetail = useCallback(async (id: string, force = false) => {
+    if (inFlight.current.has(id) || (!force && detailsRef.current[id])) return;
+    inFlight.current.add(id);
+    setDetailState((s) => ({ ...s, [id]: 'loading' }));
+    try {
+      const d = await getJSON('/api/v1/cases/' + id);
+      setDetails((prev) => ({ ...prev, [id]: toCaseData(d) }));
+      setDetailState((s) => {
+        const next = { ...s };
+        delete next[id];
+        return next;
+      });
+    } catch {
+      setDetailState((s) => ({ ...s, [id]: 'error' }));
+    } finally {
+      inFlight.current.delete(id);
+    }
+  }, []);
+
+  const loadNetworks = useCallback(async () => {
+    try {
+      setNetworks(await getJSON('/api/networks'));
+    } catch {
+      /* keep the last list */
+    }
+  }, []);
+
+  const refreshHealth = useCallback(async () => {
+    try {
+      const r = await fetch('/health');
+      setHealth(await r.json());
+    } catch {
+      setHealth(null);
+    }
+  }, []);
+
+  const apply = useCallback((ev: Ev) => {
+    if (ev.type === 'metrics.speed') setSpeed((s) => ({ ...s, [ev.data.step]: { ...ev.data, ts: ev.ts } }));
+    if (ev.type === 'ratelimit.status') setRatelimit((s) => ({ ...s, [ev.data.model]: ev.data }));
+    if (ev.type === 'network.updated') {
+      loadNetworks();
+      setFlashNetwork(ev.data.network_id);
+      window.setTimeout(() => setFlashNetwork(null), 3000);
+    }
+    const id = ev.case_id;
+    if (!id) return;
+    const d = ev.data || {};
+    if (REFRESH_ON.has(ev.type) || !rowsRef.current[id]) scheduleRefresh();
+
+    // rows: verdict and status changes show at once; new cases arrive with the next refresh
+    setRows((prev) => {
+      const row = prev[id];
+      if (!row) return prev;
+      let next: Case = { ...row, updated_at: ev.ts };
+      if (ev.type === 'case.state') next = applyState(next, d);
+      if (ev.type === 'case.summary') {
+        next = { ...next, summary: d.summary || next.summary, status: next.decision_revision ? next.status : d.status || next.status };
+      }
+      if (ev.type === 'message.received') next = { ...next, turns: (next.turns || 0) + 1 };
+      if (ev.type === 'persona.reply' && d.mode === 'guidance' && !d.loss_claim_disputed) next = { ...next, victim_report: 1 };
+      if (ev.type === 'case.reviewed') next = { ...next, review_status: d.decision };
+      return { ...prev, [id]: next };
+    });
+
+    if ((ev.type === 'message.received' || ev.type === 'persona.reply') && d.message_id != null) {
+      const msg: Msg = {
+        id: d.message_id, case_id: id, role: ev.type === 'persona.reply' ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
+        delivery: ev.type === 'persona.reply' ? 'pending' : '',
+      };
+      setFeed((f) => (f.some((m) => m.id === msg.id) ? f : [...f, msg].slice(-FEED_KEEP)));
+      if (msg.role === 'scammer') setScammerTimes((t) => [...t, ev.ts]);
+    }
+    if (ev.type === 'message.delivery' && d.message_id != null) {
+      setFeed((f) => f.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m)));
+    }
+    if (ev.type === 'intel.extracted') {
+      const item: Intel = { case_id: id, kind: d.kind, value: d.value, message_id: d.message_id, first_seen: ev.ts,
+        source: d.source, grounded: d.grounded === false ? 0 : 1, role: d.role };
+      setIntelByCase((prev) => (prev[id] ? { ...prev, [id]: addIntel(prev[id], item) } : prev));
+    }
+
+    setDetails((prev) => {
+      const cd = prev[id];
+      if (!cd) return prev;
+      if (ev.id != null && cd.events.some((e) => e.id === ev.id)) return prev;
+      const next: CaseData = { ...cd, partial: { ...cd.partial } };
+      if (ev.type !== 'transcript.partial' && ev.type !== 'ratelimit.status') next.events = [...cd.events, ev].slice(-1500);
+      if ((ev.type === 'message.received' || ev.type === 'persona.reply') && d.message_id != null
+          && !cd.messages.some((m) => m.id === d.message_id)) {
+        next.messages = [...cd.messages, {
+          id: d.message_id, case_id: id, role: ev.type === 'persona.reply' ? 'persona' : 'scammer', text: d.text, ts: ev.ts,
+          delivery: ev.type === 'persona.reply' ? 'pending' : '',
+        }];
+      }
+      if (ev.type === 'message.delivery' && d.message_id != null) {
+        next.messages = cd.messages.map((m) => (m.id === d.message_id ? { ...m, delivery: d.delivery } : m));
+      }
+      if (ev.type === 'intel.extracted') {
+        next.intel = addIntel(cd.intel, { case_id: id, kind: d.kind, value: d.value, message_id: d.message_id,
+          first_seen: ev.ts, source: d.source, grounded: d.grounded === false ? 0 : 1, role: d.role });
+      }
+      if (ev.type === 'case.state') next.case = applyState(next.case, d);
+      if (ev.type === 'case.summary') {
+        next.case = { ...next.case, summary: d.summary || next.case.summary,
+          status: next.case.decision_revision ? next.case.status : d.status || next.case.status };
+      }
+      if (ev.type === 'message.received') next.case = { ...next.case, turns: next.messages.filter((m) => m.role === 'scammer').length };
+      if (ev.type === 'persona.reply' && d.mode === 'guidance' && !d.loss_claim_disputed) next.case = { ...next.case, victim_report: 1 };
+      if (ev.type === 'case.reviewed') {
+        next.case = { ...next.case, review_status: d.decision };
+        if (!cd.reviews.some((r) => r.id === d.review_id)) {
+          next.reviews = [...cd.reviews, { id: d.review_id, case_id: id, decision: d.decision, note: d.note || '', reviewer: d.reviewer || '', created_at: ev.ts }];
+        }
+      }
+      // captions arrive redacted; text is the whole caption so far (older servers sent only the delta)
+      if (ev.type === 'transcript.partial') next.partial[d.speaker] = d.text ?? ((next.partial[d.speaker] || '') + (d.delta || ''));
+      if (ev.type === 'transcript.final') next.partial[d.speaker] = '';
+      next.case = { ...next.case, updated_at: ev.ts };
+      return { ...prev, [id]: next };
+    });
+  }, [loadNetworks, scheduleRefresh]);
+
+  const onEvent = useCallback((ev: Ev) => {
+    if (!ready.current) pending.current.push(ev);
+    else apply(ev);
+  }, [apply]);
+
+  const connected = useEventStream(onEvent);
+
+  useEffect(() => {
+    (async () => {
+      await refresh();
+      await loadNetworks();
+      await refreshHealth();
+      ready.current = true;
+      setLoaded(true);
+      const buffered = pending.current;
+      pending.current = [];
+      buffered.forEach(apply);
+    })();
+    return () => {
+      if (refreshTimer.current !== undefined) window.clearTimeout(refreshTimer.current);
+    };
+  }, [apply, refresh, loadNetworks, refreshHealth]);
+
+  return {
+    snapshot, rows, intelByCase, feed, scammerTimes, details, detailState, loadDetail, loadMore, loadingMore, loadError,
+    retry: refresh, networks, health, speed, ratelimit, connected, loaded, flashNetwork, refreshHealth,
+  };
+}
+
+/** The full record of one case, loaded when a page shows it. */
+export function useCaseDetail(store: Store, id: string | null | undefined) {
+  const { loadDetail } = store;
+  useEffect(() => {
+    if (id) loadDetail(id);
+  }, [id, loadDetail]);
+  return { cd: id ? store.details[id] : undefined, state: id ? store.detailState[id] : undefined };
+}
+
+export function sortedRows(store: Store, keep: (c: Case) => boolean = () => true): Case[] {
+  return Object.values(store.rows).filter(keep).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}

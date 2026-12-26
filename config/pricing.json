@@ -1,0 +1,60 @@
+{
+  "currency": "USD",
+  "note": "List prices read from the official pricing pages on retrieved_on. Costs computed from them are estimates, not invoices: discounts, tiers, taxes and billing rounding are not modelled. An entry with verified=false, or a price of null, is never used for an estimate.",
+  "models": {
+    "cerebras/gpt-oss-120b": {
+      "input_per_mtok": 0.35,
+      "output_per_mtok": 0.75,
+      "cached_input_per_mtok": null,
+      "source_url": "https://inference-docs.cerebras.ai/models/openai-oss",
+      "effective_date": null,
+      "retrieved_on": "2026-12-20",
+      "verified": true,
+      "note": "Developer pricing as listed on the model page (also in the public models API reference). The page gives no effective date and no cached-input price, so cached tokens are estimated at the input price."
+    },
+    "cerebras/qwen-3.8-27b": {
+      "input_per_mtok": 0.99,
+      "output_per_mtok": 1.49,
+      "cached_input_per_mtok": null,
+      "source_url": "https://inference-docs.cerebras.ai/models/qwen-3-8-27b",
+      "effective_date": null,
+      "retrieved_on": "2026-12-20",
+      "verified": true,
+      "note": "Developer pricing as listed on the model page. No effective date and no cached-input price are given, so cached tokens are estimated at the input price."
+    },
+    "openai/gpt-6-luna": {
+      "input_per_mtok": 0.10,
+      "output_per_mtok": 0.50,
+      "cached_input_per_mtok": 0.01,
+      "long_context_threshold_tokens": 272000,
+      "long_context": {"input_per_mtok": 0.20, "output_per_mtok": 0.75, "cached_input_per_mtok": 0.02},
+      "unpriced_operations": ["decisions"],
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "effective_date": null,
+      "retrieved_on": "2026-12-20",
+      "verified": true,
+      "note": "Standard tier text tokens. Above 272,000 input tokens the long-context rates apply to the whole request. The pricing page does not list the Decisions endpoint, so decisions rows get no estimate."
+    },
+    "openai/omni-moderation-latest": {
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "cached_input_per_mtok": null,
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "effective_date": null,
+      "retrieved_on": "2026-12-20",
+      "verified": true,
+      "note": "Listed as Free."
+    },
+    "openai/gpt-live-1": {
+      "input_per_mtok": null,
+      "output_per_mtok": null,
+      "active_audio_per_minute": 0.05,
+      "standby_per_minute": 0.02,
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "effective_date": null,
+      "retrieved_on": "2026-12-20",
+      "verified": true,
+      "note": "Billed per second of session time, not per token; backend model and tool charges are added separately. The voice bridge does not record session minutes through app.usage yet, so no call cost is estimated."
+    }
+  }
+}

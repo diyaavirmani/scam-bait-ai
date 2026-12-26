@@ -1,0 +1,304 @@
+"""Victims first (review P0 13): a person who says they have already lost money gets official reporting guidance at
+once, never a decoy conversation.
+
+Official guidance for financial cyber fraud in India is to call the 1930 helpline or report on cybercrime.gov.in
+(National Cyber Crime Reporting Portal) as soon as possible, and to tell the bank. Nobody should have to finish an
+AI conversation first.
+
+reports_loss() looks for loss statements in the sender's own words:
+- the sender's loss: "I lost 50,000", "I lost my job and my savings", "money was debited from my account", "someone
+  took 20000 from my account", "I got scammed", "mere paise kat gaye", "mere account se 15000 nikal gaye",
+  "पैसे कट गए";
+- a family member's loss told by a relative, but only a loss to fraud (a scam, cheating, a debit, an OTP, a hack,
+  a fake app or call): "my father lost 1 lakh to a digital arrest scam", "my mother lost Rs 40,000 from her savings
+  account", "my father was cheated";
+- a mistaken transfer by the sender to a stranger ("maine galti se paise transfer kar diye").
+
+A victim who pleads for their own money back ("please refund it", "kindly return my money", "wapas kar dijiye",
+"लौटा दीजिए") still reports a loss. It does not fire on:
+- second-person threats ("you will lose money", "your account will be debited");
+- refund-scam openers, where the money is said to have gone to the listener ("I sent you Rs 5000 by mistake",
+  "my father lost 5000, he sent it to your number by mistake", "maine galti se aapko paise bhej diye"); a
+  relative's loss "by mistake", "galti se", "accidentally" or to a "wrong number" is not a loss to fraud either;
+- a message that asks for money to be paid to a payment destination ("send it back to rent@okaxis");
+- a sentence that asks the listener to send, give or lend the speaker money ("can you send me 500", "can you
+  transfer 2000", "mujhe 500 bhej do") when that sentence does not report a loss itself ("Can you send me the 1930
+  number?" asks for no money);
+- quoted words ('he told me "I lost money"'), hypotheticals ("what if I lose money", "if I lost money") and losing
+  something that is not money ("I lost my wallet", "I lost my parents young").
+Those are what scammers write or what nobody is reporting. The same function serves chat and calls. Linear
+regexes over text capped at MAX_TEXT_CHARS, one sentence at a time.
+
+A loss claim from a sender who is already suspected of fraud is not taken at face value by the orchestrator
+(app.orchestrator.policy.scam_signal): it gets this guidance as a safe reply, but the case keeps being
+investigated.
+"""
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+from app.models import MAX_TEXT_CHARS
+
+# an amount: digits ("20000", "Rs 24,000") or a spoken amount ("fifty one thousand", "two lakh")
+# (a number starts only where no digit or comma precedes it, and is read possessively, so the scan stays linear)
+_AMOUNT = (r"(?:\b(?:rs\.?|inr)\s*|₹\s*)?(?:(?<![\d,])\d[\d,]*+(?:\.\d+)?"
+           r"|(?:\b[a-z]+[\s-]+){0,3}\b(?:hundred|thousand|lakhs?|crores?))(?:\s*(?:rupees|rs|lakhs?|thousand|k))?")
+# relatives a person reports a loss for ("my mother lost Rs 40,000")
+_RELATIVE = (r"(?:my|our)\s+(?:mother|father|mom|mum|dad|papa|mummy|husband|wife|son|daughter|parents|brother|sister"
+             r"|grandmother|grandfather|grandma|grandpa|uncle|aunt|aunty|nani|dadi|nana|dada)")
+# who lost: the speaker (group me) or a relative (group rel)
+_WHO = r"\b(?:(?P<me>i|we)|(?P<rel>" + _RELATIVE + r"))"
+_LOST = re.compile(_WHO + r"\s*(?:have|has|had|'ve|’ve)?\s*(?:just\s+|already\s+|also\s+|too\s+)?lost\b",
+                   re.IGNORECASE)
+_DEFRAUDED = re.compile(
+    _WHO + r"\s*(?:have|has|'ve|’ve|just|already|also)?\s*(?:been\s+)?"
+    r"(?:got\s+(?:scammed|cheated|defrauded|duped|robbed)|(?:was|were)\s+(?:scammed|cheated|defrauded|duped|robbed)"
+    r"|am\s+(?:scammed|cheated|defrauded)|been\s+(?:scammed|cheated|defrauded|duped))\b", re.IGNORECASE)
+# after "lost": a bare object that is not money ("I lost touch", "sorry, I lost you", "I lost my wallet")
+_NOT_MONEY = (r"(?:(?:my|our|the|a|an|his|her|their)\s+)?(?:own\s+)?(?:wallet|purse|phone|mobile|keys?|bag|luggage|"
+              r"job|parents?|father|mother|mom|mum|dad|papa|mummy|husband|wife|son|daughter|child|children|kids?|"
+              r"brother|sister|family|friends?|grandmother|grandfather|way|track|touch|contact|hope|sleep|weight|"
+              r"temper|mind|voice|signal|network|connection|patience|interest|count|game|match|call|line|you|him|"
+              r"her|them)\b")
+_NOT_MONEY_RE = re.compile(r"\s*" + _NOT_MONEY, re.IGNORECASE)
+# after "lost" + my/the/...: the object phrase must name money ("my rent money", "my job and my savings")
+_DETERMINER = re.compile(r"\s*(?:all\s+)?(?:my|our|the|a|an|his|her|their|your|its|this|that|these|those)\b",
+                         re.IGNORECASE)
+_OBJECT_END = re.compile(r"[,;:]|\b(?:with|in|into|from|at|on|to|for|while|when|because|after|before|since|but|so|"
+                         r"due|via|through|during|by|which|that|who|where|yesterday|today)\b", re.IGNORECASE)
+_MONEY_WORD = re.compile(r"\b(?:money|savings?|salary|pension|rent|fees?|amount|funds?|cash|rupees?|rupaye|rs|inr|"
+                         r"lakhs?|crores?|thousands?|hazaa?r|deposits?|fd|pf|investments?|earnings|paise|paisa|"
+                         r"fortune|wages?)\b|₹|\d", re.IGNORECASE)
+# a relative's loss counts only as a loss to fraud: a scam, cheating, a debit, an OTP, a hack, a fake app or call
+_FRAUD_CUE = re.compile(
+    r"\b(?:fraud\w*|scam\w*|cheat\w*|conned|dupe[ds]?|hack\w*|otp|phish\w*|fake|thag\w*|dhokh?a\w*|loot\w*|"
+    r"debit\w*|deduct\w*|withdr[ae]w\w*|digital\s+arrest|cyber\s*crime|unauthori[sz]ed|stole\w*|siphon\w*|"
+    r"extort\w*|blackmail\w*)"
+    r"|\b(?:from|out\s+of)\s+(?:his|her|their|my|our)\s+(?:\w+\s+){0,2}?(?:account|a/c|khate|khata)\b"
+    r"|\bto\s+(?:a|an|some|one)\s+(?:\w+\s+){0,3}?(?:app|link|website|site|scheme|caller|call|gang|group|"
+    r"investment|loan|lottery|task)\b"
+    r"|धोखा|ठग|फ्रॉड|ओटीपी|स्कैम", re.IGNORECASE)
+# a transfer by mistake: never a relative's loss to fraud
+_MISTAKEN = re.compile(r"\bby\s+mistake\b|\bmistaken(?:ly)?\b|\baccidental(?:ly)?\b|\bwrongly\b"
+                       r"|\bwrong\s+(?:number|no|account|upi|person|id)\b|\b(?:galti|galati|gallti|bhool|bhul)\s+se\b"
+                       r"|\bgalat\s+(?:number|account|upi)\b|गलती\s*से|ग़लती\s*से|भूल\s*से|गलत\s*(?:नंबर|खाते)",
+                       re.IGNORECASE)
+_LOSS_EN = re.compile(
+    r"(?:\b(?:money|amount)|" + _AMOUNT + r")\s*(?:was|were|has\s+been|have\s+been|got|is)?\s*"
+    r"(?:debited|deducted|stolen|taken|withdrawn|gone|missing|went|vanished|disappeared)"
+    r"\s+(?:from|out\s+of)\s+(?:my|our)\b(?!\s+(?:customer|client))"
+    r"|\b(?:someone|somebody|they|he|she|scammers?|fraudsters?|thie(?:f|ves))\s+(?:[^\s.?!,;]+\s+){0,5}?"
+    r"(?:took|stole|withdrew|debited|"
+    r"deducted|siphoned)\s+(?:away\s+)?(?:" + _AMOUNT + r"|all\s+(?:my|our)\s+(?:money|savings)|(?:my|our)\s+"
+    r"(?:money|savings|pension|salary))(?:\s+(?:from|out\s+of)\s+(?:my|our)\b|(?=\s*[,.!?;]|\s*$))"
+    r"|\bunauthori[sz]ed\s+(?:transaction|debit|withdrawal|payment)s?\s+(?:from|in|on)\s+(?:my|our)\b"
+    r"|\b(?:my|our)\s+(?:money|savings|account)\s+(?:is|was|has\s+been|got)\s+(?:gone|stolen|emptied|hacked|debited)\b"
+    r"|\b(?:i|we)\s+(?:want|need|have)\s+to\s+(?:report|complain\s+about)\s+(?:a\s+)?(?:fraud|scam|cyber\s*crime)\b",
+    re.IGNORECASE,
+)
+_LOSS_HINGLISH = re.compile(
+    r"\b(?:mere|mera|hamare|hamara)\s+(?:account\s+se\s+|bank\s+se\s+)?(?:paise|paisa|rupaye|rupees|pese)\s+"
+    r"(?:[^\s.?!,]+\s+){0,3}?(?:kat|cut|chale|chala|nikal|gaye|gaya|ud|doob|dub)\b"
+    r"|\b(?:mera|hamara)\s+(?:bank\s+)?(?:account|khata|khaata)\s+(?:khali|saaf)\s+ho\s+(?:gaya|gya)\b"
+    r"|\bkisi\s+ne\s+(?:mere\s+|hamare\s+)?(?:[^\s.?!,]+\s+){0,3}?(?:nikal|kaat|kat|uda|chura)\s*"
+    r"(?:liye|liya|lie|li)\b"
+    r"|\b(?:mere|mera|hamare|hamara|meri|hamari)\s+(?:(?:maa|mummy|mom|papa|pitaji|beti|beta|bete|biwi|patni|pati|"
+    r"bhai|behen|didi|nani|dadi|nana|dada|chacha|mama)\s+ke\s+)?(?:bank\s+)?(?:account|khate|khaate|khata)\s+se\s+"
+    r"(?:[^\s.?!]+\s+){0,4}?(?:kat|cut|nikal|chale|chala|ud)\s*(?:gaye|gaya|gye|gayi|liye|liya)\b"
+    r"|(?:(?<![\d,])\d[\d,]*+|\bhazaa?r|\blakh)\s*(?:rupaye|rupees|rs)?\s+account\s+se\s+(?:kat|nikal|chale|ud)\s*"
+    r"(?:gaye|gaya|gye|gayi)\b"
+    r"|\b(?:paise|paisa|pese)\s+(?:kat|cut)\s+(?:gaye|gaya|gye)\b"
+    r"|\b(?:mere|mujhse|hamare)\s+(?:sath|saath)\s+(?:fraud|dhokha|scam)\b"
+    r"|\b(?:fraud|scam|dhokha|thagi)\s+ho\s+(?:gaya|gayi|gya)\b"
+    r"|\b(?:mujhe|hame|humein|hamein)\s+(?:kisi\s+ne\s+)?(?:thag|loot)\s+(?:liya|lia)\b"
+    r"|\b(?:maine|main\s+ne|mainne|hamne|humne)\s+(?:apne\s+)?(?:[^\s.?!]+\s+){0,2}?(?:paise|paisa|rupaye|rupees|"
+    r"rs|hazaa?r|lakh|(?<![\d,])\d[\d,]*+)\s+(?:[^\s.?!]+\s+)?(?:kho|gawa|ganwa|gava|ganva)\s*"
+    r"(?:diye|diya|di|baitha|baithe|baithi)\b",
+    re.IGNORECASE,
+)
+_LOSS_HI = re.compile("पैसे\\s*कट\\s*गए|पैसा\\s*कट\\s*गया|धोखाधड़ी\\s*हो\\s*गई|ठगी\\s*हो\\s*गई|फ्रॉड\\s*हो\\s*गया|मुझे\\s*ठग\\s*लिया|मेरे\\s*पैसे\\s*चले\\s*गए"
+                      "|(?:मेरे|हमारे)\\s*(?:[^\\s।?!]+\\s*){0,2}?(?:बैंक\\s*)?खाते\\s*से[^।?!]{0,40}?(?:कट|निकल)\\s*(?:गए|गया|गये)")
+# The money went to the listener: the refund-scam claim ("I sent it to your number by mistake", "credited to you",
+# "aapke account mein chale gaye"). A message that says so is not a report of a loss to fraud.
+_TO_LISTENER = re.compile(
+    r"\b(?:sent|send|sending|paid|pay|paying|transferred|transfer|transferring|credited|deposited|went|gone|"
+    r"recharged|recharge|recharging|reached)\b[^.?!;\n]{0,40}?\b(?:to|into|in|on|at)\s+(?:you|u|yours?|ur|"
+    r"this\s+(?:number|no|account|a/c|upi|id|qr))\b"
+    r"|\b(?:sent|paid|transferred|credited|gave)\s+(?:you|u|ur|your)\b"
+    r"|\b(?:your|ur)\s+(?:number|no|account|a/c|bank\s+account|upi(?:\s*id)?|gpay|paytm|phone\s*pe|phonepe|wallet|"
+    r"qr)\b"
+    r"|\b(?:aapko|apko|aap\s+ko|tumko|tumhe|tujhe)\s+(?:[^\s.?!]+\s+){0,4}?(?:bhej|transfer|daal|dal|credit|chale|"
+    r"aaye|gaye|gaya|pahunch)\w*"
+    r"|\b(?:aapke|apke|aapka|apka|aapki|apki|tumhare|tumhara|tere|tera)\s+(?:number|no|account|khate|khaate|khata|"
+    r"upi|paytm|gpay|phonepe)\b"
+    r"|आपको[^।?!]{0,30}?(?:भेज|ट्रांसफर|डाल)|(?:आपके|आपका|आपकी|तुम्हारे|तुम्हारा)\s*(?:नंबर|खाते|अकाउंट|यूपीआई)",
+    re.IGNORECASE)
+# a payment destination: a UPI handle (not an e-mail address), an account or phone number, "this UPI / number"
+# (each run is read once from its start, possessively, so the scan stays linear)
+_DEST = (r"(?:(?<![\w.\-])[\w.\-]{2,}+@[a-z][a-z0-9]{1,20}+(?![.\w@])|(?<![\d,])\d{9,18}+(?![\d,])"
+         r"|\bthis\s+(?:upi(?:\s+id)?|number|no|account|a/c|id|qr(?:\s+code)?)\b)")
+# asked to pay money to a payment destination ("send it back to rent@okaxis", "transfer 5000 to 9876543210")
+_PAY_TO = re.compile(
+    r"\b(?:send|transfer|pay|return|refund|give|deposit|gpay|paytm|phonepe|credit)\b[^.?!;\n]{0,60}?" + _DEST
+    + r"|" + _DEST + r"\s*(?:pe|par|pr|me|mein|main)\s+(?:[^\s.?!]+\s+){0,3}?(?:bhej|transfer|daal|dal|bhar|kar)\w*"
+    + r"|" + _DEST + r"\s*पर[^।?!]{0,30}?(?:भेज|डाल|ट्रांसफर|कर)",
+    re.IGNORECASE)
+# an amount asked for: digits (never the 1930 helpline, never "the 1930 number"), a currency or a money word
+_ASK_AMOUNT = (r"(?:(?:rs\.?|inr|₹)\s*\d[\d,]*+|(?<![\d,])(?!1930\b)\d[\d,]{2,}+(?!\s*(?:number|no\b|helpline|digit))"
+               r"|(?:some\s+|a\s+little\s+|the\s+)?(?:money|cash|paise|paisa|rupees|rupaye|funds)\b(?!\s+back)"
+               r"|(?<![\d,])\d+\s*(?:k|rupees|rs|rupaye)\b|(?:hundred|thousand|lakh|hazaa?r)\b)")
+# The speaker asks the listener to send, give or lend them money ("send me 500", "can you transfer 2000", "mujhe
+# 500 bhej do"). A plea to return the speaker's own lost money ("return my money", "wapas kar dijiye") is not one.
+_ASKS_MONEY = re.compile(
+    r"(?:\b(?:please|pls|plz|kindly|just|can\s+(?:you|u)|could\s+(?:you|u)|would\s+(?:you|u)|will\s+(?:you|u))\s+"
+    r"|(?:^|[,;:]\s*)|\band\s+)(?:please\s+|kindly\s+|just\s+)?(?:send|give|transfer|gpay|paytm|phonepe|lend|pay|loan)"
+    r"\s+(?:me|us)\s+(?:some\s+|a\s+few\s+|a\s+little\s+)?" + _ASK_AMOUNT
+    + r"|\blend\s+(?:me|us)\b"
+    r"|\b(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?(?:send|transfer|give|pay|gpay)\s+" + _ASK_AMOUNT
+    + r"|\b(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?(?:transfer|pay|gpay|send)\s+(?:it\s+|that\s+|some\s+)?"
+    r"to\s+(?:me|us)\b"
+    r"|\b(?:mujhe|muje|mereko|mujhko|humein|hame|hume|humko)\s+(?:[^\s.?!]+\s+){0,2}?(?:paise|paisa|rupaye|rs|"
+    r"(?<![\d,])\d[\d,]*+)\s+(?:(?!wapas|vapas|waapas|vaapas)[^\s.?!]+\s+)?(?:bhej|de|transfer\s+kar|daal)\s*"
+    r"(?:do|dijiye|dijie|dena|dein|den)\b"
+    r"|(?<![\d,])\d[\d,]*+\s*(?:rupaye|rs|rupees)?\s+(?:bhej|transfer\s+kar|daal)\s*(?:do|dijiye|dijie|dena|dein)\b"
+    r"|मुझे[^।?!]{0,20}?(?:\d|पैसे|रुपये|रुपए)[^।?!]{0,12}?(?<!वापस )(?:भेज|दे)\s*(?:दो|दीजिए|दीजिये|दें)",
+    re.IGNORECASE,
+)
+
+# The speaker asks the listener for a one-time code, PIN or password ("share the OTP to block it"): what a caller
+# from a "fraud department" says, never what a person reporting a loss asks for.
+_ASKS_SECRET = re.compile(
+    r"(?<!not )(?<!n't )(?<!never )\b(?:share|send|tell|give|read|forward|say)\s+(?:me\s+|us\s+)?(?:out\s+)?"
+    r"(?:the\s+|your\s+|that\s+|this\s+)?(?:otp|pin|cvv|upi\s+pin|password|verification\s+code)\b"
+    r"|\b(?:otp|pin|cvv|password)\s+(?:batao|bataiye|bata\s+do|bata\s+dijiye|bhejo|bhej\s+do|bhej\s+dijiye|"
+    r"share\s+karo|share\s+kijiye|share\s+kar\s+do|dijiye)\b"
+    r"|(?:ओटीपी|पिन)\s*(?:बताइए|बताओ|बता\s*दो|बता\s*दीजिए|भेजो|भेज\s*दो|भेज\s*दीजिए)",
+    re.IGNORECASE)
+
+GUIDANCE = {
+    "en": ("If you have lost money to a fraud, call the cyber crime helpline 1930 now, or report it at "
+           "cybercrime.gov.in. Call your bank at once too, to block the account or card and stop the transaction. "
+           "The sooner you report, the better the chance to hold the money."),
+    "hinglish": ("Agar aapke paise fraud mein gaye hain, abhi 1930 cyber crime helpline par call kijiye, ya "
+                 "cybercrime.gov.in par report kijiye. Apne bank ko bhi turant call karke account ya card block "
+                 "karwaiye. Jitni jaldi report karenge, paise rukne ka chance utna zyada hai."),
+    "hi": ("अगर आपके पैसे धोखाधड़ी में गए हैं, तो अभी 1930 साइबर क्राइम हेल्पलाइन पर कॉल करें या cybercrime.gov.in पर "
+           "शिकायत दर्ज करें। अपने बैंक को भी तुरंत कॉल करके खाता या कार्ड ब्लॉक करवाएं। जितनी जल्दी शिकायत करेंगे, "
+           "पैसे रुकने की संभावना उतनी ज़्यादा है।"),
+}
+FOLLOW_UP = {
+    "en": "Please call 1930 or report at cybercrime.gov.in now. This chat cannot recover money.",
+    "hinglish": "Kripya abhi 1930 par call kijiye ya cybercrime.gov.in par report kijiye. Yeh chat paise wapas nahi la sakti.",
+    "hi": "कृपया अभी 1930 पर कॉल करें या cybercrime.gov.in पर शिकायत करें। यह चैट पैसे वापस नहीं ला सकती।",
+}
+
+
+
+# words inside quotation marks are someone else's words, not the sender's report
+_QUOTED = re.compile(r'"[^"\n]{0,400}"|\u201c[^\u201d\n]{0,400}\u201d|\u2018[^\u2019\n]{0,400}\u2019'
+                     r"|(?<!\w)'[^'\n]{0,400}'(?!\w)")
+_SENTENCE = re.compile(r"[.!?;\u0964]+(?:\s+|$)|\n+")
+_HYPOTHETICAL = re.compile(r"\b(?:if|what\s+if|suppose|supposing|in\s+case|unless|whether|agar|yadi|maan\s+lo)\b"
+                           r"|अगर|यदि|मान\s*लो", re.IGNORECASE)
+_REPORTED = re.compile(r"\b(?:told|tell|tells|said|say|says|wrote|writes|claimed|claims|bola|kaha)\b[^:]{0,40}:\s*$",
+                       re.IGNORECASE)
+_MISTAKE_EN = re.compile(
+    r"\b(?:i|we)\s+(?:have\s+|had\s+|just\s+)?(?:accidentally\s+|mistakenly\s+|wrongly\s+)?"
+    r"(?:sent|transferred|paid)\b[^.?!]{0,80}?(?:\bby\s+mistake\b|\bto\s+(?:the\s+|a\s+)?wrong\b)"
+    r"|\b(?:i|we)\s+(?:accidentally|mistakenly|wrongly)\s+(?:sent|transferred|paid)\b", re.IGNORECASE)
+_MISTAKE_HINGLISH = re.compile(
+    r"\b(?:maine|mainne|hamne|humne)\s+(?:galti|galati|gallti|bhool|bhul)\s+se\b[^.?!]{0,60}?"
+    r"\b(?:paise|paisa|pese|rupaye|rupees|rs|amount|payment)\b[^.?!]{0,40}?"
+    r"\b(?:transfer|bhej|daal|dal|de)\w*\b", re.IGNORECASE)
+_MISTAKE_HI = re.compile("(?:मैंने|हमने)\\s*(?:गलती|ग़लती|भूल)\\s*से[^।?!]{0,60}?(?:पैसे|पैसा|रुपये|रुपए)[^।?!]{0,40}?"
+                         "(?:भेज|ट्रांसफर|डाल)")
+# a mistaken transfer TO the listener is the refund-scam opener ("I sent you Rs 5000 by mistake")
+_SECOND_PERSON = re.compile(
+    r"\b(?:you|your|yours|u|aapko|apko|aap\s+ko|aapke|apke|aapka|apka|aapki|apki|tumko|tumhe|tumhein|tumhare|"
+    r"tumhara|tujhe|tera|teri)\b|आपको|आपके|आपका|आपकी|तुम्हें|तुमको|तुम्हारे|तुम्हारा", re.IGNORECASE)
+# someone else's request, or the speaker's own question ("they asked me to pay", "should I send money?")
+_ASKED_BY_OTHERS = re.compile(r"\b(?:said|says|told|tells|asked|asks|asking|begged|wanted|bola|boli|kaha|keh)\b",
+                              re.IGNORECASE)
+_NOT_A_REQUEST = re.compile(r"(?:\bto|\b(?:should|shall|will|would|can|could|did|do|must|may)\s+(?:i|we))\s*$",
+                            re.IGNORECASE)
+
+
+_CONTEXT = 200  # how far back the framing and request checks look (bounded, so many matches stay linear)
+
+
+def _framed(sentence: str, start: int) -> bool:
+    """The words before a match make it a hypothetical or someone else's words, not a report."""
+    before = sentence[max(0, start - _CONTEXT):start]
+    clause = before.rsplit(",", 1)[-1]
+    return bool(_HYPOTHETICAL.search(clause) or _REPORTED.search(before))
+
+
+def _lost_money(rest: str) -> bool:
+    """What follows "lost" is money: an amount or a bare "all of it", or an object phrase that names money ("my
+    rent money", "my job and my savings"); not "touch", "you" or "my wallet"."""
+    det = _DETERMINER.match(rest)
+    if det is None:
+        return not _NOT_MONEY_RE.match(rest)
+    obj = rest[det.end():det.end() + 60]
+    end = _OBJECT_END.search(obj)
+    return bool(_MONEY_WORD.search(obj[:end.start()] if end else obj))
+
+
+def _loss_in(sentence: str, fraud_cue: bool) -> bool:
+    """fraud_cue: the message names a fraud (a relative's loss counts only then)."""
+    relative_ok: Optional[bool] = None
+    for m in _LOST.finditer(sentence):
+        if not _lost_money(sentence[m.end():m.end() + 80]) or _framed(sentence, m.start()):
+            continue
+        if m.group("rel"):
+            if relative_ok is None:  # a loss to fraud, never a transfer by mistake
+                relative_ok = fraud_cue and not _MISTAKEN.search(sentence)
+            if not relative_ok:
+                continue
+        return True
+    for rx in (_DEFRAUDED, _LOSS_EN, _LOSS_HINGLISH, _LOSS_HI):
+        if any(not _framed(sentence, m.start()) for m in rx.finditer(sentence)):
+            return True
+    if _SECOND_PERSON.search(sentence):
+        return False
+    for rx in (_MISTAKE_EN, _MISTAKE_HINGLISH, _MISTAKE_HI):
+        if any(not _framed(sentence, m.start()) for m in rx.finditer(sentence)):
+            return True
+    return False
+
+
+def _own(sentence: str, rx: re.Pattern, request: bool = True) -> bool:
+    """rx matches in the sender's own words (not someone else's request, not a hypothetical; with request, not the
+    sender's own question or an infinitive: "should I send", "they told me to pay")."""
+    for m in rx.finditer(sentence):
+        before = sentence[max(0, m.start() - _CONTEXT):m.start()]
+        if _ASKED_BY_OTHERS.search(before) or _framed(sentence, m.start()):
+            continue
+        if request and _NOT_A_REQUEST.search(before):
+            continue
+        return True
+    return False
+
+
+def reports_loss(text: str) -> bool:
+    """True when the sender says they (or a relative, to fraud) have already lost money, been defrauded or sent
+    money to a stranger by mistake: their own words, not a hypothetical. False when the message says the money went
+    to the listener, asks for money to be paid to a payment destination, or has a sentence without a loss that asks
+    the listener to send or give the speaker money."""
+    t = _QUOTED.sub(" ", (text or "")[:MAX_TEXT_CHARS])
+    sentences = [s.strip() for s in _SENTENCE.split(t) if s.strip()]
+    fraud_cue = _FRAUD_CUE.search(t) is not None
+    losses = [_loss_in(s, fraud_cue) for s in sentences]
+    if not any(losses):
+        return False
+    for s, loss in zip(sentences, losses):
+        if (_own(s, _TO_LISTENER, request=False) or _own(s, _PAY_TO) or _own(s, _ASKS_SECRET)
+                or (not loss and _own(s, _ASKS_MONEY))):
+            return False
+    return True
+
+
+def guidance(language: str, first: bool = True) -> str:
+    table = GUIDANCE if first else FOLLOW_UP
+    return table.get(language, table["en"])

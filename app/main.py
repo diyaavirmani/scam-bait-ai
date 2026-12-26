@@ -1,0 +1,276 @@
+"""FastAPI entry point. Run with: uvicorn app.main:app --workers 1 (one process: in-process memory and locks).
+
+Health routes (all answer with names and booleans, never setting values, and never call a paid API):
+- GET /health              kept contract: database ping, cached model self-test, Decisions status (200 or 503)
+- GET /health/live         the process is up; no dependency is touched
+- GET /health/ready        database ping, cached model self-test, configuration completeness (200 or 503)
+- GET /health/voice        voice configuration readiness only; it does not prove a telephone call works
+- GET /health/diagnostics  operator detail, needs DASHBOARD_TOKEN (403 when no token is configured)
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.channels import router as channels_router
+from app.channels import telegram as telegram_channel
+from app.config import Settings, get_settings
+from app.events import Bus
+from app.events.sse import router as events_router
+from app.logs import log_failure, setup_logging, watch_task
+from app.providers import build_clients
+from app.usage import router as usage_router
+from app.voice import router as voice_router
+from app.web import router as web_router
+from app.web_alt import router as alt_router
+from app.runtime import Runtime, get_runtime, set_runtime
+from app.store import Store
+
+setup_logging()
+log = logging.getLogger("scambait")
+
+_selftest: dict = {"ok": False, "detail": "not run"}
+
+VOICE_SCOPE = ("Configuration check only: no call is placed and no provider API is called. It does not prove that "
+               "an end-to-end telephone call works.")
+
+
+def startup_problems(settings: Settings) -> list[str]:
+    """Reasons startup must stop (names only). Model keys are required in every mode; live mode adds the
+    access-control checks of Settings.live_problems()."""
+    missing = settings.missing_required()
+    problems = [f"Missing required settings: {', '.join(missing)} (see .env.example)"] if missing else []
+    return problems + settings.live_problems()
+
+
+async def start_runtime(settings: Settings) -> Runtime:
+    """Open the store, build clients, run the startup self-test. Raises (loudly) on missing config or models."""
+    problems = startup_problems(settings)
+    if problems:
+        raise RuntimeError(f"Refusing to start (APP_MODE={settings.app_mode}): " + "; ".join(problems))
+    for note in settings.advisories():
+        log.warning("%s", note)
+    log.info("app mode: %s", settings.app_mode)
+    store = Store(settings.db_path)
+    await store.init()
+    from app.privacy import ensure_audit_table, install_store_hooks
+    await ensure_audit_table(store)
+    install_store_hooks(store)  # synthetic marking in synthetic_demo mode, audit records for reviews
+    cerebras, openai_client = build_clients(settings)
+    rt = Runtime(settings=settings, store=store, bus=Bus(store), cerebras=cerebras, openai=openai_client)
+    set_runtime(rt)
+    # M-01: fail loudly at startup if the pinned models are not served
+    _selftest.update(await cerebras.self_test())
+    _selftest["detail"] = "ok"
+    log.info("model self-test ok: %s", _selftest.get("models"))
+    await register_telegram_webhook(settings)
+    return rt
+
+
+async def register_telegram_webhook(settings: Settings) -> None:
+    """Point the bot at PUBLIC_BASE_URL/telegram/webhook on startup so the deployed URL and secret always match.
+    Logs only the ok flag and description, never the token or the secret. Set TELEGRAM_AUTO_WEBHOOK=0 to skip."""
+    import os
+    if os.getenv("TELEGRAM_AUTO_WEBHOOK", "1") == "0":
+        return
+    missing = [n for n, v in (("TELEGRAM_BOT_TOKEN", settings.telegram_bot_token),
+                              ("TELEGRAM_WEBHOOK_SECRET", settings.telegram_webhook_secret),
+                              ("PUBLIC_BASE_URL", settings.public_base_url)) if not v]
+    if missing:
+        log.warning("telegram webhook not registered, missing: %s", ", ".join(missing))
+        return
+    from app.channels.telegram_api import TelegramAPI
+    api = TelegramAPI(settings.telegram_bot_token)
+    try:
+        body = await api.set_webhook(settings.public_base_url + "/telegram/webhook",
+                                     settings.telegram_webhook_secret, allowed_updates=["message"])
+        if body is None:
+            log.warning("telegram webhook register: request failed")
+        else:
+            log.info("telegram webhook register: ok=%s description=%s", body.get("ok"), body.get("description", ""))
+    except Exception as exc:  # never block startup on Telegram
+        log.warning("telegram webhook register error: %s", type(exc).__name__)
+    finally:
+        await api.aclose()
+
+
+def config_check(settings: Settings) -> dict:
+    """Configuration completeness for readiness: names of what is missing or unsafe, never values."""
+    missing = [n for n, v in (("OPENAI_API_KEY", settings.openai_api_key),
+                              ("CEREBRAS_API_KEY", settings.cerebras_api_key)) if not v]
+    problems = settings.live_problems()
+    return {"ok": not missing and not problems, "mode": settings.app_mode, "missing": missing, "problems": problems}
+
+
+def voice_check(settings: Settings) -> dict:
+    """Voice configuration readiness. signature_validation_enabled: the Twilio webhooks can verify
+    X-Twilio-Signature (auth token and public URL both set); without them every webhook is refused."""
+    checks = {
+        "openai_api_key_present": bool(settings.openai_api_key),
+        "live_model_set": bool(settings.live_model),
+        "public_base_url_https": settings.public_base_url.startswith("https://"),
+        "twilio_auth_token_present": bool(settings.twilio_auth_token),
+        "signature_validation_enabled": bool(settings.twilio_auth_token and settings.public_base_url),
+    }
+    return {"configured": all(checks.values()), "voice_enabled": bool(settings.voice_enabled), "checks": checks,
+            "missing": [name for name, ok in checks.items() if not ok], "scope": VOICE_SCOPE}
+
+
+class SafeErrors:
+    """Pure ASGI: an unhandled exception becomes a JSON 500 with an error category and no stack trace or detail;
+    the exception is logged (redacted) with its category instead of being re-raised to the server."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        started = False
+
+        async def _send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, _send)
+        except Exception as exc:
+            category = log_failure(log, exc, "request failed: %s %s", scope.get("method", ""), scope.get("path", ""),
+                                   operation="http")
+            if started:
+                return
+            body = json.dumps({"status": "error", "error": "internal error", "error_category": category}).encode()
+            await send({"type": "http.response.start", "status": 500,
+                        "headers": [(b"content-type", b"application/json"), (b"cache-control", b"no-store")]})
+            await send({"type": "http.response.body", "body": body})
+
+
+async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 without echoing the submitted values (FastAPI's default includes them as "input")."""
+    errors = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", ""), "type": e.get("type", "")}
+              for e in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
+
+
+def create_app(settings: Settings | None = None, *, run_startup: bool = True) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        sweeper = None
+        if run_startup:
+            await start_runtime(settings)
+            from app.orchestrator import quiet_case_sweeper
+            # closes cases whose sender went quiet; a crash is logged, not lost
+            sweeper = watch_task(asyncio.create_task(quiet_case_sweeper()), "quiet_case_sweeper")
+        yield
+        if sweeper is not None:
+            sweeper.cancel()
+        if run_startup:
+            await telegram_channel.drain()
+            await telegram_channel.close_api()
+            rt = get_runtime()
+            for closer in (getattr(rt.cerebras, "client", None), getattr(rt.openai, "client", None)):
+                if closer is not None:
+                    await closer.close()
+            if getattr(rt.openai, "http", None) is not None:
+                await rt.openai.http.aclose()
+            await rt.store.close()
+
+    app = FastAPI(title="SCAM-BAIT AI", version="2.0.0", lifespan=lifespan)
+    app.state.settings = settings
+    from app.web.access import DashboardAccess, authorised
+    app.add_middleware(DashboardAccess, token=settings.dashboard_token)  # no-op unless DASHBOARD_TOKEN is set
+    app.add_middleware(SafeErrors)  # outermost of ours: also covers errors raised inside DashboardAccess
+    app.add_exception_handler(RequestValidationError, _validation_error)
+    app.include_router(events_router)
+    app.include_router(voice_router)
+    app.include_router(channels_router)
+    app.include_router(web_router)
+    app.include_router(alt_router)
+    app.include_router(usage_router)
+
+    async def _db_ok() -> bool:
+        try:
+            return bool(await get_runtime().store.ping())
+        except Exception:
+            return False
+
+    @app.get("/health")
+    async def health():
+        """Real checks (A-04): database ping and the model self-test result."""
+        db_ok = await _db_ok()
+        from app.detection.decisions import decisions_status
+        ok = db_ok and _selftest["ok"]
+        body = {"status": "ok" if ok else "degraded",
+                "checks": {"database": db_ok, "models": _selftest, "decisions": decisions_status()},
+                # open dashboard = demo mode: synthetic data only (review P0 7)
+                "dashboard_auth": bool(settings.dashboard_token), "mode": settings.app_mode}
+        return JSONResponse(body, status_code=200 if ok else 503)
+
+    @app.get("/health/live")
+    async def health_live():
+        return {"status": "ok"}
+
+    @app.get("/health/ready")
+    async def health_ready():
+        """Ready for traffic: the database answers, the startup model self-test passed (cached, no model call) and
+        the configuration is complete for the mode."""
+        db_ok = await _db_ok()
+        config = config_check(settings)
+        ok = db_ok and bool(_selftest["ok"]) and config["ok"]
+        body = {"status": "ready" if ok else "not_ready",
+                "checks": {"database": db_ok, "model_self_test": bool(_selftest["ok"]), "config": config}}
+        return JSONResponse(body, status_code=200 if ok else 503)
+
+    @app.get("/health/voice")
+    async def health_voice():
+        body = voice_check(settings)
+        return JSONResponse(body, status_code=200 if body["configured"] else 503)
+
+    @app.get("/health/diagnostics")
+    async def health_diagnostics(request: Request):
+        """Operator detail behind DASHBOARD_TOKEN (the middleware checks it too). Names, booleans and counts only."""
+        if not settings.dashboard_token:
+            return JSONResponse({"detail": "diagnostics need DASHBOARD_TOKEN"}, status_code=403)
+        if not authorised(request.headers.get("authorization", ""), settings.dashboard_token):
+            return JSONResponse({"detail": "case data requires DASHBOARD_TOKEN"}, status_code=401)
+        from app.privacy import consent_metadata
+        from app.usage import usage_summary
+        present = {name: bool(getattr(settings, attr)) for name, attr in (
+            ("OPENAI_API_KEY", "openai_api_key"), ("CEREBRAS_API_KEY", "cerebras_api_key"),
+            ("TWILIO_ACCOUNT_SID", "twilio_account_sid"), ("TWILIO_AUTH_TOKEN", "twilio_auth_token"),
+            ("TWILIO_PHONE_NUMBER", "twilio_phone_number"), ("PUBLIC_BASE_URL", "public_base_url"),
+            ("TELEGRAM_BOT_TOKEN", "telegram_bot_token"), ("TELEGRAM_WEBHOOK_SECRET", "telegram_webhook_secret"),
+            ("API_KEY", "api_key"), ("DASHBOARD_TOKEN", "dashboard_token"))}
+        body: dict = {"mode": settings.app_mode, "settings_present": present, "config": config_check(settings),
+                      "voice": voice_check(settings), "advisories": settings.advisories(),
+                      "data_protection": {"retention_days": settings.retention_days,
+                                          "recording_enabled": settings.recording_enabled,
+                                          "training_reuse_enabled": settings.training_reuse_enabled,
+                                          **consent_metadata(settings)},
+                      "model_self_test": bool(_selftest["ok"]), "database": await _db_ok()}
+        try:
+            rt = get_runtime()
+            limiters = getattr(rt.cerebras, "limiters", {}) or {}
+            body["rate_limits"] = [lim.status() for lim in limiters.values()]
+            body["sse_subscribers"] = getattr(rt.bus, "subscriber_count", None)
+            since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+            body["usage_last_24h"] = (await usage_summary(rt.store, since=since))["totals"]
+        except Exception as exc:
+            body["runtime_error_category"] = log_failure(log, exc, "diagnostics incomplete", level=logging.WARNING)
+        return body
+
+    return app
+
+
+app = create_app()

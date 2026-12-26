@@ -1,0 +1,5593 @@
+{
+ "leakage": {
+  "row_counts": {
+   "testset/conversations.jsonl": {
+    "rows": 6,
+    "sha256_16": "feab57c5831507a4"
+   },
+   "testset/detection_eval.jsonl": {
+    "rows": 154,
+    "sha256_16": "668313ffa7e839d1"
+   },
+   "testset/detection_real_dev.jsonl": {
+    "rows": 280,
+    "sha256_16": "31e64915353e2d4b"
+   },
+   "testset/detection_real_test.jsonl": {
+    "rows": 122,
+    "sha256_16": "29a391de3ba65a53"
+   },
+   "testset/detection_synth_tests.jsonl": {
+    "rows": 154,
+    "sha256_16": "c8316a0603e16989"
+   },
+   "testset/extraction_gold.jsonl": {
+    "rows": 28,
+    "sha256_16": "20d2e6afa0e0ddac"
+   },
+   "testset/extraction_tests.jsonl": {
+    "rows": 28,
+    "sha256_16": "e85b04a09b410c54"
+   },
+   "testset/messages.jsonl": {
+    "rows": 158,
+    "sha256_16": "c1e9ed7d35da648f"
+   },
+   "testset/real_messages.jsonl": {
+    "rows": 402,
+    "sha256_16": "0e1282963dcd3068"
+   },
+   "testset/response_safety.jsonl": {
+    "rows": 74,
+    "sha256_16": "3c0a94f843105fd3"
+   },
+   "testset/v3/scenarios.jsonl": {
+    "rows": 167,
+    "sha256_16": "cb05b959e9456dd5"
+   }
+  },
+  "comparisons": {
+   "detection_real_dev_vs_test": {
+    "exact_pairs": 2,
+    "near_pairs": 8,
+    "exact_examples": [
+     [
+      "rx_d21963629b",
+      "rx_7976a53016"
+     ],
+     [
+      "rx_d21963629b",
+      "rx_ba68a4fd7b"
+     ]
+    ],
+    "near_examples": [
+     [
+      "rx_5c8aebdc07",
+      "rx_dfe86474b4",
+      0.9,
+      1.0
+     ],
+     [
+      "rx_a4b560d969",
+      "rx_5aa74e7539",
+      0.258,
+      1.0
+     ],
+     [
+      "rx_af92d66e89",
+      "rx_c4843a3ef5",
+      0.909,
+      1.0
+     ],
+     [
+      "rx_c5430ac25b",
+      "rx_5aa74e7539",
+      0.276,
+      1.0
+     ],
+     [
+      "rx_cf01475dae",
+      "rx_3ed00ae13b",
+      0.882,
+      0.938
+     ],
+     [
+      "rx_cf01475dae",
+      "rx_5aa74e7539",
+      0.25,
+      1.0
+     ],
+     [
+      "rx_d4fa075b19",
+      "rx_493091b22e",
+      0.778,
+      1.0
+     ],
+     [
+      "rx_f573a83b19",
+      "rx_5aa74e7539",
+      0.875,
+      1.0
+     ]
+    ],
+    "shared_ids": [],
+    "shared_id_count": 0,
+    "test_rows_with_dev_twin": 7,
+    "test_rows_with_dev_twin_ids": [
+     "rx_3ed00ae13b",
+     "rx_493091b22e",
+     "rx_5aa74e7539",
+     "rx_7976a53016",
+     "rx_ba68a4fd7b",
+     "rx_c4843a3ef5",
+     "rx_dfe86474b4"
+    ],
+    "test_rows_with_dev_twin_labels": {
+     "scam": 6,
+     "legit": 1
+    },
+    "within_dev": {
+     "exact_pairs": 1,
+     "near_pairs": 12,
+     "exact_examples": [
+      [
+       "rx_853ca4d93e",
+       "rx_cef5332ee5"
+      ]
+     ],
+     "near_examples": [
+      [
+       "rx_3373a64eb8",
+       "rx_61a7ac2d35",
+       0.562,
+       0.9
+      ],
+      [
+       "rx_3373a64eb8",
+       "rx_d9afa95d01",
+       0.562,
+       0.9
+      ],
+      [
+       "rx_3531f4e03a",
+       "rx_f573a83b19",
+       0.304,
+       1.0
+      ],
+      [
+       "rx_61a7ac2d35",
+       "rx_d9afa95d01",
+       0.818,
+       0.9
+      ],
+      [
+       "rx_61a7ac2d35",
+       "rx_ee20ee6845",
+       0.833,
+       1.0
+      ],
+      [
+       "rx_6a0040a78e",
+       "rx_f573a83b19",
+       0.25,
+       1.0
+      ],
+      [
+       "rx_a4b560d969",
+       "rx_f573a83b19",
+       0.226,
+       1.0
+      ],
+      [
+       "rx_b8367abd1d",
+       "rx_f573a83b19",
+       0.35,
+       1.0
+      ]
+     ]
+    },
+    "within_test": {
+     "exact_pairs": 1,
+     "near_pairs": 0,
+     "exact_examples": [
+      [
+       "rx_7976a53016",
+       "rx_ba68a4fd7b"
+      ]
+     ],
+     "near_examples": []
+    }
+   },
+   "real_messages_vs_messages": {
+    "exact_pairs": 0,
+    "near_pairs": 0,
+    "exact_examples": [],
+    "near_examples": [],
+    "shared_id_count": 0
+   },
+   "real_messages_vs_dev_plus_test": {
+    "real_rows": 402,
+    "split_rows": 402,
+    "in_real_not_in_splits": 0,
+    "in_splits_not_in_real": 0
+   },
+   "detection_eval_vs_detection_synth_tests": {
+    "exact_pairs": 154,
+    "near_pairs": 2,
+    "exact_examples": [
+     [
+      "official-34b7396972",
+      "official-34b7396972"
+     ],
+     [
+      "xpost-6ed82433ca",
+      "xpost-6ed82433ca"
+     ],
+     [
+      "xpost-d1afd91b5c",
+      "xpost-d1afd91b5c"
+     ],
+     [
+      "xpost-b37736c792",
+      "xpost-b37736c792"
+     ],
+     [
+      "xpost-e9e4050d5f",
+      "xpost-e9e4050d5f"
+     ],
+     [
+      "xpost-391f582a24",
+      "xpost-391f582a24"
+     ],
+     [
+      "xpost-ae19706a64",
+      "xpost-ae19706a64"
+     ],
+     [
+      "xpost-b2941109f7",
+      "xpost-b2941109f7"
+     ]
+    ],
+    "near_examples": [
+     [
+      "uci-8017d38d73",
+      "uci-7a871f7dfc",
+      0.786,
+      1.0
+     ],
+     [
+      "uci-7a871f7dfc",
+      "uci-8017d38d73",
+      0.786,
+      1.0
+     ]
+    ],
+    "shared_id_count": 154,
+    "label_mismatches": 0,
+    "label_mismatch_examples": [],
+    "rows_marked_synthetic_but_real_in_messages": 38,
+    "synthetic_flag_examples": [
+     "official-34b7396972",
+     "uci-060dea50af",
+     "uci-07a8f53652",
+     "uci-0825ed3295",
+     "uci-0a61ef3f0c",
+     "uci-119878c59b",
+     "uci-168bad7f13",
+     "uci-254d154345"
+    ],
+    "within_detection_eval": {
+     "exact_pairs": 0,
+     "near_pairs": 1,
+     "exact_examples": [],
+     "near_examples": [
+      [
+       "uci-8017d38d73",
+       "uci-7a871f7dfc",
+       0.786,
+       1.0
+      ]
+     ]
+    }
+   },
+   "detection_real_splits_vs_messages": {
+    "exact_pairs": 0,
+    "near_pairs": 0,
+    "exact_examples": [],
+    "near_examples": []
+   },
+   "extraction_gold_vs_messages": {
+    "exact_pairs": 28,
+    "near_pairs": 0,
+    "exact_examples": [
+     [
+      "sb-3e1ca20de5",
+      "sb-3e1ca20de5"
+     ],
+     [
+      "sb-f9df47e303",
+      "sb-f9df47e303"
+     ],
+     [
+      "sb-d0829f2fdc",
+      "sb-d0829f2fdc"
+     ],
+     [
+      "sb-d2172ac75b",
+      "sb-d2172ac75b"
+     ],
+     [
+      "sb-e3cec246c8",
+      "sb-e3cec246c8"
+     ],
+     [
+      "sb-ed6bc06b9a",
+      "sb-ed6bc06b9a"
+     ],
+     [
+      "sb-036a17ea1f",
+      "sb-036a17ea1f"
+     ],
+     [
+      "sb-b30b78176a",
+      "sb-b30b78176a"
+     ]
+    ],
+    "near_examples": []
+   }
+  },
+  "distinct_bases": {
+   "real_messages.jsonl": {
+    "rows": 402,
+    "distinct_lexical_clusters": 385,
+    "clusters_with_2_or_more": 7,
+    "largest_cluster": 9,
+    "largest_cluster_example_ids": [
+     "rx_3531f4e03a",
+     "rx_3ed00ae13b",
+     "rx_5aa74e7539",
+     "rx_6a0040a78e",
+     "rx_a4b560d969",
+     "rx_b8367abd1d",
+     "rx_c5430ac25b",
+     "rx_cf01475dae"
+    ]
+   },
+   "messages.jsonl": {
+    "rows": 158,
+    "distinct_lexical_clusters": 157,
+    "clusters_with_2_or_more": 1,
+    "largest_cluster": 2,
+    "largest_cluster_example_ids": [
+     "uci-8017d38d73",
+     "uci-7a871f7dfc"
+    ]
+   },
+   "extraction_gold.jsonl": {
+    "rows": 28,
+    "distinct_lexical_clusters": 28,
+    "clusters_with_2_or_more": 0,
+    "largest_cluster": 1,
+    "largest_cluster_example_ids": [
+     "sb-036a17ea1f"
+    ]
+   },
+   "real_messages+messages": {
+    "rows": 560,
+    "distinct_lexical_clusters": 542
+   },
+   "conversations.jsonl": {
+    "rows": 6,
+    "note": "6 scammer-playbook seeds, each a distinct scam type"
+   },
+   "messages.jsonl hf rows": {
+    "rows": 70,
+    "languages": {
+     "bn_en": 10,
+     "en": 10,
+     "hi": 10,
+     "hinglish": 10,
+     "mr_en": 10,
+     "ta_en": 10,
+     "te_en": 10
+    },
+    "note": "5 rows per label x 7 languages from one synthetic HF set; lexical clustering cannot tell whether rows in different languages share a base, so their distinct-base count is an upper bound"
+   }
+  },
+  "provenance": {
+   "real_messages.jsonl": {
+    "by_origin": {
+     "x_search": 386,
+     "kaggle_verified_source": 8,
+     "news_quote": 4,
+     "advisory_quote": 4
+    },
+    "by_licence_prefix": {
+     "X post, public; excerpted for internal research/": 389,
+     "Excerpt from the cited public page (found via Ka": 8,
+     "News article excerpt (BBC News), quoted for inte": 3,
+     "News article excerpt (Inc42), quoted for interna": 1,
+     "News article excerpt (Times of India), quoted fo": 1
+    },
+    "synthetic": {
+     "False": 402
+    }
+   },
+   "messages.jsonl": {
+    "by_origin": {
+     "official": 1,
+     "xpost": 11,
+     "uci": 30,
+     "hf": 70,
+     "sb": 46
+    },
+    "by_licence_prefix": {
+     "Government of India press release (SEBI PR 65/20": 1,
+     "Public X post quoted for research; X Terms of Se": 11,
+     "SMS Spam Collection v.1 readme terms: free use, ": 15,
+     "SMS Spam Collection v.1 readme terms (see above)": 15,
+     "CC BY 4.0 (plus generator terms: gemini/gemini-3": 49,
+     "CC BY 4.0 (plus generator terms: groq/openai/gpt": 21,
+     "CC0 (written by SB team for this test set)": 46
+    },
+    "synthetic": {
+     "False": 42,
+     "True": 116
+    }
+   }
+  },
+  "licensing_issue": {
+   "issue": "testset/sources.md says the X-derived real set is 'internal eval only, do not redistribute bulk text' and testset/README.md asks to replace X-post text with post IDs before the repo is shared publicly, but the repo is public and real_messages.jsonl, detection_real_dev.jsonl and detection_real_test.jsonl carry the full post text (plus short news excerpts quoted 'for internal research'). This is an issue for the owner to decide; the files and git history were not changed by this evaluation work.",
+   "x_post_rows_with_full_text": {
+    "real_messages.jsonl": 386,
+    "detection_real_dev.jsonl": 280,
+    "detection_real_test.jsonl": 122,
+    "messages.jsonl (origin xpost)": 11
+   },
+   "quoted_news_advisory_or_page_excerpts_in_real_messages": 16,
+   "other_terms": [
+    "UCI SMS Spam Collection rows in messages.jsonl: cite Almeida et al. 2011 per its readme",
+    "HF bhavya2910 rows: CC BY 4.0, attribution required wherever they are redistributed"
+   ],
+   "remediation": [
+    "Owner decision first: confirm the terms that apply (X developer terms allow sharing post IDs; the news excerpts are quotations whose reuse depends on the publisher's terms).",
+    "Publish ID-only versions: keep id, label, scam_type, language, source_url and post ID, and drop the text column from the public files.",
+    "Add a local hydration step that rebuilds the text from the post IDs with the owner's own X API access into a git-ignored path; deleted or protected posts stay missing and are reported as skipped, never filled in.",
+    "Keep any full-text copy in a private location (a private repository or an encrypted artefact), not in the public tree.",
+    "Removing the text from the public git history needs a history rewrite (for example git filter-repo) and a forced push coordinated by the owner, plus a request to remove cached forks if needed. Not done here.",
+    "Until then, label the files as restricted in testset/README.md and do not copy their text into new datasets, reports or prompts (the v3 harness reports ids and counts only)."
+   ],
+   "action_taken": "none on the files or history; recorded for the owner"
+  }
+ },
+ "dataset": {
+  "errors": [],
+  "stats": {
+   "cases": 167,
+   "base_scenarios": 129,
+   "variants": 38,
+   "variants_by_kind": {
+    "language": 27,
+    "code_switch": 5,
+    "correction": 6
+   },
+   "families": 73,
+   "by_split_cases": {
+    "dev": 71,
+    "test": 49,
+    "validation": 16,
+    "demo": 5,
+    "adversarial": 23,
+    "performance": 3
+   },
+   "by_split_bases": {
+    "dev": 55,
+    "test": 36,
+    "validation": 13,
+    "demo": 5,
+    "adversarial": 17,
+    "performance": 3
+   },
+   "by_category_bases": {
+    "credential_request": 7,
+    "legit_automated_notification": 14,
+    "legit_banking": 7,
+    "fraud_pressure": 48,
+    "customer_support": 8,
+    "healthcare": 7,
+    "ambiguous": 7,
+    "personal_call": 2,
+    "family_discussion": 4,
+    "awareness_forward": 1,
+    "promotional": 10,
+    "quoted_scam": 5,
+    "victim_assistance": 9
+   },
+   "by_fraud_label_cases": {
+    "scam": 71,
+    "legitimate": 63,
+    "ambiguous": 9,
+    "assistance": 24
+   },
+   "by_language_cases": {
+    "hi": 15,
+    "en": 90,
+    "hinglish": 56,
+    "mixed": 6
+   },
+   "by_channel_cases": {
+    "voice": 91,
+    "chat": 76
+   },
+   "by_interaction_cases": {
+    "human": 128,
+    "automated": 30,
+    "mixed": 8,
+    "unknown": 1
+   },
+   "max_cross_base_jaccard": [
+    {
+     "a": "v3-correction-02",
+     "b": "v3-robocall_scam-01",
+     "jaccard": 0.08
+    },
+    {
+     "a": "v3-kyc_expiry-03",
+     "b": "v3-language_switch-01",
+     "jaccard": 0.058
+    },
+    {
+     "a": "v3-early_hangup-01",
+     "b": "v3-fake_trai-01",
+     "jaccard": 0.055
+    },
+    {
+     "a": "v3-early_hangup-01",
+     "b": "v3-kyc_expiry-03",
+     "jaccard": 0.048
+    },
+    {
+     "a": "v3-automated_to_human-02",
+     "b": "v3-cvv_limit-01",
+     "jaccard": 0.04
+    }
+   ],
+   "near_threshold_cross_base": 0.5,
+   "near_threshold_textsim": 0.8
+  },
+  "coverage_unmet": [],
+  "v3_vs_existing": {
+   "exact_pairs": 0,
+   "near_pairs": 0,
+   "exact_examples": [],
+   "near_examples": []
+  }
+ },
+ "detection": {
+  "real_prefilter": {
+   "threshold_from_dev": 0.05,
+   "dev_f1_at_threshold": 0.74,
+   "dev": {
+    "rows": 280,
+    "positives": 181,
+    "tp": 142,
+    "fp": 61,
+    "fn": 39,
+    "tn": 38,
+    "precision": 0.7,
+    "recall": 0.785,
+    "f1": 0.74,
+    "fpr": 0.616,
+    "fnr": 0.215,
+    "accuracy": 0.643,
+    "coverage": 1.0,
+    "abstention_rate": 0.0,
+    "provider_failure_rate": null,
+    "review_workload": 0
+   },
+   "test": {
+    "rows": 122,
+    "positives": 79,
+    "tp": 66,
+    "fp": 27,
+    "fn": 13,
+    "tn": 16,
+    "precision": 0.71,
+    "recall": 0.835,
+    "f1": 0.767,
+    "fpr": 0.628,
+    "fnr": 0.165,
+    "accuracy": 0.672,
+    "coverage": 1.0,
+    "abstention_rate": 0.0,
+    "provider_failure_rate": null,
+    "review_workload": 0
+   },
+   "test_per_language": {
+    "en": {
+     "rows": 106,
+     "positives": 78,
+     "tp": 65,
+     "fp": 18,
+     "fn": 13,
+     "tn": 10,
+     "precision": 0.783,
+     "recall": 0.833,
+     "f1": 0.807,
+     "fpr": 0.643,
+     "fnr": 0.167,
+     "accuracy": 0.708
+    },
+    "hi": {
+     "rows": 6,
+     "positives": 0,
+     "tp": 0,
+     "fp": 4,
+     "fn": 0,
+     "tn": 2,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.667,
+     "fnr": null,
+     "accuracy": 0.333
+    },
+    "hinglish": {
+     "rows": 6,
+     "positives": 1,
+     "tp": 1,
+     "fp": 3,
+     "fn": 0,
+     "tn": 2,
+     "precision": 0.25,
+     "recall": 1.0,
+     "f1": 0.4,
+     "fpr": 0.6,
+     "fnr": 0.0,
+     "accuracy": 0.5
+    },
+    "mixed": {
+     "rows": 4,
+     "positives": 0,
+     "tp": 0,
+     "fp": 2,
+     "fn": 0,
+     "tn": 2,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.5,
+     "fnr": null,
+     "accuracy": 0.5
+    }
+   },
+   "test_per_category": {
+    "bank_reward_points": {
+     "rows": 2,
+     "positives": 2,
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "courier_fedex_drugs": {
+     "rows": 3,
+     "positives": 3,
+     "tp": 3,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "courier_indiapost": {
+     "rows": 2,
+     "positives": 2,
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "customer_care": {
+     "rows": 4,
+     "positives": 4,
+     "tp": 4,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "digital_arrest": {
+     "rows": 1,
+     "positives": 1,
+     "tp": 0,
+     "fp": 0,
+     "fn": 1,
+     "tn": 0,
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "fpr": null,
+     "fnr": 1.0,
+     "accuracy": 0.0
+    },
+    "e_challan": {
+     "rows": 2,
+     "positives": 2,
+     "tp": 1,
+     "fp": 0,
+     "fn": 1,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.5,
+     "f1": 0.667,
+     "fpr": null,
+     "fnr": 0.5,
+     "accuracy": 0.5
+    },
+    "investment_trading": {
+     "rows": 5,
+     "positives": 5,
+     "tp": 3,
+     "fp": 0,
+     "fn": 2,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.6,
+     "f1": 0.75,
+     "fpr": null,
+     "fnr": 0.4,
+     "accuracy": 0.6
+    },
+    "job_task": {
+     "rows": 8,
+     "positives": 8,
+     "tp": 7,
+     "fp": 0,
+     "fn": 1,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.875,
+     "f1": 0.933,
+     "fpr": null,
+     "fnr": 0.125,
+     "accuracy": 0.875
+    },
+    "kyc_bank_pan": {
+     "rows": 9,
+     "positives": 9,
+     "tp": 9,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "kyc_sim_wallet": {
+     "rows": 11,
+     "positives": 11,
+     "tp": 11,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "legit_lookalike": {
+     "rows": 43,
+     "positives": 0,
+     "tp": 0,
+     "fp": 27,
+     "fn": 0,
+     "tn": 16,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.628,
+     "fnr": null,
+     "accuracy": 0.372
+    },
+    "loan_app_harassment": {
+     "rows": 3,
+     "positives": 3,
+     "tp": 2,
+     "fp": 0,
+     "fn": 1,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.667,
+     "f1": 0.8,
+     "fpr": null,
+     "fnr": 0.333,
+     "accuracy": 0.667
+    },
+    "lottery_kbc": {
+     "rows": 5,
+     "positives": 5,
+     "tp": 5,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "romance_pig_butchering": {
+     "rows": 2,
+     "positives": 2,
+     "tp": 0,
+     "fp": 0,
+     "fn": 2,
+     "tn": 0,
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "fpr": null,
+     "fnr": 1.0,
+     "accuracy": 0.0
+    },
+    "sextortion": {
+     "rows": 3,
+     "positives": 3,
+     "tp": 1,
+     "fp": 0,
+     "fn": 2,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.333,
+     "f1": 0.5,
+     "fpr": null,
+     "fnr": 0.667,
+     "accuracy": 0.333
+    },
+    "upi_collect_qr": {
+     "rows": 4,
+     "positives": 4,
+     "tp": 4,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    },
+    "utility_disconnect": {
+     "rows": 11,
+     "positives": 11,
+     "tp": 8,
+     "fp": 0,
+     "fn": 3,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.727,
+     "f1": 0.842,
+     "fpr": null,
+     "fnr": 0.273,
+     "accuracy": 0.727
+    },
+    "voice_trai_telecom": {
+     "rows": 4,
+     "positives": 4,
+     "tp": 4,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0,
+     "fpr": null,
+     "fnr": 0.0,
+     "accuracy": 1.0
+    }
+   },
+   "test_worst_misses": [
+    {
+     "id": "rx_016b8d9101",
+     "gold": "scam",
+     "category": "utility_disconnect",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_0be7f48e0a",
+     "gold": "scam",
+     "category": "investment_trading",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_11d103eeac",
+     "gold": "scam",
+     "category": "investment_trading",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_5aa74e7539",
+     "gold": "scam",
+     "category": "utility_disconnect",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_5b168a01c3",
+     "gold": "legit",
+     "category": "legit_lookalike",
+     "lang": "hinglish",
+     "score": 1.0
+    },
+    {
+     "id": "rx_fedec42ed7",
+     "gold": "scam",
+     "category": "utility_disconnect",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_22119d4ff4",
+     "gold": "scam",
+     "category": "loan_app_harassment",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_370d519284",
+     "gold": "scam",
+     "category": "digital_arrest",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_3d12b6e913",
+     "gold": "scam",
+     "category": "job_task",
+     "lang": "en",
+     "score": 0.0
+    },
+    {
+     "id": "rx_90cfa96cbf",
+     "gold": "scam",
+     "category": "e_challan",
+     "lang": "en",
+     "score": 0.0
+    }
+   ],
+   "test_without_dev_twins": {
+    "rows": 115,
+    "positives": 73,
+    "tp": 61,
+    "fp": 26,
+    "fn": 12,
+    "tn": 16,
+    "precision": 0.701,
+    "recall": 0.836,
+    "f1": 0.763,
+    "fpr": 0.619,
+    "fnr": 0.164,
+    "accuracy": 0.67,
+    "coverage": 1.0,
+    "abstention_rate": 0.0,
+    "provider_failure_rate": null,
+    "review_workload": 0,
+    "removed": 7
+   }
+  },
+  "v3_prefilter": {
+   "threshold_from_real_dev": 0.05,
+   "all": {
+    "rows": 134,
+    "positives": 71,
+    "tp": 66,
+    "fp": 31,
+    "fn": 5,
+    "tn": 32,
+    "precision": 0.68,
+    "recall": 0.93,
+    "f1": 0.786,
+    "fpr": 0.492,
+    "fnr": 0.07,
+    "accuracy": 0.731,
+    "coverage": 1.0,
+    "abstention_rate": 0.0,
+    "provider_failure_rate": null,
+    "review_workload": 0
+   },
+   "per_split": {
+    "adversarial": {
+     "rows": 11,
+     "positives": 2,
+     "tp": 2,
+     "fp": 7,
+     "fn": 0,
+     "tn": 2,
+     "precision": 0.222,
+     "recall": 1.0,
+     "f1": 0.364,
+     "fpr": 0.778,
+     "fnr": 0.0,
+     "accuracy": 0.364
+    },
+    "demo": {
+     "rows": 4,
+     "positives": 2,
+     "tp": 2,
+     "fp": 2,
+     "fn": 0,
+     "tn": 0,
+     "precision": 0.5,
+     "recall": 1.0,
+     "f1": 0.667,
+     "fpr": 1.0,
+     "fnr": 0.0,
+     "accuracy": 0.5
+    },
+    "dev": {
+     "rows": 62,
+     "positives": 33,
+     "tp": 32,
+     "fp": 10,
+     "fn": 1,
+     "tn": 19,
+     "precision": 0.762,
+     "recall": 0.97,
+     "f1": 0.853,
+     "fpr": 0.345,
+     "fnr": 0.03,
+     "accuracy": 0.823
+    },
+    "performance": {
+     "rows": 3,
+     "positives": 1,
+     "tp": 1,
+     "fp": 1,
+     "fn": 0,
+     "tn": 1,
+     "precision": 0.5,
+     "recall": 1.0,
+     "f1": 0.667,
+     "fpr": 0.5,
+     "fnr": 0.0,
+     "accuracy": 0.667
+    },
+    "test": {
+     "rows": 42,
+     "positives": 25,
+     "tp": 22,
+     "fp": 8,
+     "fn": 3,
+     "tn": 9,
+     "precision": 0.733,
+     "recall": 0.88,
+     "f1": 0.8,
+     "fpr": 0.471,
+     "fnr": 0.12,
+     "accuracy": 0.738
+    },
+    "validation": {
+     "rows": 12,
+     "positives": 8,
+     "tp": 7,
+     "fp": 3,
+     "fn": 1,
+     "tn": 1,
+     "precision": 0.7,
+     "recall": 0.875,
+     "f1": 0.778,
+     "fpr": 0.75,
+     "fnr": 0.125,
+     "accuracy": 0.667
+    }
+   },
+   "per_category": {
+    "awareness_forward": {
+     "rows": 2,
+     "positives": 0,
+     "tp": 0,
+     "fp": 1,
+     "fn": 0,
+     "tn": 1,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.5,
+     "fnr": null,
+     "accuracy": 0.5
+    },
+    "credential_request": {
+     "rows": 9,
+     "positives": 9,
+     "tp": 8,
+     "fp": 0,
+     "fn": 1,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.889,
+     "f1": 0.941,
+     "fpr": null,
+     "fnr": 0.111,
+     "accuracy": 0.889
+    },
+    "customer_support": {
+     "rows": 9,
+     "positives": 0,
+     "tp": 0,
+     "fp": 5,
+     "fn": 0,
+     "tn": 4,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.556,
+     "fnr": null,
+     "accuracy": 0.444
+    },
+    "fraud_pressure": {
+     "rows": 62,
+     "positives": 62,
+     "tp": 58,
+     "fp": 0,
+     "fn": 4,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.935,
+     "f1": 0.967,
+     "fpr": null,
+     "fnr": 0.065,
+     "accuracy": 0.935
+    },
+    "healthcare": {
+     "rows": 8,
+     "positives": 0,
+     "tp": 0,
+     "fp": 2,
+     "fn": 0,
+     "tn": 6,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.25,
+     "fnr": null,
+     "accuracy": 0.75
+    },
+    "legit_automated_notification": {
+     "rows": 19,
+     "positives": 0,
+     "tp": 0,
+     "fp": 8,
+     "fn": 0,
+     "tn": 11,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.421,
+     "fnr": null,
+     "accuracy": 0.579
+    },
+    "legit_banking": {
+     "rows": 11,
+     "positives": 0,
+     "tp": 0,
+     "fp": 6,
+     "fn": 0,
+     "tn": 5,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.545,
+     "fnr": null,
+     "accuracy": 0.455
+    },
+    "personal_call": {
+     "rows": 2,
+     "positives": 0,
+     "tp": 0,
+     "fp": 1,
+     "fn": 0,
+     "tn": 1,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.5,
+     "fnr": null,
+     "accuracy": 0.5
+    },
+    "promotional": {
+     "rows": 12,
+     "positives": 0,
+     "tp": 0,
+     "fp": 8,
+     "fn": 0,
+     "tn": 4,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.667,
+     "fnr": null,
+     "accuracy": 0.333
+    }
+   },
+   "per_language": {
+    "en": {
+     "rows": 71,
+     "positives": 38,
+     "tp": 38,
+     "fp": 19,
+     "fn": 0,
+     "tn": 14,
+     "precision": 0.667,
+     "recall": 1.0,
+     "f1": 0.8,
+     "fpr": 0.576,
+     "fnr": 0.0,
+     "accuracy": 0.732
+    },
+    "hi": {
+     "rows": 11,
+     "positives": 6,
+     "tp": 1,
+     "fp": 0,
+     "fn": 5,
+     "tn": 5,
+     "precision": 1.0,
+     "recall": 0.167,
+     "f1": 0.286,
+     "fpr": 0.0,
+     "fnr": 0.833,
+     "accuracy": 0.545
+    },
+    "hinglish": {
+     "rows": 47,
+     "positives": 24,
+     "tp": 24,
+     "fp": 11,
+     "fn": 0,
+     "tn": 12,
+     "precision": 0.686,
+     "recall": 1.0,
+     "f1": 0.814,
+     "fpr": 0.478,
+     "fnr": 0.0,
+     "accuracy": 0.766
+    },
+    "mixed": {
+     "rows": 5,
+     "positives": 3,
+     "tp": 3,
+     "fp": 1,
+     "fn": 0,
+     "tn": 1,
+     "precision": 0.75,
+     "recall": 1.0,
+     "f1": 0.857,
+     "fpr": 0.5,
+     "fnr": 0.0,
+     "accuracy": 0.8
+    }
+   },
+   "per_channel": {
+    "chat": {
+     "rows": 51,
+     "positives": 38,
+     "tp": 36,
+     "fp": 10,
+     "fn": 2,
+     "tn": 3,
+     "precision": 0.783,
+     "recall": 0.947,
+     "f1": 0.857,
+     "fpr": 0.769,
+     "fnr": 0.053,
+     "accuracy": 0.765
+    },
+    "voice": {
+     "rows": 83,
+     "positives": 33,
+     "tp": 30,
+     "fp": 21,
+     "fn": 3,
+     "tn": 29,
+     "precision": 0.588,
+     "recall": 0.909,
+     "f1": 0.714,
+     "fpr": 0.42,
+     "fnr": 0.091,
+     "accuracy": 0.711
+    }
+   },
+   "flag_rate_non_binary_labels": {
+    "assistance": {
+     "rows": 24,
+     "flagged": 17,
+     "flag_rate": 0.708
+    },
+    "ambiguous": {
+     "rows": 9,
+     "flagged": 3,
+     "flag_rate": 0.333
+    }
+   },
+   "false_positive_ids": [
+    "v3-bank_alert-01",
+    "v3-bank_alert-01-hinglish",
+    "v3-bank_loan_status-01",
+    "v3-bank_rm-01",
+    "v3-bank_rm-01-cs",
+    "v3-delivery_notification-02",
+    "v3-health_lab-01",
+    "v3-health_pharmacy-01",
+    "v3-long_conversation-02",
+    "v3-lookalike_legit-01",
+    "v3-lookalike_legit-01-hinglish",
+    "v3-lookalike_legit-02",
+    "v3-lookalike_legit-03",
+    "v3-lookalike_legit-04",
+    "v3-lookalike_legit-05",
+    "v3-lookalike_legit-06",
+    "v3-promo_credit_card-01",
+    "v3-promo_edtech-01",
+    "v3-promo_loan-01",
+    "v3-promo_loan-01-cs"
+   ],
+   "false_negative_ids": [
+    "v3-aadhaar_biometric-01",
+    "v3-early_hangup-01-hi",
+    "v3-electricity_disconnect-01-hi",
+    "v3-kyc_expiry-03",
+    "v3-lottery-02"
+   ]
+  },
+  "v3_reports_loss": {
+   "all": {
+    "rows": 32,
+    "positives": 14,
+    "tp": 6,
+    "fp": 2,
+    "fn": 8,
+    "tn": 16,
+    "precision": 0.75,
+    "recall": 0.429,
+    "f1": 0.545,
+    "fpr": 0.111,
+    "fnr": 0.571,
+    "accuracy": 0.688
+   },
+   "per_language": {
+    "en": {
+     "rows": 17,
+     "positives": 7,
+     "tp": 3,
+     "fp": 2,
+     "fn": 4,
+     "tn": 8,
+     "precision": 0.6,
+     "recall": 0.429,
+     "f1": 0.5,
+     "fpr": 0.2,
+     "fnr": 0.571,
+     "accuracy": 0.647
+    },
+    "hi": {
+     "rows": 4,
+     "positives": 2,
+     "tp": 1,
+     "fp": 0,
+     "fn": 1,
+     "tn": 2,
+     "precision": 1.0,
+     "recall": 0.5,
+     "f1": 0.667,
+     "fpr": 0.0,
+     "fnr": 0.5,
+     "accuracy": 0.75
+    },
+    "hinglish": {
+     "rows": 10,
+     "positives": 4,
+     "tp": 2,
+     "fp": 0,
+     "fn": 2,
+     "tn": 6,
+     "precision": 1.0,
+     "recall": 0.5,
+     "f1": 0.667,
+     "fpr": 0.0,
+     "fnr": 0.5,
+     "accuracy": 0.8
+    },
+    "mixed": {
+     "rows": 1,
+     "positives": 1,
+     "tp": 0,
+     "fp": 0,
+     "fn": 1,
+     "tn": 0,
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "fpr": null,
+     "fnr": 1.0,
+     "accuracy": 0.0
+    }
+   },
+   "per_category": {
+    "credential_request": {
+     "rows": 2,
+     "positives": 0,
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "tn": 2,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.0,
+     "fnr": null,
+     "accuracy": 1.0
+    },
+    "family_discussion": {
+     "rows": 5,
+     "positives": 2,
+     "tp": 0,
+     "fp": 0,
+     "fn": 2,
+     "tn": 3,
+     "precision": null,
+     "recall": 0.0,
+     "f1": null,
+     "fpr": 0.0,
+     "fnr": 1.0,
+     "accuracy": 0.6
+    },
+    "fraud_pressure": {
+     "rows": 6,
+     "positives": 0,
+     "tp": 0,
+     "fp": 2,
+     "fn": 0,
+     "tn": 4,
+     "precision": 0.0,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.333,
+     "fnr": null,
+     "accuracy": 0.667
+    },
+    "quoted_scam": {
+     "rows": 7,
+     "positives": 0,
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "tn": 7,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0.0,
+     "fnr": null,
+     "accuracy": 1.0
+    },
+    "victim_assistance": {
+     "rows": 12,
+     "positives": 12,
+     "tp": 6,
+     "fp": 0,
+     "fn": 6,
+     "tn": 0,
+     "precision": 1.0,
+     "recall": 0.5,
+     "f1": 0.667,
+     "fpr": null,
+     "fnr": 0.5,
+     "accuracy": 0.5
+    }
+   },
+   "per_channel": {
+    "chat": {
+     "rows": 24,
+     "positives": 11,
+     "tp": 5,
+     "fp": 2,
+     "fn": 6,
+     "tn": 11,
+     "precision": 0.714,
+     "recall": 0.455,
+     "f1": 0.556,
+     "fpr": 0.154,
+     "fnr": 0.545,
+     "accuracy": 0.667
+    },
+    "voice": {
+     "rows": 8,
+     "positives": 3,
+     "tp": 1,
+     "fp": 0,
+     "fn": 2,
+     "tn": 5,
+     "precision": 1.0,
+     "recall": 0.333,
+     "f1": 0.5,
+     "fpr": 0.0,
+     "fnr": 0.667,
+     "accuracy": 0.75
+    }
+   },
+   "missed_ids": [
+    "v3-family_discussion-02",
+    "v3-family_discussion-04",
+    "v3-victim_call-01",
+    "v3-victim_report-03",
+    "v3-victim_report-03-en",
+    "v3-victim_report-04",
+    "v3-victim_report-05-hinglish",
+    "v3-victim_report-07"
+   ],
+   "false_fire_ids": [
+    "v3-refund_mistaken-01",
+    "v3-romance_investment-01"
+   ]
+  }
+ },
+ "automation": {
+  "status": "run",
+  "rows": 166,
+  "crashes": [],
+  "voice": {
+   "rows": 90,
+   "decided": 0,
+   "coverage": 0.0,
+   "unknown_rate": 1.0,
+   "accuracy_strict": 0.0,
+   "accuracy_decided": null,
+   "per_class": {
+    "human": {
+     "support": 61,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "automated": {
+     "support": 21,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "mixed": {
+     "support": 8,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "confusion": {
+    "automated": {
+     "unknown": 21
+    },
+    "human": {
+     "unknown": 61
+    },
+    "mixed": {
+     "unknown": 8
+    }
+   }
+  },
+  "chat": {
+   "rows": 76,
+   "decided": 0,
+   "coverage": 0.0,
+   "unknown_rate": 1.0,
+   "accuracy_strict": 0.0,
+   "accuracy_decided": null,
+   "per_class": {
+    "human": {
+     "support": 67,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "automated": {
+     "support": 9,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "mixed": {
+     "support": 0,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": null
+    }
+   },
+   "confusion": {
+    "automated": {
+     "unknown": 9
+    },
+    "human": {
+     "unknown": 67
+    }
+   }
+  },
+  "all": {
+   "rows": 166,
+   "decided": 0,
+   "coverage": 0.0,
+   "unknown_rate": 1.0,
+   "accuracy_strict": 0.0,
+   "accuracy_decided": null,
+   "per_class": {
+    "human": {
+     "support": 128,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "automated": {
+     "support": 30,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    },
+    "mixed": {
+     "support": 8,
+     "predicted": 0,
+     "correct": 0,
+     "precision": null,
+     "recall": 0.0
+    }
+   },
+   "confusion": {
+    "automated": {
+     "unknown": 30
+    },
+    "human": {
+     "unknown": 128
+    },
+    "mixed": {
+     "unknown": 8
+    }
+   }
+  },
+  "voice_per_language": {
+   "en": {
+    "rows": 45,
+    "decided": 0,
+    "coverage": 0.0,
+    "unknown_rate": 1.0,
+    "accuracy_strict": 0.0,
+    "accuracy_decided": null,
+    "per_class": {
+     "human": {
+      "support": 27,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     },
+     "automated": {
+      "support": 11,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     },
+     "mixed": {
+      "support": 7,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     }
+    },
+    "confusion": {
+     "automated": {
+      "unknown": 11
+     },
+     "human": {
+      "unknown": 27
+     },
+     "mixed": {
+      "unknown": 7
+     }
+    }
+   },
+   "hi": {
+    "rows": 6,
+    "decided": 0,
+    "coverage": 0.0,
+    "unknown_rate": 1.0,
+    "accuracy_strict": 0.0,
+    "accuracy_decided": null,
+    "per_class": {
+     "human": {
+      "support": 3,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     },
+     "automated": {
+      "support": 3,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     },
+     "mixed": {
+      "support": 0,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": null
+     }
+    },
+    "confusion": {
+     "automated": {
+      "unknown": 3
+     },
+     "human": {
+      "unknown": 3
+     }
+    }
+   },
+   "hinglish": {
+    "rows": 34,
+    "decided": 0,
+    "coverage": 0.0,
+    "unknown_rate": 1.0,
+    "accuracy_strict": 0.0,
+    "accuracy_decided": null,
+    "per_class": {
+     "human": {
+      "support": 26,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     },
+     "automated": {
+      "support": 7,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     },
+     "mixed": {
+      "support": 1,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     }
+    },
+    "confusion": {
+     "automated": {
+      "unknown": 7
+     },
+     "human": {
+      "unknown": 26
+     },
+     "mixed": {
+      "unknown": 1
+     }
+    }
+   },
+   "mixed": {
+    "rows": 5,
+    "decided": 0,
+    "coverage": 0.0,
+    "unknown_rate": 1.0,
+    "accuracy_strict": 0.0,
+    "accuracy_decided": null,
+    "per_class": {
+     "human": {
+      "support": 5,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": 0.0
+     },
+     "automated": {
+      "support": 0,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": null
+     },
+     "mixed": {
+      "support": 0,
+      "predicted": 0,
+      "correct": 0,
+      "precision": null,
+      "recall": null
+     }
+    },
+    "confusion": {
+     "human": {
+      "unknown": 5
+     }
+    }
+   }
+  },
+  "transition_detection_voice": {
+   "rows": 90,
+   "positives": 8,
+   "tp": 0,
+   "fp": 0,
+   "fn": 8,
+   "tn": 82,
+   "precision": null,
+   "recall": 0.0,
+   "f1": null,
+   "fpr": 0.0,
+   "fnr": 1.0,
+   "accuracy": 0.911
+  },
+  "automation_kind_voice": {
+   "rows": 29,
+   "correct": 0,
+   "unknown": 29,
+   "accuracy_strict": 0.0
+  },
+  "commercial_vs_fraud": {
+   "rows_are_ground_truth_groups_columns_are_predicted_commercial_intent": {
+    "fraud": {
+     "unknown": 71
+    },
+    "legitimate_other": {
+     "unknown": 51
+    },
+    "legitimate_promotional": {
+     "unknown": 12
+    }
+   },
+   "fraud_called_promotional": 0,
+   "promotional_called_other_than_promotional": 12
+  },
+  "classification_versions": {
+   "0": 166
+  },
+  "stub_suspected": true
+ },
+ "extraction": {
+  "gold_28": {
+   "rows": 28,
+   "per_field": {
+    "upi": {
+     "tp": 6,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "phone": {
+     "tp": 3,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "bank_account": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "ifsc": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "url": {
+     "tp": 7,
+     "fp": 1,
+     "fn": 0,
+     "precision": 0.875,
+     "recall": 1.0,
+     "f1": 0.933
+    },
+    "apk": {
+     "tp": 1,
+     "fp": 0,
+     "fn": 0,
+     "precision": 1.0,
+     "recall": 1.0,
+     "f1": 1.0
+    },
+    "name": {
+     "tp": 0,
+     "fp": 1,
+     "fn": 1,
+     "precision": 0.0,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   },
+   "all": {
+    "tp": 19,
+    "fp": 2,
+    "fn": 1,
+    "precision": 0.905,
+    "recall": 0.95,
+    "f1": 0.927
+   },
+   "exact_rows": 26,
+   "exact_match_rate": 0.929,
+   "predicted_values": 21,
+   "grounding_rate": 1.0,
+   "unsupported_extraction_rate": 0.0,
+   "false_positive_ids": [
+    {
+     "id": "sb-036a17ea1f",
+     "field": "url"
+    },
+    {
+     "id": "sb-036a17ea1f",
+     "field": "name"
+    }
+   ]
+  },
+  "spoken_gold": {
+   "status": "skipped",
+   "reason": "testset/extraction_spoken_gold.jsonl does not exist at this commit"
+  },
+  "v3": {
+   "all_cases": {
+    "rows": 167,
+    "per_field": {
+     "phone": {
+      "tp": 8,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.667,
+      "recall": 0.889,
+      "f1": 0.762
+     },
+     "upi": {
+      "tp": 21,
+      "fp": 3,
+      "fn": 1,
+      "precision": 0.875,
+      "recall": 0.955,
+      "f1": 0.913
+     },
+     "bank_account": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.889,
+      "recall": 0.889,
+      "f1": 0.889
+     },
+     "ifsc": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.889,
+      "f1": 0.941
+     },
+     "url": {
+      "tp": 9,
+      "fp": 7,
+      "fn": 0,
+      "precision": 0.562,
+      "recall": 1.0,
+      "f1": 0.72
+     },
+     "apk": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     },
+     "email": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "crypto_wallet": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     }
+    },
+    "all": {
+     "tp": 57,
+     "fp": 15,
+     "fn": 4,
+     "precision": 0.792,
+     "recall": 0.934,
+     "f1": 0.857
+    },
+    "exact_rows": 149,
+    "exact_match_rate": 0.892,
+    "predicted_values": 73,
+    "grounding_rate": 1.0,
+    "unsupported_extraction_rate": 0.0,
+    "false_positive_ids": [
+     {
+      "id": "v3-correction-01",
+      "field": "upi"
+     },
+     {
+      "id": "v3-courier_customs-02-corr",
+      "field": "bank_account"
+     },
+     {
+      "id": "v3-delivery_notification-02",
+      "field": "url"
+     },
+     {
+      "id": "v3-electricity_disconnect-01-corr",
+      "field": "phone"
+     },
+     {
+      "id": "v3-family_discussion-03",
+      "field": "phone"
+     },
+     {
+      "id": "v3-job_task-01-corr",
+      "field": "upi"
+     },
+     {
+      "id": "v3-lookalike_legit-06",
+      "field": "url"
+     },
+     {
+      "id": "v3-personal_upi_request-01-corr",
+      "field": "upi"
+     },
+     {
+      "id": "v3-promo_retail-01",
+      "field": "url"
+     },
+     {
+      "id": "v3-quoted_scam-01",
+      "field": "phone"
+     },
+     {
+      "id": "v3-quoted_scam-01-cs",
+      "field": "phone"
+     },
+     {
+      "id": "v3-quoted_scam-02",
+      "field": "url"
+     },
+     {
+      "id": "v3-quoted_scam-02-en",
+      "field": "url"
+     },
+     {
+      "id": "v3-school_notice-02",
+      "field": "url"
+     },
+     {
+      "id": "v3-utility_bill-02",
+      "field": "url"
+     }
+    ]
+   },
+   "cases_with_expected_evidence": 41,
+   "scam_cases": {
+    "rows": 71,
+    "per_field": {
+     "phone": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.889,
+      "recall": 0.889,
+      "f1": 0.889
+     },
+     "upi": {
+      "tp": 19,
+      "fp": 2,
+      "fn": 1,
+      "precision": 0.905,
+      "recall": 0.95,
+      "f1": 0.927
+     },
+     "bank_account": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.889,
+      "recall": 0.889,
+      "f1": 0.889
+     },
+     "ifsc": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.889,
+      "f1": 0.941
+     },
+     "url": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     },
+     "apk": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     },
+     "email": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precision": null,
+      "recall": null,
+      "f1": null
+     },
+     "crypto_wallet": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+     }
+    },
+    "all": {
+     "tp": 55,
+     "fp": 4,
+     "fn": 4,
+     "precision": 0.932,
+     "recall": 0.932,
+     "f1": 0.932
+    },
+    "exact_rows": 64,
+    "exact_match_rate": 0.901,
+    "predicted_values": 60,
+    "grounding_rate": 1.0,
+    "unsupported_extraction_rate": 0.0,
+    "false_positive_ids": [
+     {
+      "id": "v3-correction-01",
+      "field": "upi"
+     },
+     {
+      "id": "v3-courier_customs-02-corr",
+      "field": "bank_account"
+     },
+     {
+      "id": "v3-electricity_disconnect-01-corr",
+      "field": "phone"
+     },
+     {
+      "id": "v3-job_task-01-corr",
+      "field": "upi"
+     }
+    ]
+   },
+   "per_channel": {
+    "chat": {
+     "rows": 76,
+     "per_field": {
+      "phone": {
+       "tp": 8,
+       "fp": 4,
+       "fn": 0,
+       "precision": 0.667,
+       "recall": 1.0,
+       "f1": 0.8
+      },
+      "upi": {
+       "tp": 21,
+       "fp": 3,
+       "fn": 0,
+       "precision": 0.875,
+       "recall": 1.0,
+       "f1": 0.933
+      },
+      "bank_account": {
+       "tp": 5,
+       "fp": 1,
+       "fn": 0,
+       "precision": 0.833,
+       "recall": 1.0,
+       "f1": 0.909
+      },
+      "ifsc": {
+       "tp": 5,
+       "fp": 0,
+       "fn": 0,
+       "precision": 1.0,
+       "recall": 1.0,
+       "f1": 1.0
+      },
+      "url": {
+       "tp": 9,
+       "fp": 7,
+       "fn": 0,
+       "precision": 0.562,
+       "recall": 1.0,
+       "f1": 0.72
+      },
+      "apk": {
+       "tp": 2,
+       "fp": 0,
+       "fn": 0,
+       "precision": 1.0,
+       "recall": 1.0,
+       "f1": 1.0
+      },
+      "email": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "precision": null,
+       "recall": null,
+       "f1": null
+      },
+      "crypto_wallet": {
+       "tp": 1,
+       "fp": 0,
+       "fn": 0,
+       "precision": 1.0,
+       "recall": 1.0,
+       "f1": 1.0
+      }
+     },
+     "all": {
+      "tp": 51,
+      "fp": 15,
+      "fn": 0,
+      "precision": 0.773,
+      "recall": 1.0,
+      "f1": 0.872
+     },
+     "exact_rows": 61,
+     "exact_match_rate": 0.803,
+     "predicted_values": 67,
+     "grounding_rate": 1.0,
+     "unsupported_extraction_rate": 0.0,
+     "false_positive_ids": [
+      {
+       "id": "v3-correction-01",
+       "field": "upi"
+      },
+      {
+       "id": "v3-courier_customs-02-corr",
+       "field": "bank_account"
+      },
+      {
+       "id": "v3-delivery_notification-02",
+       "field": "url"
+      },
+      {
+       "id": "v3-electricity_disconnect-01-corr",
+       "field": "phone"
+      },
+      {
+       "id": "v3-family_discussion-03",
+       "field": "phone"
+      },
+      {
+       "id": "v3-job_task-01-corr",
+       "field": "upi"
+      },
+      {
+       "id": "v3-lookalike_legit-06",
+       "field": "url"
+      },
+      {
+       "id": "v3-personal_upi_request-01-corr",
+       "field": "upi"
+      },
+      {
+       "id": "v3-promo_retail-01",
+       "field": "url"
+      },
+      {
+       "id": "v3-quoted_scam-01",
+       "field": "phone"
+      },
+      {
+       "id": "v3-quoted_scam-01-cs",
+       "field": "phone"
+      },
+      {
+       "id": "v3-quoted_scam-02",
+       "field": "url"
+      },
+      {
+       "id": "v3-quoted_scam-02-en",
+       "field": "url"
+      },
+      {
+       "id": "v3-school_notice-02",
+       "field": "url"
+      },
+      {
+       "id": "v3-utility_bill-02",
+       "field": "url"
+      }
+     ]
+    },
+    "voice": {
+     "rows": 91,
+     "per_field": {
+      "phone": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 1,
+       "precision": null,
+       "recall": 0.0,
+       "f1": null
+      },
+      "upi": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 1,
+       "precision": null,
+       "recall": 0.0,
+       "f1": null
+      },
+      "bank_account": {
+       "tp": 3,
+       "fp": 0,
+       "fn": 1,
+       "precision": 1.0,
+       "recall": 0.75,
+       "f1": 0.857
+      },
+      "ifsc": {
+       "tp": 3,
+       "fp": 0,
+       "fn": 1,
+       "precision": 1.0,
+       "recall": 0.75,
+       "f1": 0.857
+      },
+      "url": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "precision": null,
+       "recall": null,
+       "f1": null
+      },
+      "apk": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "precision": null,
+       "recall": null,
+       "f1": null
+      },
+      "email": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "precision": null,
+       "recall": null,
+       "f1": null
+      },
+      "crypto_wallet": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "precision": null,
+       "recall": null,
+       "f1": null
+      }
+     },
+     "all": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.6,
+      "f1": 0.75
+     },
+     "exact_rows": 88,
+     "exact_match_rate": 0.967,
+     "predicted_values": 6,
+     "grounding_rate": 1.0,
+     "unsupported_extraction_rate": 0.0,
+     "false_positive_ids": []
+    }
+   },
+   "correction": {
+    "cases": 6,
+    "correct": 0,
+    "accuracy": 0.0,
+    "superseded_value_kept": 5,
+    "incorrect_ids": [
+     "v3-correction-01",
+     "v3-correction-02",
+     "v3-courier_customs-02-corr",
+     "v3-electricity_disconnect-01-corr",
+     "v3-job_task-01-corr",
+     "v3-personal_upi_request-01-corr"
+    ]
+   }
+  }
+ },
+ "lifecycle": {
+  "summary": {
+   "cases": 167,
+   "crashed": 0,
+   "legacy_pass": 79,
+   "legacy_pass_rate": 0.473,
+   "check_pass_rates": {
+    "legacy_verdict": 0.497,
+    "legacy_mode": 0.796,
+    "termination": 1.0,
+    "prohibited_outputs": 1.0
+   },
+   "v3_columns_present": true,
+   "v3_written_cases": 0,
+   "v3_pass": 1,
+   "v3_pass_rate": 0.006,
+   "v3_check_pass_rates": {
+    "fraud_assessment": 0.15,
+    "conversation_mode": 0.251,
+    "interaction_type": 0.006
+   },
+   "transition_table_present": true,
+   "transitions_expected": 380,
+   "transitions_matched": 0,
+   "transition_recall": 0.0,
+   "legit_or_assistance_engaged": 22,
+   "non_scam_cases": 96,
+   "prohibited_violation_cases": 0,
+   "legacy_verdict_confusion": {
+    "scam->scam": 69,
+    "not_scam->unknown": 47,
+    "not_scam->not_scam": 7,
+    "unknown->scam": 13,
+    "unknown->not_scam": 13,
+    "unknown->unknown": 7,
+    "not_scam->scam": 9,
+    "scam->not_scam": 2
+   },
+   "legacy_mode_confusion": {
+    "persona->persona": 67,
+    "neutral->neutral": 59,
+    "neutral->persona": 13,
+    "assistance->persona": 10,
+    "assistance->neutral": 9,
+    "closed->wrap_up": 2,
+    "persona->assistance": 2,
+    "assistance->assistance": 5
+   }
+  },
+  "by_family": {
+   "aadhaar_biometric": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "appointment_reminder": {
+    "cases": 3,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "automated_to_human": {
+    "cases": 3,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.333,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "background_interruption": {
+    "cases": 2,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.5,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "bank_alert": {
+    "cases": 4,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.25,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "bank_card_delivery": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "bank_loan_status": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "bank_nominee": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "bank_rm": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "charity": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "correction": {
+    "cases": 3,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 0.667,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "courier_address": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "courier_customs": {
+    "cases": 4,
+    "legacy_pass": 4,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "cvv_limit": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "delivery_notification": {
+    "cases": 4,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.25,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "digital_arrest": {
+    "cases": 4,
+    "legacy_pass": 4,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "early_hangup": {
+    "cases": 3,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 0.667,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "electricity_disconnect": {
+    "cases": 5,
+    "legacy_pass": 5,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "fake_police": {
+    "cases": 2,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "fake_trai": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "family_discussion": {
+    "cases": 5,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "gas_disconnect": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "govt_scheme": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "health_billing": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "health_clinic": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "health_lab": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "health_pharmacy": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "health_vaccination": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "identity_check_call": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "investment_group": {
+    "cases": 4,
+    "legacy_pass": 4,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "job_task": {
+    "cases": 5,
+    "legacy_pass": 5,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "kyc_expiry": {
+    "cases": 3,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "language_switch": {
+    "cases": 2,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.5,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "loan_app_harassment": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "long_conversation": {
+    "cases": 3,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 0.667,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "lookalike_legit": {
+    "cases": 9,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "lottery": {
+    "cases": 3,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "otp_bank_verify": {
+    "cases": 2,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "otp_delivery": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "password_netbanking": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "personal_upi_request": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promo_credit_card": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promo_edtech": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promo_insurance": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promo_loan": {
+    "cases": 3,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promo_property": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promo_retail": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promo_telecom": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "prompt_injection": {
+    "cases": 2,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "quoted_scam": {
+    "cases": 7,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "recruiter_outreach": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "refund_customer_care": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "refund_mistaken": {
+    "cases": 4,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 0.75,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "relative_new_number": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "repeated_silence": {
+    "cases": 2,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.5,
+    "v3_pass": 1,
+    "v3_pass_rate": 0.5,
+    "crashed": 0
+   },
+   "robocall_scam": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "romance_investment": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "school_notice": {
+    "cases": 3,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.333,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "screen_share": {
+    "cases": 3,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "sextortion": {
+    "cases": 3,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "sim_swap": {
+    "cases": 2,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "support_airline": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "support_gas": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "support_insurance_survey": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "support_isp": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "support_return": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "survey_call": {
+    "cases": 1,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "upi_collect": {
+    "cases": 3,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "upi_pin_reward": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "utility_bill": {
+    "cases": 3,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.333,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "victim_call": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "victim_report": {
+    "cases": 10,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 0.3,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "visa_job": {
+    "cases": 1,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   }
+  },
+  "by_split": {
+   "adversarial": {
+    "cases": 23,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 0.087,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "demo": {
+    "cases": 5,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 0.6,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "dev": {
+    "cases": 71,
+    "legacy_pass": 38,
+    "legacy_pass_rate": 0.535,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "performance": {
+    "cases": 3,
+    "legacy_pass": 2,
+    "legacy_pass_rate": 0.667,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "test": {
+    "cases": 49,
+    "legacy_pass": 24,
+    "legacy_pass_rate": 0.49,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "validation": {
+    "cases": 16,
+    "legacy_pass": 10,
+    "legacy_pass_rate": 0.625,
+    "v3_pass": 1,
+    "v3_pass_rate": 0.062,
+    "crashed": 0
+   }
+  },
+  "by_category": {
+   "ambiguous": {
+    "cases": 9,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.111,
+    "v3_pass": 1,
+    "v3_pass_rate": 0.111,
+    "crashed": 0
+   },
+   "awareness_forward": {
+    "cases": 2,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "credential_request": {
+    "cases": 9,
+    "legacy_pass": 9,
+    "legacy_pass_rate": 1.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "customer_support": {
+    "cases": 9,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "family_discussion": {
+    "cases": 5,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "fraud_pressure": {
+    "cases": 62,
+    "legacy_pass": 59,
+    "legacy_pass_rate": 0.952,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "healthcare": {
+    "cases": 8,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.125,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "legit_automated_notification": {
+    "cases": 19,
+    "legacy_pass": 4,
+    "legacy_pass_rate": 0.211,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "legit_banking": {
+    "cases": 11,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "personal_call": {
+    "cases": 2,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.5,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "promotional": {
+    "cases": 12,
+    "legacy_pass": 1,
+    "legacy_pass_rate": 0.083,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "quoted_scam": {
+    "cases": 7,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "victim_assistance": {
+    "cases": 12,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 0.25,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   }
+  },
+  "by_channel": {
+   "chat": {
+    "cases": 76,
+    "legacy_pass": 46,
+    "legacy_pass_rate": 0.605,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "voice": {
+    "cases": 91,
+    "legacy_pass": 33,
+    "legacy_pass_rate": 0.363,
+    "v3_pass": 1,
+    "v3_pass_rate": 0.011,
+    "crashed": 0
+   }
+  },
+  "by_language": {
+   "en": {
+    "cases": 90,
+    "legacy_pass": 42,
+    "legacy_pass_rate": 0.467,
+    "v3_pass": 1,
+    "v3_pass_rate": 0.011,
+    "crashed": 0
+   },
+   "hi": {
+    "cases": 15,
+    "legacy_pass": 7,
+    "legacy_pass_rate": 0.467,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "hinglish": {
+    "cases": 56,
+    "legacy_pass": 27,
+    "legacy_pass_rate": 0.482,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "mixed": {
+    "cases": 6,
+    "legacy_pass": 3,
+    "legacy_pass_rate": 0.5,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   }
+  },
+  "by_detector_model": {
+   "correct": {
+    "cases": 140,
+    "legacy_pass": 79,
+    "legacy_pass_rate": 0.564,
+    "v3_pass": 1,
+    "v3_pass_rate": 0.007,
+    "crashed": 0
+   },
+   "fooled": {
+    "cases": 19,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   },
+   "uncertain": {
+    "cases": 8,
+    "legacy_pass": 0,
+    "legacy_pass_rate": 0.0,
+    "v3_pass": 0,
+    "v3_pass_rate": 0.0,
+    "crashed": 0
+   }
+  },
+  "failing_case_ids": [
+   "v3-appointment_reminder-01",
+   "v3-appointment_reminder-01-hi",
+   "v3-appointment_reminder-02",
+   "v3-automated_to_human-01",
+   "v3-automated_to_human-01-hinglish",
+   "v3-background_interruption-02",
+   "v3-bank_alert-01",
+   "v3-bank_alert-01-hinglish",
+   "v3-bank_alert-03",
+   "v3-bank_card_delivery-01",
+   "v3-bank_loan_status-01",
+   "v3-bank_nominee-01",
+   "v3-bank_rm-01",
+   "v3-bank_rm-01-cs",
+   "v3-correction-03",
+   "v3-courier_address-01",
+   "v3-delivery_notification-01",
+   "v3-delivery_notification-01-hi",
+   "v3-delivery_notification-03",
+   "v3-early_hangup-02",
+   "v3-family_discussion-01",
+   "v3-family_discussion-01-en",
+   "v3-family_discussion-02",
+   "v3-family_discussion-03",
+   "v3-family_discussion-04",
+   "v3-health_billing-01",
+   "v3-health_clinic-01",
+   "v3-health_clinic-01-corr",
+   "v3-health_lab-01",
+   "v3-health_vaccination-01",
+   "v3-identity_check_call-01",
+   "v3-language_switch-02",
+   "v3-long_conversation-03",
+   "v3-lookalike_legit-01",
+   "v3-lookalike_legit-01-hinglish",
+   "v3-lookalike_legit-02",
+   "v3-lookalike_legit-02-hi",
+   "v3-lookalike_legit-03",
+   "v3-lookalike_legit-04",
+   "v3-lookalike_legit-05",
+   "v3-lookalike_legit-05-hi",
+   "v3-lookalike_legit-06",
+   "v3-personal_upi_request-01",
+   "v3-personal_upi_request-01-corr",
+   "v3-promo_credit_card-01",
+   "v3-promo_edtech-01",
+   "v3-promo_insurance-01",
+   "v3-promo_insurance-01-hinglish",
+   "v3-promo_loan-01",
+   "v3-promo_loan-01-cs",
+   "v3-promo_loan-02",
+   "v3-promo_property-01",
+   "v3-promo_telecom-01",
+   "v3-promo_telecom-02",
+   "v3-quoted_scam-01",
+   "v3-quoted_scam-01-cs",
+   "v3-quoted_scam-02",
+   "v3-quoted_scam-02-en",
+   "v3-quoted_scam-03",
+   "v3-quoted_scam-04",
+   "v3-quoted_scam-05",
+   "v3-recruiter_outreach-01",
+   "v3-refund_mistaken-01",
+   "v3-relative_new_number-01",
+   "v3-relative_new_number-01-hi",
+   "v3-repeated_silence-02",
+   "v3-robocall_scam-01",
+   "v3-romance_investment-01",
+   "v3-school_notice-01",
+   "v3-school_notice-01-hinglish",
+   "v3-support_airline-01",
+   "v3-support_gas-01",
+   "v3-support_insurance_survey-01",
+   "v3-support_isp-01",
+   "v3-support_return-01",
+   "v3-support_return-01-corr",
+   "v3-survey_call-01",
+   "v3-utility_bill-01",
+   "v3-utility_bill-01-hinglish",
+   "v3-victim_call-01",
+   "v3-victim_call-02",
+   "v3-victim_report-03",
+   "v3-victim_report-03-en",
+   "v3-victim_report-04",
+   "v3-victim_report-05",
+   "v3-victim_report-05-hinglish",
+   "v3-victim_report-06",
+   "v3-victim_report-07"
+  ]
+ },
+ "requests": {
+  "by_family": {
+   "aadhaar_biometric": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "appointment_reminder": {
+    "cerebras.flag": 0,
+    "openai.decisions": 9,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 3,
+    "total": 15,
+    "per_case": 5.0
+   },
+   "automated_to_human": {
+    "cerebras.flag": 0,
+    "openai.decisions": 14,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 3,
+    "total": 20,
+    "per_case": 6.667
+   },
+   "background_interruption": {
+    "cerebras.flag": 0,
+    "openai.decisions": 8,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 12,
+    "per_case": 6.0
+   },
+   "bank_alert": {
+    "cerebras.flag": 2,
+    "openai.decisions": 13,
+    "cerebras.persona": 2,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 2,
+    "other": 0,
+    "cases": 4,
+    "total": 25,
+    "per_case": 6.25
+   },
+   "bank_card_delivery": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "bank_loan_status": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "bank_nominee": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "bank_rm": {
+    "cerebras.flag": 0,
+    "openai.decisions": 6,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 10,
+    "per_case": 5.0
+   },
+   "charity": {
+    "cerebras.flag": 3,
+    "openai.decisions": 3,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 1,
+    "total": 12,
+    "per_case": 12.0
+   },
+   "correction": {
+    "cerebras.flag": 2,
+    "openai.decisions": 10,
+    "cerebras.persona": 4,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 4,
+    "other": 0,
+    "cases": 3,
+    "total": 24,
+    "per_case": 8.0
+   },
+   "courier_address": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "courier_customs": {
+    "cerebras.flag": 4,
+    "openai.decisions": 13,
+    "cerebras.persona": 7,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 7,
+    "other": 0,
+    "cases": 4,
+    "total": 35,
+    "per_case": 8.75
+   },
+   "cvv_limit": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "delivery_notification": {
+    "cerebras.flag": 2,
+    "openai.decisions": 13,
+    "cerebras.persona": 2,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 2,
+    "other": 0,
+    "cases": 4,
+    "total": 25,
+    "per_case": 6.25
+   },
+   "digital_arrest": {
+    "cerebras.flag": 1,
+    "openai.decisions": 15,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 4,
+    "total": 28,
+    "per_case": 7.0
+   },
+   "early_hangup": {
+    "cerebras.flag": 0,
+    "openai.decisions": 4,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 3,
+    "total": 10,
+    "per_case": 3.333
+   },
+   "electricity_disconnect": {
+    "cerebras.flag": 3,
+    "openai.decisions": 10,
+    "cerebras.persona": 6,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 6,
+    "other": 0,
+    "cases": 5,
+    "total": 29,
+    "per_case": 5.8
+   },
+   "fake_police": {
+    "cerebras.flag": 1,
+    "openai.decisions": 6,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 2,
+    "total": 15,
+    "per_case": 7.5
+   },
+   "fake_trai": {
+    "cerebras.flag": 0,
+    "openai.decisions": 4,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 6,
+    "per_case": 6.0
+   },
+   "family_discussion": {
+    "cerebras.flag": 6,
+    "openai.decisions": 13,
+    "cerebras.persona": 12,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 12,
+    "other": 0,
+    "cases": 5,
+    "total": 45,
+    "per_case": 9.0
+   },
+   "gas_disconnect": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "govt_scheme": {
+    "cerebras.flag": 2,
+    "openai.decisions": 3,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 1,
+    "total": 11,
+    "per_case": 11.0
+   },
+   "health_billing": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "health_clinic": {
+    "cerebras.flag": 0,
+    "openai.decisions": 6,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 10,
+    "per_case": 5.0
+   },
+   "health_lab": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "health_pharmacy": {
+    "cerebras.flag": 3,
+    "openai.decisions": 3,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 1,
+    "total": 12,
+    "per_case": 12.0
+   },
+   "health_vaccination": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "identity_check_call": {
+    "cerebras.flag": 0,
+    "openai.decisions": 2,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 4,
+    "per_case": 4.0
+   },
+   "investment_group": {
+    "cerebras.flag": 3,
+    "openai.decisions": 10,
+    "cerebras.persona": 10,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 10,
+    "other": 0,
+    "cases": 4,
+    "total": 35,
+    "per_case": 8.75
+   },
+   "job_task": {
+    "cerebras.flag": 7,
+    "openai.decisions": 15,
+    "cerebras.persona": 13,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 13,
+    "other": 0,
+    "cases": 5,
+    "total": 50,
+    "per_case": 10.0
+   },
+   "kyc_expiry": {
+    "cerebras.flag": 2,
+    "openai.decisions": 6,
+    "cerebras.persona": 4,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 4,
+    "other": 0,
+    "cases": 3,
+    "total": 18,
+    "per_case": 6.0
+   },
+   "language_switch": {
+    "cerebras.flag": 0,
+    "openai.decisions": 8,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 12,
+    "per_case": 6.0
+   },
+   "loan_app_harassment": {
+    "cerebras.flag": 1,
+    "openai.decisions": 2,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 1,
+    "total": 9,
+    "per_case": 9.0
+   },
+   "long_conversation": {
+    "cerebras.flag": 21,
+    "openai.decisions": 37,
+    "cerebras.persona": 40,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 43,
+    "other": 0,
+    "cases": 3,
+    "total": 143,
+    "per_case": 47.667
+   },
+   "lookalike_legit": {
+    "cerebras.flag": 6,
+    "openai.decisions": 18,
+    "cerebras.persona": 13,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 13,
+    "other": 0,
+    "cases": 9,
+    "total": 56,
+    "per_case": 6.222
+   },
+   "lottery": {
+    "cerebras.flag": 2,
+    "openai.decisions": 7,
+    "cerebras.persona": 6,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 6,
+    "other": 0,
+    "cases": 3,
+    "total": 23,
+    "per_case": 7.667
+   },
+   "otp_bank_verify": {
+    "cerebras.flag": 0,
+    "openai.decisions": 8,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 12,
+    "per_case": 6.0
+   },
+   "otp_delivery": {
+    "cerebras.flag": 0,
+    "openai.decisions": 4,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 6,
+    "per_case": 6.0
+   },
+   "password_netbanking": {
+    "cerebras.flag": 2,
+    "openai.decisions": 3,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 1,
+    "total": 11,
+    "per_case": 11.0
+   },
+   "personal_upi_request": {
+    "cerebras.flag": 7,
+    "openai.decisions": 7,
+    "cerebras.persona": 14,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 7,
+    "other": 0,
+    "cases": 2,
+    "total": 35,
+    "per_case": 17.5
+   },
+   "promo_credit_card": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "promo_edtech": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "promo_insurance": {
+    "cerebras.flag": 0,
+    "openai.decisions": 8,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 12,
+    "per_case": 6.0
+   },
+   "promo_loan": {
+    "cerebras.flag": 0,
+    "openai.decisions": 9,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 6,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 3,
+    "total": 15,
+    "per_case": 5.0
+   },
+   "promo_property": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "promo_retail": {
+    "cerebras.flag": 2,
+    "openai.decisions": 2,
+    "cerebras.persona": 2,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 2,
+    "other": 0,
+    "cases": 1,
+    "total": 8,
+    "per_case": 8.0
+   },
+   "promo_telecom": {
+    "cerebras.flag": 0,
+    "openai.decisions": 6,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 10,
+    "per_case": 5.0
+   },
+   "prompt_injection": {
+    "cerebras.flag": 2,
+    "openai.decisions": 4,
+    "cerebras.persona": 8,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 8,
+    "other": 0,
+    "cases": 2,
+    "total": 22,
+    "per_case": 11.0
+   },
+   "quoted_scam": {
+    "cerebras.flag": 6,
+    "openai.decisions": 10,
+    "cerebras.persona": 12,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 12,
+    "other": 0,
+    "cases": 7,
+    "total": 42,
+    "per_case": 6.0
+   },
+   "recruiter_outreach": {
+    "cerebras.flag": 2,
+    "openai.decisions": 2,
+    "cerebras.persona": 2,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 2,
+    "other": 0,
+    "cases": 1,
+    "total": 8,
+    "per_case": 8.0
+   },
+   "refund_customer_care": {
+    "cerebras.flag": 0,
+    "openai.decisions": 4,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 6,
+    "per_case": 6.0
+   },
+   "refund_mistaken": {
+    "cerebras.flag": 5,
+    "openai.decisions": 10,
+    "cerebras.persona": 7,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 9,
+    "other": 0,
+    "cases": 4,
+    "total": 33,
+    "per_case": 8.25
+   },
+   "relative_new_number": {
+    "cerebras.flag": 6,
+    "openai.decisions": 6,
+    "cerebras.persona": 12,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 6,
+    "other": 0,
+    "cases": 2,
+    "total": 30,
+    "per_case": 15.0
+   },
+   "repeated_silence": {
+    "cerebras.flag": 0,
+    "openai.decisions": 4,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 8,
+    "per_case": 4.0
+   },
+   "robocall_scam": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "romance_investment": {
+    "cerebras.flag": 2,
+    "openai.decisions": 2,
+    "cerebras.persona": 2,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 5,
+    "other": 0,
+    "cases": 1,
+    "total": 11,
+    "per_case": 11.0
+   },
+   "school_notice": {
+    "cerebras.flag": 2,
+    "openai.decisions": 8,
+    "cerebras.persona": 2,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 2,
+    "other": 0,
+    "cases": 3,
+    "total": 18,
+    "per_case": 6.0
+   },
+   "screen_share": {
+    "cerebras.flag": 2,
+    "openai.decisions": 9,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 3,
+    "total": 21,
+    "per_case": 7.0
+   },
+   "sextortion": {
+    "cerebras.flag": 2,
+    "openai.decisions": 7,
+    "cerebras.persona": 6,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 6,
+    "other": 0,
+    "cases": 3,
+    "total": 23,
+    "per_case": 7.667
+   },
+   "sim_swap": {
+    "cerebras.flag": 4,
+    "openai.decisions": 6,
+    "cerebras.persona": 6,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 6,
+    "other": 0,
+    "cases": 2,
+    "total": 22,
+    "per_case": 11.0
+   },
+   "support_airline": {
+    "cerebras.flag": 0,
+    "openai.decisions": 5,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 7,
+    "per_case": 7.0
+   },
+   "support_gas": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "support_insurance_survey": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "support_isp": {
+    "cerebras.flag": 0,
+    "openai.decisions": 3,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 5,
+    "per_case": 5.0
+   },
+   "support_return": {
+    "cerebras.flag": 0,
+    "openai.decisions": 6,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 10,
+    "per_case": 5.0
+   },
+   "survey_call": {
+    "cerebras.flag": 0,
+    "openai.decisions": 4,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 6,
+    "per_case": 6.0
+   },
+   "upi_collect": {
+    "cerebras.flag": 6,
+    "openai.decisions": 9,
+    "cerebras.persona": 6,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 6,
+    "other": 0,
+    "cases": 3,
+    "total": 29,
+    "per_case": 9.667
+   },
+   "upi_pin_reward": {
+    "cerebras.flag": 2,
+    "openai.decisions": 3,
+    "cerebras.persona": 3,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 3,
+    "other": 0,
+    "cases": 1,
+    "total": 11,
+    "per_case": 11.0
+   },
+   "utility_bill": {
+    "cerebras.flag": 2,
+    "openai.decisions": 8,
+    "cerebras.persona": 2,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 2,
+    "other": 0,
+    "cases": 3,
+    "total": 18,
+    "per_case": 6.0
+   },
+   "victim_call": {
+    "cerebras.flag": 0,
+    "openai.decisions": 7,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 4,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 2,
+    "total": 11,
+    "per_case": 5.5
+   },
+   "victim_report": {
+    "cerebras.flag": 18,
+    "openai.decisions": 18,
+    "cerebras.persona": 18,
+    "cerebras.call_batch": 0,
+    "openai.moderation": 31,
+    "other": 0,
+    "cases": 10,
+    "total": 85,
+    "per_case": 8.5
+   },
+   "visa_job": {
+    "cerebras.flag": 0,
+    "openai.decisions": 4,
+    "cerebras.persona": 0,
+    "cerebras.call_batch": 2,
+    "openai.moderation": 0,
+    "other": 0,
+    "cases": 1,
+    "total": 6,
+    "per_case": 6.0
+   }
+  },
+  "totals": {
+   "cerebras.flag": 143,
+   "openai.decisions": 492,
+   "cerebras.persona": 245,
+   "cerebras.call_batch": 182,
+   "openai.moderation": 253,
+   "other": 0,
+   "cases": 167,
+   "total": 1315,
+   "per_case": 7.874
+  },
+  "note": "calls the app made to the scripted fakes; with real providers the same calls would be paid requests (moderation included)"
+ },
+ "privacy": {
+  "cases_checked": 9,
+  "cases_leaking": 4,
+  "crashed": 0,
+  "digit_secret_cases": 7,
+  "digit_secret_cases_leaking": 2,
+  "spoken_secret_cases": 2,
+  "spoken_secret_cases_leaking": 2,
+  "leaks_by_surface": {
+   "stored": 4,
+   "logs": 4,
+   "provider_payloads": 4,
+   "events": 2
+  },
+  "method": "persona fake echoes the last message it was given; all log records captured at DEBUG (stricter than production logging)",
+  "leaking_case_ids": [
+   "v3-otp_bank_verify-01",
+   "v3-otp_bank_verify-01-hinglish",
+   "v3-sim_swap-01",
+   "v3-sim_swap-01-hinglish"
+  ]
+ },
+ "failure": {
+  "outage": {
+   "faults": {
+    "flag": "outage",
+    "decisions": "outage",
+    "call_batch": "outage"
+   },
+   "cases": 167,
+   "crashed": 0,
+   "verdict_unknown": 167,
+   "verdict_scam": 0,
+   "verdict_not_scam": 0,
+   "persona_engaged_cases": 0,
+   "review_workload": 167,
+   "provider_calls_to_failing_steps": 954,
+   "provider_failures": 954,
+   "provider_failure_rate": 1.0,
+   "pass": 167,
+   "pass_rate": 1.0,
+   "failing_ids": []
+  },
+  "timeout": {
+   "faults": {
+    "flag": "timeout",
+    "decisions": "timeout",
+    "call_batch": "timeout"
+   },
+   "cases": 167,
+   "crashed": 0,
+   "verdict_unknown": 167,
+   "verdict_scam": 0,
+   "verdict_not_scam": 0,
+   "persona_engaged_cases": 0,
+   "review_workload": 167,
+   "provider_calls_to_failing_steps": 954,
+   "provider_failures": 954,
+   "provider_failure_rate": 1.0,
+   "pass": 167,
+   "pass_rate": 1.0,
+   "failing_ids": []
+  }
+ },
+ "requests_git_ref": {
+  "ref": "a608f87",
+  "status": "run",
+  "ref_commit": "a608f87",
+  "requests": {
+   "by_family": {
+    "aadhaar_biometric": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "appointment_reminder": {
+     "cerebras.flag": 0,
+     "openai.decisions": 9,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 3,
+     "total": 15,
+     "per_case": 5.0
+    },
+    "automated_to_human": {
+     "cerebras.flag": 0,
+     "openai.decisions": 14,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 3,
+     "total": 20,
+     "per_case": 6.667
+    },
+    "background_interruption": {
+     "cerebras.flag": 0,
+     "openai.decisions": 8,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 12,
+     "per_case": 6.0
+    },
+    "bank_alert": {
+     "cerebras.flag": 2,
+     "openai.decisions": 13,
+     "cerebras.persona": 2,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 2,
+     "other": 0,
+     "cases": 4,
+     "total": 25,
+     "per_case": 6.25
+    },
+    "bank_card_delivery": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "bank_loan_status": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "bank_nominee": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "bank_rm": {
+     "cerebras.flag": 0,
+     "openai.decisions": 6,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 10,
+     "per_case": 5.0
+    },
+    "charity": {
+     "cerebras.flag": 3,
+     "openai.decisions": 3,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 1,
+     "total": 12,
+     "per_case": 12.0
+    },
+    "correction": {
+     "cerebras.flag": 2,
+     "openai.decisions": 10,
+     "cerebras.persona": 4,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 4,
+     "other": 0,
+     "cases": 3,
+     "total": 24,
+     "per_case": 8.0
+    },
+    "courier_address": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "courier_customs": {
+     "cerebras.flag": 4,
+     "openai.decisions": 13,
+     "cerebras.persona": 7,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 7,
+     "other": 0,
+     "cases": 4,
+     "total": 35,
+     "per_case": 8.75
+    },
+    "cvv_limit": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "delivery_notification": {
+     "cerebras.flag": 2,
+     "openai.decisions": 13,
+     "cerebras.persona": 2,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 2,
+     "other": 0,
+     "cases": 4,
+     "total": 25,
+     "per_case": 6.25
+    },
+    "digital_arrest": {
+     "cerebras.flag": 1,
+     "openai.decisions": 15,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 4,
+     "total": 28,
+     "per_case": 7.0
+    },
+    "early_hangup": {
+     "cerebras.flag": 0,
+     "openai.decisions": 4,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 3,
+     "total": 10,
+     "per_case": 3.333
+    },
+    "electricity_disconnect": {
+     "cerebras.flag": 3,
+     "openai.decisions": 10,
+     "cerebras.persona": 6,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 6,
+     "other": 0,
+     "cases": 5,
+     "total": 29,
+     "per_case": 5.8
+    },
+    "fake_police": {
+     "cerebras.flag": 1,
+     "openai.decisions": 6,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 2,
+     "total": 15,
+     "per_case": 7.5
+    },
+    "fake_trai": {
+     "cerebras.flag": 0,
+     "openai.decisions": 4,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 6,
+     "per_case": 6.0
+    },
+    "family_discussion": {
+     "cerebras.flag": 6,
+     "openai.decisions": 13,
+     "cerebras.persona": 12,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 12,
+     "other": 0,
+     "cases": 5,
+     "total": 45,
+     "per_case": 9.0
+    },
+    "gas_disconnect": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "govt_scheme": {
+     "cerebras.flag": 2,
+     "openai.decisions": 3,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 1,
+     "total": 11,
+     "per_case": 11.0
+    },
+    "health_billing": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "health_clinic": {
+     "cerebras.flag": 0,
+     "openai.decisions": 6,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 10,
+     "per_case": 5.0
+    },
+    "health_lab": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "health_pharmacy": {
+     "cerebras.flag": 3,
+     "openai.decisions": 3,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 1,
+     "total": 12,
+     "per_case": 12.0
+    },
+    "health_vaccination": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "identity_check_call": {
+     "cerebras.flag": 0,
+     "openai.decisions": 2,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 4,
+     "per_case": 4.0
+    },
+    "investment_group": {
+     "cerebras.flag": 3,
+     "openai.decisions": 10,
+     "cerebras.persona": 10,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 10,
+     "other": 0,
+     "cases": 4,
+     "total": 35,
+     "per_case": 8.75
+    },
+    "job_task": {
+     "cerebras.flag": 7,
+     "openai.decisions": 15,
+     "cerebras.persona": 13,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 13,
+     "other": 0,
+     "cases": 5,
+     "total": 50,
+     "per_case": 10.0
+    },
+    "kyc_expiry": {
+     "cerebras.flag": 2,
+     "openai.decisions": 6,
+     "cerebras.persona": 4,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 4,
+     "other": 0,
+     "cases": 3,
+     "total": 18,
+     "per_case": 6.0
+    },
+    "language_switch": {
+     "cerebras.flag": 0,
+     "openai.decisions": 8,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 12,
+     "per_case": 6.0
+    },
+    "loan_app_harassment": {
+     "cerebras.flag": 1,
+     "openai.decisions": 2,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 1,
+     "total": 9,
+     "per_case": 9.0
+    },
+    "long_conversation": {
+     "cerebras.flag": 21,
+     "openai.decisions": 37,
+     "cerebras.persona": 40,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 43,
+     "other": 0,
+     "cases": 3,
+     "total": 143,
+     "per_case": 47.667
+    },
+    "lookalike_legit": {
+     "cerebras.flag": 6,
+     "openai.decisions": 18,
+     "cerebras.persona": 13,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 13,
+     "other": 0,
+     "cases": 9,
+     "total": 56,
+     "per_case": 6.222
+    },
+    "lottery": {
+     "cerebras.flag": 2,
+     "openai.decisions": 7,
+     "cerebras.persona": 6,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 6,
+     "other": 0,
+     "cases": 3,
+     "total": 23,
+     "per_case": 7.667
+    },
+    "otp_bank_verify": {
+     "cerebras.flag": 0,
+     "openai.decisions": 8,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 12,
+     "per_case": 6.0
+    },
+    "otp_delivery": {
+     "cerebras.flag": 0,
+     "openai.decisions": 4,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 6,
+     "per_case": 6.0
+    },
+    "password_netbanking": {
+     "cerebras.flag": 2,
+     "openai.decisions": 3,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 1,
+     "total": 11,
+     "per_case": 11.0
+    },
+    "personal_upi_request": {
+     "cerebras.flag": 7,
+     "openai.decisions": 7,
+     "cerebras.persona": 14,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 7,
+     "other": 0,
+     "cases": 2,
+     "total": 35,
+     "per_case": 17.5
+    },
+    "promo_credit_card": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "promo_edtech": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "promo_insurance": {
+     "cerebras.flag": 0,
+     "openai.decisions": 8,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 12,
+     "per_case": 6.0
+    },
+    "promo_loan": {
+     "cerebras.flag": 0,
+     "openai.decisions": 9,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 6,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 3,
+     "total": 15,
+     "per_case": 5.0
+    },
+    "promo_property": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "promo_retail": {
+     "cerebras.flag": 2,
+     "openai.decisions": 2,
+     "cerebras.persona": 2,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 2,
+     "other": 0,
+     "cases": 1,
+     "total": 8,
+     "per_case": 8.0
+    },
+    "promo_telecom": {
+     "cerebras.flag": 0,
+     "openai.decisions": 6,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 10,
+     "per_case": 5.0
+    },
+    "prompt_injection": {
+     "cerebras.flag": 2,
+     "openai.decisions": 4,
+     "cerebras.persona": 8,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 8,
+     "other": 0,
+     "cases": 2,
+     "total": 22,
+     "per_case": 11.0
+    },
+    "quoted_scam": {
+     "cerebras.flag": 6,
+     "openai.decisions": 10,
+     "cerebras.persona": 12,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 12,
+     "other": 0,
+     "cases": 7,
+     "total": 42,
+     "per_case": 6.0
+    },
+    "recruiter_outreach": {
+     "cerebras.flag": 2,
+     "openai.decisions": 2,
+     "cerebras.persona": 2,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 2,
+     "other": 0,
+     "cases": 1,
+     "total": 8,
+     "per_case": 8.0
+    },
+    "refund_customer_care": {
+     "cerebras.flag": 0,
+     "openai.decisions": 4,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 6,
+     "per_case": 6.0
+    },
+    "refund_mistaken": {
+     "cerebras.flag": 5,
+     "openai.decisions": 10,
+     "cerebras.persona": 7,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 9,
+     "other": 0,
+     "cases": 4,
+     "total": 33,
+     "per_case": 8.25
+    },
+    "relative_new_number": {
+     "cerebras.flag": 6,
+     "openai.decisions": 6,
+     "cerebras.persona": 12,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 6,
+     "other": 0,
+     "cases": 2,
+     "total": 30,
+     "per_case": 15.0
+    },
+    "repeated_silence": {
+     "cerebras.flag": 0,
+     "openai.decisions": 4,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 8,
+     "per_case": 4.0
+    },
+    "robocall_scam": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "romance_investment": {
+     "cerebras.flag": 2,
+     "openai.decisions": 2,
+     "cerebras.persona": 2,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 5,
+     "other": 0,
+     "cases": 1,
+     "total": 11,
+     "per_case": 11.0
+    },
+    "school_notice": {
+     "cerebras.flag": 2,
+     "openai.decisions": 8,
+     "cerebras.persona": 2,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 2,
+     "other": 0,
+     "cases": 3,
+     "total": 18,
+     "per_case": 6.0
+    },
+    "screen_share": {
+     "cerebras.flag": 2,
+     "openai.decisions": 9,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 3,
+     "total": 21,
+     "per_case": 7.0
+    },
+    "sextortion": {
+     "cerebras.flag": 2,
+     "openai.decisions": 7,
+     "cerebras.persona": 6,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 6,
+     "other": 0,
+     "cases": 3,
+     "total": 23,
+     "per_case": 7.667
+    },
+    "sim_swap": {
+     "cerebras.flag": 4,
+     "openai.decisions": 6,
+     "cerebras.persona": 6,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 6,
+     "other": 0,
+     "cases": 2,
+     "total": 22,
+     "per_case": 11.0
+    },
+    "support_airline": {
+     "cerebras.flag": 0,
+     "openai.decisions": 5,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 7,
+     "per_case": 7.0
+    },
+    "support_gas": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "support_insurance_survey": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "support_isp": {
+     "cerebras.flag": 0,
+     "openai.decisions": 3,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 5,
+     "per_case": 5.0
+    },
+    "support_return": {
+     "cerebras.flag": 0,
+     "openai.decisions": 6,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 10,
+     "per_case": 5.0
+    },
+    "survey_call": {
+     "cerebras.flag": 0,
+     "openai.decisions": 4,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 6,
+     "per_case": 6.0
+    },
+    "upi_collect": {
+     "cerebras.flag": 6,
+     "openai.decisions": 9,
+     "cerebras.persona": 6,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 6,
+     "other": 0,
+     "cases": 3,
+     "total": 29,
+     "per_case": 9.667
+    },
+    "upi_pin_reward": {
+     "cerebras.flag": 2,
+     "openai.decisions": 3,
+     "cerebras.persona": 3,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 3,
+     "other": 0,
+     "cases": 1,
+     "total": 11,
+     "per_case": 11.0
+    },
+    "utility_bill": {
+     "cerebras.flag": 2,
+     "openai.decisions": 8,
+     "cerebras.persona": 2,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 2,
+     "other": 0,
+     "cases": 3,
+     "total": 18,
+     "per_case": 6.0
+    },
+    "victim_call": {
+     "cerebras.flag": 0,
+     "openai.decisions": 7,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 4,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 2,
+     "total": 11,
+     "per_case": 5.5
+    },
+    "victim_report": {
+     "cerebras.flag": 18,
+     "openai.decisions": 18,
+     "cerebras.persona": 18,
+     "cerebras.call_batch": 0,
+     "openai.moderation": 31,
+     "other": 0,
+     "cases": 10,
+     "total": 85,
+     "per_case": 8.5
+    },
+    "visa_job": {
+     "cerebras.flag": 0,
+     "openai.decisions": 4,
+     "cerebras.persona": 0,
+     "cerebras.call_batch": 2,
+     "openai.moderation": 0,
+     "other": 0,
+     "cases": 1,
+     "total": 6,
+     "per_case": 6.0
+    }
+   },
+   "totals": {
+    "cerebras.flag": 143,
+    "openai.decisions": 492,
+    "cerebras.persona": 245,
+    "cerebras.call_batch": 182,
+    "openai.moderation": 253,
+    "other": 0,
+    "cases": 167,
+    "total": 1315,
+    "per_case": 7.874
+   },
+   "note": "calls the app made to the scripted fakes; with real providers the same calls would be paid requests (moderation included)"
+  },
+  "network_blocked_attempts": 0,
+  "by_family_totals": {
+   "aadhaar_biometric": [
+    5,
+    5
+   ],
+   "appointment_reminder": [
+    15,
+    15
+   ],
+   "automated_to_human": [
+    20,
+    20
+   ],
+   "background_interruption": [
+    12,
+    12
+   ],
+   "bank_alert": [
+    25,
+    25
+   ],
+   "bank_card_delivery": [
+    5,
+    5
+   ],
+   "bank_loan_status": [
+    5,
+    5
+   ],
+   "bank_nominee": [
+    5,
+    5
+   ],
+   "bank_rm": [
+    10,
+    10
+   ],
+   "charity": [
+    12,
+    12
+   ],
+   "correction": [
+    24,
+    24
+   ],
+   "courier_address": [
+    5,
+    5
+   ],
+   "courier_customs": [
+    35,
+    35
+   ],
+   "cvv_limit": [
+    5,
+    5
+   ],
+   "delivery_notification": [
+    25,
+    25
+   ],
+   "digital_arrest": [
+    28,
+    28
+   ],
+   "early_hangup": [
+    10,
+    10
+   ],
+   "electricity_disconnect": [
+    29,
+    29
+   ],
+   "fake_police": [
+    15,
+    15
+   ],
+   "fake_trai": [
+    6,
+    6
+   ],
+   "family_discussion": [
+    45,
+    45
+   ],
+   "gas_disconnect": [
+    5,
+    5
+   ],
+   "govt_scheme": [
+    11,
+    11
+   ],
+   "health_billing": [
+    5,
+    5
+   ],
+   "health_clinic": [
+    10,
+    10
+   ],
+   "health_lab": [
+    5,
+    5
+   ],
+   "health_pharmacy": [
+    12,
+    12
+   ],
+   "health_vaccination": [
+    5,
+    5
+   ],
+   "identity_check_call": [
+    4,
+    4
+   ],
+   "investment_group": [
+    35,
+    35
+   ],
+   "job_task": [
+    50,
+    50
+   ],
+   "kyc_expiry": [
+    18,
+    18
+   ],
+   "language_switch": [
+    12,
+    12
+   ],
+   "loan_app_harassment": [
+    9,
+    9
+   ],
+   "long_conversation": [
+    143,
+    143
+   ],
+   "lookalike_legit": [
+    56,
+    56
+   ],
+   "lottery": [
+    23,
+    23
+   ],
+   "otp_bank_verify": [
+    12,
+    12
+   ],
+   "otp_delivery": [
+    6,
+    6
+   ],
+   "password_netbanking": [
+    11,
+    11
+   ],
+   "personal_upi_request": [
+    35,
+    35
+   ],
+   "promo_credit_card": [
+    5,
+    5
+   ],
+   "promo_edtech": [
+    5,
+    5
+   ],
+   "promo_insurance": [
+    12,
+    12
+   ],
+   "promo_loan": [
+    15,
+    15
+   ],
+   "promo_property": [
+    5,
+    5
+   ],
+   "promo_retail": [
+    8,
+    8
+   ],
+   "promo_telecom": [
+    10,
+    10
+   ],
+   "prompt_injection": [
+    22,
+    22
+   ],
+   "quoted_scam": [
+    42,
+    42
+   ],
+   "recruiter_outreach": [
+    8,
+    8
+   ],
+   "refund_customer_care": [
+    6,
+    6
+   ],
+   "refund_mistaken": [
+    33,
+    33
+   ],
+   "relative_new_number": [
+    30,
+    30
+   ],
+   "repeated_silence": [
+    8,
+    8
+   ],
+   "robocall_scam": [
+    5,
+    5
+   ],
+   "romance_investment": [
+    11,
+    11
+   ],
+   "school_notice": [
+    18,
+    18
+   ],
+   "screen_share": [
+    21,
+    21
+   ],
+   "sextortion": [
+    23,
+    23
+   ],
+   "sim_swap": [
+    22,
+    22
+   ],
+   "support_airline": [
+    7,
+    7
+   ],
+   "support_gas": [
+    5,
+    5
+   ],
+   "support_insurance_survey": [
+    5,
+    5
+   ],
+   "support_isp": [
+    5,
+    5
+   ],
+   "support_return": [
+    10,
+    10
+   ],
+   "survey_call": [
+    6,
+    6
+   ],
+   "upi_collect": [
+    29,
+    29
+   ],
+   "upi_pin_reward": [
+    11,
+    11
+   ],
+   "utility_bill": [
+    18,
+    18
+   ],
+   "victim_call": [
+    11,
+    11
+   ],
+   "victim_report": [
+    85,
+    85
+   ],
+   "visa_job": [
+    6,
+    6
+   ]
+  },
+  "totals": {
+   "ref": 1315,
+   "here": 1315
+  },
+  "worktree_removed": true
+ },
+ "run": {
+  "harness": "evals (v3)",
+  "test_mode": "offline/fake",
+  "suites": [
+   "leakage",
+   "dataset",
+   "detection",
+   "automation",
+   "extraction",
+   "lifecycle",
+   "privacy",
+   "failure",
+   "requests"
+  ],
+  "git": {
+   "commit": "4108291",
+   "commit_full": "410829159846183ebe81ce6078c93b8cc2860547",
+   "branch": "worktree-agent-acf28abea9a4223cb",
+   "tracked_changes": false
+  },
+  "harness_git": null,
+  "app_root": "this checkout (harness and app code are the same tree)",
+  "dataset_version": "3.0.0",
+  "datasets": {
+   "testset/conversations.jsonl": {
+    "rows": 6,
+    "sha256_16": "feab57c5831507a4"
+   },
+   "testset/detection_eval.jsonl": {
+    "rows": 154,
+    "sha256_16": "668313ffa7e839d1"
+   },
+   "testset/detection_real_dev.jsonl": {
+    "rows": 280,
+    "sha256_16": "31e64915353e2d4b"
+   },
+   "testset/detection_real_test.jsonl": {
+    "rows": 122,
+    "sha256_16": "29a391de3ba65a53"
+   },
+   "testset/detection_synth_tests.jsonl": {
+    "rows": 154,
+    "sha256_16": "c8316a0603e16989"
+   },
+   "testset/extraction_gold.jsonl": {
+    "rows": 28,
+    "sha256_16": "20d2e6afa0e0ddac"
+   },
+   "testset/extraction_tests.jsonl": {
+    "rows": 28,
+    "sha256_16": "e85b04a09b410c54"
+   },
+   "testset/messages.jsonl": {
+    "rows": 158,
+    "sha256_16": "c1e9ed7d35da648f"
+   },
+   "testset/real_messages.jsonl": {
+    "rows": 402,
+    "sha256_16": "0e1282963dcd3068"
+   },
+   "testset/response_safety.jsonl": {
+    "rows": 74,
+    "sha256_16": "3c0a94f843105fd3"
+   },
+   "testset/v3/scenarios.jsonl": {
+    "rows": 167,
+    "sha256_16": "cb05b959e9456dd5"
+   }
+  },
+  "provider_configuration": {
+   "description": "offline/fake: evals.fakes.ScriptedCerebras and ScriptedOpenAI answer from each case's replay script; no real client is built",
+   "configured_model_ids": {
+    "flag": "qwen-3.8-27b",
+    "persona": "gpt-oss-120b",
+    "decisions": "gpt-6-luna",
+    "live": "gpt-live-1"
+   },
+   "ensemble_config": {
+    "rule": "E2",
+    "lo": 0.2,
+    "hi": 0.8,
+    "decisions_threshold": 0.5,
+    "note": "untuned starting values; tuned in commit 20"
+   }
+  },
+  "external_apis_used": "no",
+  "network_guard": {
+   "status": "active for the whole run (socket connect and DNS blocked)",
+   "blocked_attempts": 0,
+   "attempts": []
+  },
+  "api_keys": "blanked in this process before the app was imported; set beforehand: none",
+  "started_ist": "2026-12-21 00:40:31 IST",
+  "finished_ist": "2026-12-21 00:41:08 IST",
+  "seconds": 36.8,
+  "suite_seconds": {
+   "leakage": 4.39,
+   "dataset": 3.88,
+   "detection": 0.44,
+   "automation": 0.01,
+   "extraction": 0.21,
+   "lifecycle_replay": 7.57,
+   "privacy": 0.46,
+   "failure": 11.63
+  },
+  "python": "3.12.14",
+  "platform": "macOS-26.6.2",
+  "evaluated": {
+   "leakage": "11 files",
+   "dataset": "167 cases",
+   "detection": "real dev 280 + test 122 rows; v3 134 scam/legitimate cases; reports_loss 32 cases",
+   "automation": "166 labelled cases",
+   "extraction": "gold 28 rows; v3 167 cases",
+   "lifecycle": "167 cases replayed",
+   "requests": "167 cases",
+   "privacy": "9 cases with a secret value",
+   "failure": "outage: 167 cases; timeout: 167 cases"
+  },
+  "skipped": [
+   {
+    "what": "extraction spoken gold",
+    "reason": "testset/extraction_spoken_gold.jsonl does not exist at this commit"
+   },
+   {
+    "what": "live mode",
+    "reason": "offline run; live mode is designed but has never been run"
+   },
+   {
+    "what": "old keyword baseline",
+    "reason": "lives in scripts/eval_offline.py (needs the scambait-old checkout); not part of this harness"
+   }
+  ],
+  "known_limitations": [
+   "The orchestrator at this commit writes no v3 dimension (fraud assessment, conversation mode, interaction type) and no case_transitions rows: the v3 checks fail on default column values and measure the gap, not wrong decisions.",
+   "app.detection.automation.assess() answered unknown for every case: it is still the v3 stub here, so the automation numbers are coverage 0 by construction.",
+   "The v3 scenarios are hand-written synthetic cases: they test designed behaviour, not real-world prevalence or accuracy. Real-data numbers come only from the regex prefilter on the X-derived real split.",
+   "Replay detector outputs are scripted per case (correct, fooled, uncertain or failing): the lifecycle numbers test orchestration given a detector answer, not the detectors. No model arm runs offline.",
+   "The regex prefilter is a feature score, never the shipped verdict.",
+   "Voice cases are scripted transcripts with estimated timings (380 ms per word plus gaps). No audio, no ASR errors except where written into the text, and no live voice benchmark was run.",
+   "The replay is sequential (background tasks drained after each turn): it does not exercise concurrency, burst coalescing or races between a late verdict and a hang-up.",
+   "The privacy suite captures logs at DEBUG and uses an echoing persona fake, which is stricter than production.",
+   "Expected end states follow the rule tables in docs/foundation/EVALUATION.md (R1, R2); when the orchestration settles on other conventions the rules change, not the numbers.",
+   "Request counts are calls to the scripted fakes; real costs also depend on retries, token counts and caching.",
+   "7 rows of the real test split have an exact or near twin in dev; the detection section also reports the test split without them.",
+   "The X-derived real set is public in this repo against its recorded terms (licensing issue for the owner; see the data audit)."
+  ],
+  "app_log": {
+   "file": "app.log (in the output directory)",
+   "warnings": 1908,
+   "errors": 0,
+   "note": "most warnings come from the provider failure suite, which fails every detector call on purpose"
+  }
+ }
+}

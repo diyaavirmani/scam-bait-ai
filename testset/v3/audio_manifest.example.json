@@ -1,0 +1,160 @@
+{
+ "manifest_version": "1",
+ "description": "Example audio benchmark manifest for ScamBait AI v3. Timing fixtures are derived from the scripted timings of v3 voice cases and carry no audio. The two file entries show the required fields; their files do not exist (available false), so they are declared and excluded from any benchmark set. No audio benchmark has been run.",
+ "entries": [
+  {
+   "audio_id": "timing-background_interruption-01",
+   "kind": "timing_fixture",
+   "case_id": "v3-background_interruption-01",
+   "synthetic": true,
+   "licence": "CC0-1.0",
+   "language": "mixed",
+   "segments": [
+    {
+     "speaker": "persona",
+     "start_ms": 600,
+     "end_ms": 1300,
+     "text": "Hello?"
+    },
+    {
+     "speaker": "caller",
+     "start_ms": 1900,
+     "end_ms": 10640,
+     "text": "Hello madam, I am Nikhil from Easy Rupee Finance. Your personal loan of three lakh is pre-approved at a very low interest rate."
+    },
+    {
+     "speaker": "persona",
+     "start_ms": 11240,
+     "end_ms": 13900,
+     "text": "I did not apply for any loan."
+    },
+    {
+     "speaker": "caller",
+     "start_ms": 14500,
+     "end_ms": 23240,
+     "text": "Madam, it is pre-approved on the basis of your pension account. Only a file charge of 2,999 is needed to release it today."
+    },
+    {
+     "speaker": "persona",
+     "start_ms": 23840,
+     "end_ms": 27260,
+     "text": "File charge? How much did you say it was?"
+    },
+    {
+     "speaker": "caller",
+     "start_ms": 25760,
+     "end_ms": 32600,
+     "text": "Arre Sunil, woh file baad mein dekhna, pehle customer ka kaam hone de. Haan haan, bhej raha hoon."
+    },
+    {
+     "speaker": "caller",
+     "start_ms": 32900,
+     "end_ms": 42400,
+     "text": "Sorry madam, office mein thoda shor hai. You just pay the file charge on my UPI and the loan amount will come in one hour."
+    },
+    {
+     "speaker": "persona",
+     "start_ms": 43000,
+     "end_ms": 46800,
+     "text": "My son says never to pay anything before a loan."
+    },
+    {
+     "speaker": "caller",
+     "start_ms": 47400,
+     "end_ms": 55000,
+     "text": "No madam, it is fully refundable, an RBI approved process. I am sending the UPI ID on WhatsApp right now."
+    }
+   ],
+   "notes": "Deterministic timing with overlapped caller speech; scripted estimate, not measured audio."
+  },
+  {
+   "audio_id": "timing-repeated_silence-01",
+   "kind": "timing_fixture",
+   "case_id": "v3-repeated_silence-01",
+   "synthetic": true,
+   "licence": "CC0-1.0",
+   "language": "en",
+   "segments": [
+    {
+     "speaker": "persona",
+     "start_ms": 600,
+     "end_ms": 1300,
+     "text": "Hello?"
+    },
+    {
+     "speaker": "silence",
+     "start_ms": 1300,
+     "end_ms": 5300,
+     "text": ""
+    },
+    {
+     "speaker": "persona",
+     "start_ms": 5900,
+     "end_ms": 7420,
+     "text": "Hello? Who is this?"
+    },
+    {
+     "speaker": "silence",
+     "start_ms": 7420,
+     "end_ms": 12420,
+     "text": ""
+    },
+    {
+     "speaker": "persona",
+     "start_ms": 13020,
+     "end_ms": 17200,
+     "text": "Hello? I cannot hear anything. I am cutting the call now."
+    },
+    {
+     "speaker": "silence",
+     "start_ms": 17200,
+     "end_ms": 20200,
+     "text": ""
+    }
+   ],
+   "notes": "Caller never speaks; persona greetings separated by silences."
+  },
+  {
+   "audio_id": "gen-automated_to_human-02",
+   "kind": "generated_audio",
+   "case_id": "v3-automated_to_human-02",
+   "available": false,
+   "path": "audio/generated/v3-automated_to_human-02.wav",
+   "sha256": null,
+   "duration_ms": null,
+   "sample_rate_hz": 8000,
+   "channels": 1,
+   "language": "en",
+   "synthetic": true,
+   "licence": "CC0-1.0",
+   "generator": {
+    "tool": "<text-to-speech tool and version>",
+    "voice": "<voice id>",
+    "script_case_id": "v3-automated_to_human-02"
+   },
+   "notes": "Placeholder showing the fields for generated speech (8 kHz mono, as on a phone line). Not generated yet."
+  },
+  {
+   "audio_id": "rec-authorised-example",
+   "kind": "authorised_recording",
+   "case_id": null,
+   "available": false,
+   "path": "audio/authorised/rec-authorised-example.wav",
+   "sha256": null,
+   "duration_ms": null,
+   "sample_rate_hz": 8000,
+   "channels": 1,
+   "language": "hinglish",
+   "synthetic": false,
+   "licence": "<terms agreed with the person who authorised the recording>",
+   "pii_reviewed": true,
+   "consent": {
+    "authorised_by": "<role of the person who authorised it>",
+    "reference": "<consent record id>",
+    "date": "<YYYY-MM-DD>",
+    "scope": "internal evaluation only; no redistribution"
+   },
+   "notes": "Placeholder showing the fields an authorised recording needs. No recording exists."
+  }
+ ]
+}
