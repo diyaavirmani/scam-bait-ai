@@ -108,3 +108,30 @@ def test_uncertain_disclosure(text):
 def test_prior_request_supplies_context_only(text):
     assert assistance_kind(text, "Transfer ₹220 now to prevent card suspension.") == "help"
     assert assistance_kind(text, "We will be there soon.") == ""
+
+
+@pytest.mark.parametrize("text,previous", [
+    ("My aunt lives nearby. She received a text asking about her KYC.", ""),
+    ("They threatened him with arrest over the telephone.", "My brother has a question."),
+    ("Someone phoned saying my account would be frozen unless I did as instructed.", ""),
+    ("Ek call aya, bola card turant block kar denge.", ""),
+    ("Could I ask about an email I got? I am worried about fraud.", ""),
+    ("It was sent to me by a stranger, I am checking it with you.", "Transfer the deposit immediately."),
+    ("Mujhe ek message mila: 'Pay the fee now or we will suspend your card.'", ""),
+    ("They've forwarded me this: 'Enter your PIN immediately to reactivate your account.'", ""),
+])
+def test_contact_direction_across_clauses_and_turns(text, previous):
+    assert assistance_kind(text, previous) == "help"
+
+
+@pytest.mark.parametrize("text", [
+    "My aunt is a bank manager. She got a letter inviting her to a conference.",
+    "If they threatened my father with arrest, what would that mean?",
+    "My uncle called his bank to block his old card.",
+    "She received a verification code for my order.",
+    "We have frozen your account. Transfer funds to me for verification.",
+    "A colleague phoned saying our meeting would be postponed.",
+    "My bank sent me this: 'Payment of your bill is due next week.'",
+])
+def test_no_harm_inferred_from_arbitrary_third_party_context(text):
+    assert not assistance_kind(text)

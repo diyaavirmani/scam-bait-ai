@@ -377,8 +377,21 @@ _CLARIFIES = re.compile(
     r"\b(?:i(?:'m| am) (?:just )?asking|please (?:tell|advise)) .{0,35}\b(?:genuine|safe|real|scam|fraud)\b|"
     r"\b(?:i|we) (?:have )?(?:already )?(?:paid|sent (?:the )?money to) (?:him|her|them)\b", re.I)
 _REPORTED_CALL = re.compile(
-    r"\b(?:called me|phoned me|i (?:received|got) a call|mujhe call aaya)\b.{0,90}"
+    r"\b(?:called me|phoned me|(?:called|phoned) (?=saying|claiming|pretending)|i (?:received|got) a call|call a+ya)\b.{0,90}"
     r"\b(?:claiming|claimed|pretending|saying|said|bola|bol rahe)\b", re.I | re.S)
+# A relative may be introduced in a preceding clause, then referred to by pronoun.
+_INDIRECT_CONTACT = re.compile(
+    r"\b(?:she|he|they) (?:received|got) (?:an? )?(?:phone |video )?(?:call|text|message|email)\b"
+    r"|\b(?:threatened|blackmailed|pressured|contacted) (?:him|her|them)\b", re.I)
+_THREAT = re.compile(
+    r"\b(?:block(?:ed)?|frozen|freeze|suspend(?:ed)?|arrest(?:ed)?|deactivat\w*|penalty|fine|"
+    r"expire\w*|click|immediately|urgent\w*|turant|jaldi)\b|तुरंत|गिरफ्तार|बंद कर", re.I)
+_QUOTED_DEMAND = re.compile(
+    r"(?<!not )(?<!never )\b(?:pay|transfer|send|enter|share|submit|provide|verify)\b[^.!?]{0,35}"
+    r"\b(?:fee|money|payment|deposit|password|pin|otp|card|account)\b", re.I)
+_INQUIRY = re.compile(
+    r"\b(?:can|may|could) (?:i|we) ask (?:you )?about\b|\b(?:call|email|sms|message|text) "
+    r"(?:(?:that|which) )?(?:i|we) (?:got|received)\b", re.I)
 _COMPROMISED = re.compile(
     r"\b(?:i|we|maine|mene|" + _RELATIVE + r")\b[^.?!]{0,45}\b"
     r"(?:shared|gave|told(?!\s+(?:me|us)\b)|bata|diya|read out|sent)\b"
@@ -406,7 +419,16 @@ def _help_request(text: str, previous: str) -> bool:
         return True
     if _HELPLINE.search(text) and (suspicious or financial or _FRAUD_CUE.search(text) or "1930" in text):
         return True
-    if _REPORTED_CALL.search(text) and (_INCIDENT.search(text) or suspicious):
+    risk = suspicious or _INCIDENT.search(text) or (financial and _THREAT.search(text))
+    if risk:
+        # Conditional threats inside the caller's speech do not negate the reported contact.
+        contact = _REPORTED_CALL.search(text)
+        if contact and not _framed(text, contact.start()):
+            return True
+        indirect = _INDIRECT_CONTACT.search(text)
+        if indirect and not _framed(text, indirect.start()) and (_FAMILY.search(text) or _FAMILY.search(previous)):
+            return True
+    if suspicious and _INQUIRY.search(text) and not _INFORMATION.search(text):
         return True
     for match in _COMPROMISED.finditer(text):
         if _NEGATION.search(match[0]) or re.search(r"\b(?:discount|promo|coupon|postal|zip|door)\b", match[0], re.I):
@@ -498,6 +520,12 @@ def assistance_kind(text: str, previous: str = "") -> str:
     if t != raw and _RELAY.search(t) and (
             _CHECK.search(t) or re.search(r"\b(?:fishy|suspicious|scam|weird|worried|fraud)\b", t, re.I)):
         return "help"
+    if t != raw and (_RELAY.search(t) or _RECEIVED.search(t)) and not _HYPOTHETICAL.search(t):
+        # A forwarded instruction with an urgent demand is different from an ordinary reminder.
+        for quote in _QUOTED.findall(raw):
+            if _THREAT.search(quote) and (_QUOTED_DEMAND.search(quote) or _ASKS_SECRET.search(quote)
+                                         or _ASKS_MONEY.search(quote)):
+                return "help"
     if _help_request(t, previous[:MAX_TEXT_CHARS]):
         return "help"
     # Quoted demands supply context for a question, never evidence of a payment by this sender.
