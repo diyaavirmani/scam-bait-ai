@@ -56,7 +56,7 @@ def _phrases(*items: str) -> tuple[str, ...]:
 # digit-selection instructions: a verb next to an option number ("press 1", "1 dabayein", "ek dabaiye")
 _IVR_VERBS = _words("press", "dial", "select", "reply", "dabayein", "dabaye", "dabaiye", "dabaen", "dabayen", "dabaayein",
                     "dabaaye", "dabaaiye", "dabao", "dabaiyega", "दबाएं", "दबाएँ", "दबाइए", "दबाइये", "दबाये",
-                    "दबायें", "choose", "chunein", "चुनें", "चुनिए")
+                    "दबायें", "choose", "chunein", "chuniye", "chune", "चुनें", "चुनिए", "चुनिये")
 _NUMBER_WORDS = _words("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "star", "hash",
                        "ek", "do", "teen", "char", "chaar", "paanch", "panch", "chhe", "saat", "aath", "nau", "shunya",
                        "एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "सात", "आठ", "नौ", "शून्य")
@@ -133,9 +133,10 @@ _MENU_CONTEXT = _phrases("to speak", "for english", "for hindi", "to continue", 
 _DISCLOSURE = _words("automated prerecorded swachalit स्वचालित रिकॉर्डेड")
 _BROADCAST = _words("message alert call announcement system assistant sandesh कॉल संदेश")
 _SYSTEM = re.compile(
-    r" (?:automated|automatic|recorded|pre ?recorded|virtual|system generated|swachalit|स्वचालित|रिकॉर्डेड)"
+    r" (?:automated|automatic|recorded|pre ?recorded|virtual|system generated|computer generated|swachalit|स्वचालित|रिकॉर्डेड|स्वत:|रिकॉर्ड किया गया)"
     r"(?: [^ ]+){0,2} (?:assistant|service|system|response|reply|notification|survey|notice|information|schedule|"
-    r"recording|reminder|confirmation|announcement|helpline|update|menu|bot|message|call|सहायक|सूचना|सेवा|संदेश|कॉल) "
+    r"recording|reminder|confirmation|announcement|helpline|update|menu|bot|message|call|alert|prompt|voice|"
+    r"sandesh|seva|suchna|soochna|सहायक|सूचना|सेवा|संदेश|कॉल|घोषणा|मेनू|जवाब|पुष्टि|आवाज़) "
     r"| (?:chatbot|ivr) (?:here|hoon|hun|hai|speaking|menu|system) "
     r"| (?:this|i|our) (?:is|am|m) (?:a |an |your )?(?:chatbot|bot|recording) ")
 _TRANSFER = _phrases("transfer you", "pass you", "switch you", "connect you to", "forward you")
@@ -143,7 +144,18 @@ _ATTRIBUTED = _phrases("it said", "it says", "message says", "they said", "the r
                        "i read", "i heard", "reading out", "it read", "usne kaha", "लिखा है", "कहा कि")
 _INTRODUCTION = re.compile(
     r" (?:this is|i m|i am|main|मैं) [^ ]+ (?:from|here|speaking|hoon|hun|bol|हूँ|हूं|बोल) "
-    r"| (?:hello |hi )?[^ ]+ (?:here|speaking) (?:from|how|can|i|did|you) ")
+    r"| (?:hello |hi )?[^ ]+ (?:here|speaking) (?:from|how|can|i|did|you) "
+    r"| (?:mai[n]?|मैं) (?:[^ ]+ ){1,4}(?:bol rah[ai]|बोल रह[ाी]) "
+    r"| (?:i am|i m|this is) (?:the |a |an )?(?:human|agent|representative|operator) "
+    r"| (?:i can see|i have|i ve) (?:your|the) (?:case|notes|request|ticket|file) ")
+_ROUTING = _phrases("press a key", "choose an option", "select an option", "select from", "to repeat",
+                    "choose from", "stay connected", "vikalp chunein", "विकल्प चुनें", "विकल्प चुनिए",
+                    "विकल्प के लिए", "दोहराने के लिए")
+_TRANSFERRED = _phrases("taking over", "picked up your", "you mentioned", "you were saying",
+                        "aapne bataya", "aapne kaha", "आपने बताया", "आपने कहा", "मैं देख रही", "मैं देख रहा")
+
+_ONE_WAY = _phrases("do not reply", "no reply", "no action required", "no response required",
+                    "unmonitored", "reply na karein", "jawab na dein", "उत्तर न दें", "जवाब न दें")
 _GENERIC_OPENING = _phrases("dear customer", "welcome to", "dear valued customer", "priya grahak", "प्रिय ग्राहक")
 _NOTICE_VERBS = _words("debited credited dispatched rescheduled postponed refunded declined deposited",
                        "जमा निकासी डेबिट क्रेडिट")
@@ -253,14 +265,23 @@ def _context(line: _Line, words: set[str], joined: str) -> None:
     line.self_introduction = (" this is " in joined and (line.address or "speaking" in words)
                               or " my name is " in joined or bool(_INTRODUCTION.search(joined)))
     # Do not classify a notice described by its recipient as a recording.
+    if line.personal and contains(_TRANSFERRED):
+        line.responds = True
     if line.reported or contains(_TRANSFER):
         line.ivr.clear()
         line.announce.clear()
     elif not (line.personal or line.address or line.responds):
         line.option = bool(line.ivr and (len(line.ivr) > 1 or contains(_MENU_CONTEXT)))
+        if contains(_ROUTING) and (line.ivr or line.announce or words & _IVR_VERBS):
+            line.option = True
+            line.ivr.add("routing prompt")
         line.broadcast = bool((words & _DISCLOSURE and words & _BROADCAST)
                               or " we connect you " in joined or " you are being connected " in joined)
         line.notification = contains(_NOTICE_STATUS) or bool(words & _NOTICE_VERBS)
+        # A broadcast can identify itself by its one-way delivery constraints.
+        if contains(_ONE_WAY) and (line.trans or line.notification or line.service):
+            line.announce.add("one way")
+            line.broadcast = True
         if " this is a promotional " in joined and words & _BROADCAST:
             line.announce.add("broadcast identification")
             line.broadcast = True

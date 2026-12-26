@@ -448,6 +448,34 @@ _PAYMENT_UPDATE = re.compile(
     r"|\b(?:payment|paise|paisa)\s+nah?i+n?\s+(?:ki|di|bhej\w*)\b|(?:भुगतान|पैसे)\s*नहीं", re.I)
 
 
+# Attribute reported instructions before looking at imperatives inside them.
+# A question about a third party's demand is not an offer to help the listener.
+_SOURCE = re.compile(
+    r"\b(?:someone|stranger|unknown caller|they|he|she|a caller|the (?:caller|text|email|letter|message))\b"
+    r".{0,45}\b(?:sent|says?|said|asked|told|demand\w*|want\w*|claim\w*|insist\w*)\b"
+    r"|\b(?:was sent|got this|got a|reached me|sent to|came to|wrote to|asking for|received|forwarded)\b"
+    r"|\b(?:bola|bol[ei]|bol rahi|keh rahe|kaha|likha|maang\w*|aaya|aayi|mila|bheja|bheji)\b"
+    r"|कहा|बोल|भेजा|भेजी|मिला|आया|आयी|लिखा|माँग|मांग|बताया", re.I)
+_PROTECT = re.compile(
+    r"\b(?:should (?:i|we|they|she|he)|can (?:we|i) trust|wh(?:ere|o|om) (?:can|should|do) (?:i|we)|"
+    r"what (?:can|do|should) (?:we|i)|is (?:it|this|that) (?:safe|genuine|legit|normal|true|real)|"
+    r"report (?:this|it|them)|check (?:if|whether)|haven['’]?t paid|not paid|worried|concerned|"
+    r"(?:asli|sahi|safe|sach) hai|kya (?:kar\w*|ye|yeh)|kahan (?:ja\w*|report)|bharosa|nahi diya)\b"
+    r"|क्या (?:कर|ये|यह|मुझे|मैं|हम)|सही है|भरोसा|कैसे बच|कहाँ|डर लग|सच है|असली है|नहीं (?:दिए|भेजे)", re.I)
+_INDIRECT_RISK = re.compile(
+    r"\b(?:voucher|code|identity|shared?|screen|fine|threat\w*|paid|deposit|demand\w*|password|send|wire|pay|"
+    r"fees?|crypto|penalty|bhej\w*|maang\w*|dhamk\w*)\b|धमक|भेज|देना|कोड|जुर्माना|जमा|कटे", re.I)
+
+
+def _reported_advice(raw: str, speaker: str, previous: str) -> bool:
+    if not _PROTECT.search(speaker) or _HYPOTHETICAL.search(speaker) or _INFORMATION.search(speaker):
+        return False
+    source = bool(_SOURCE.search(speaker) or _CONTACT.search(speaker) or _RELAY.search(speaker)
+                  or _FAMILY.search(speaker) or _SOURCE.search(previous) or _FAMILY.search(previous))
+    subject = raw + "\n" + previous
+    return source and bool(_has_context(subject) or _INDIRECT_RISK.search(subject))
+
+
 def _has_context(text: str) -> bool:
     return bool(_FINANCIAL.search(text) or _MONEY_WORD.search(text) or _SUSPICIOUS.search(text) or _INCIDENT.search(text))
 
@@ -572,6 +600,8 @@ def assistance_kind(text: str, previous: str = "") -> str:
     transfer_cue = bool(_DECEPTION.search(t) or _SEEKING.search(t) or _CHECK.search(t))
     relative = bool(_FAMILY.search(t))
     losses = [_loss_in(s, fraud_cue, transfer_cue, relative) for s in sentences]
+    if not any(losses) and _reported_advice(raw, t, previous):
+        return "help"
     for s, loss in zip(sentences, losses):
         if (_own(s, _TO_LISTENER, request=False) or _own(s, _PAY_TO) or _own(s, _ASKS_SECRET)
                 or (not loss and _own(s, _ASKS_MONEY))):

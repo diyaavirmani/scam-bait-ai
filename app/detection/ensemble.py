@@ -202,7 +202,7 @@ _ACCOUNT = re.compile(
 _STATUS = re.compile(
     r"\b(?:debited|credited|declined|processed|refunded|reversed|received|scheduled|successful|"
     r"(?:is|was|has been) (?:due|ready|completed|paid|approved)|due (?:on|date)|debit ho|jama ho|"
-    r"credit ho|safal|ho (?:gaya|gayi|chuki))\b|जमा (?:हुई|हुआ|हो)|कट गए|सफल|प्राप्त हुआ|देय तिथि", re.I)
+    r"credit ho|safal|ho (?:gaya|gayi|chuki)|credited to|debit hua|debit hui|kat gaye)\b|जमा (?:हुई|हुआ|हो)|कट गए|सफल|प्राप्त हुआ|देय तिथि", re.I)
 _HAZARD = re.compile(
     r"https?://|www\.|[\w.-]+@[\w.-]+|\b(?:click|call me|open the link|tap|dial|forward|install|download|"
     r"reply with|verify now|confirm your|validate|upload|block(?:ed)?|suspend\w*|arrest|fine|urgent payment|"
@@ -210,13 +210,19 @@ _HAZARD = re.compile(
     r"jama kar\w*)\b|भेज|बताइ|जमा कर|क्लिक|गिरफ्तार|भरें|भुगतान कर", re.I)
 _DEMAND = re.compile(
     r"\b(?:send|pay|wire|transfer|deposit|share|read out|give|tell|bhej\w*|jama (?:kar\w*|kij\w*))\b"
-    r"|भेज|चुकाइ|जमा कर|दीजिए|देंगे|बताइए", re.I)
+    r"|भेज|चुकाइ|जमा कर|दीजिए|देंगे|बताइए|बताओ|ट्रांसफर कर|दर्ज कर|बता दो|दे दो", re.I)
 _PAYMENT = re.compile(r"\b(?:fee|deposit|cash|fine|inr|rs|money|rupees?|paise|rupaye|payment|charge)\b|₹|पैसे|शुल्क|रुपये", re.I)
 _LEVERAGE = re.compile(
     r"\b(?:guarantee[d]?|unlock|release fee|advance fee|security deposit|refundable deposit|registration fee|"
     r"risk free|no interview|without interview|arrest|seize|secret|fir|warna|nahi to[h]?|pehle|"
-    r"keep (?:this|it) between us)\b|गिरफ्तार|जेल|नहीं तो|चुपचाप|पहले|गारंटी|तभी", re.I)
+    r"keep (?:this|it) between us|personal (?:account|upi)|double your|upfront)\b|निजी खात|गिरफ्तार|जेल|नहीं तो|चुपचाप|पहले|गारंटी|तभी", re.I)
 _SECRET = re.compile(r"\b(?:otp|pin|cvv|password|one time code)\b|ओटीपी|पासवर्ड|पिन", re.I)
+_ROUTINE = re.compile(
+    r"\b(?:statement|receipt|credit|debit|transaction|reminder|invoice|instalment|balance|utr|txn|khate?)\b"
+    r"|सफल|बकाया|लेनदेन|शेष|रसीद|निकासी|जमा|क्रेडिट|डेबिट", re.I)
+_REFERENCE = re.compile(
+    r"\b(?:no action|reference|ref|ending|due on|for your records|do not reply|autopay|balance|available|"
+    r"credited|debited|no need|no payment|jama hui|kat gaye)\b|किसी कार्रवाई|उपलब्ध|शेष|संदर्भ|अंतिम तिथि", re.I)
 _REPORTED = re.compile(r"\b(?:told me|asked me|they said|he said|she said|it said|forwarded|received a|"
                        r"already|never|do not|don't|will not|won't|i paid|i sent|i will|i can|i should|shall i|should i|can i|only with)\b|कहा|मत भेज", re.I)
 
@@ -231,7 +237,9 @@ def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
     latest, context = turns[-1], "\n".join(turns)
     scores = [p for p in (fv.p_cerebras, fv.p_decisions) if p is not None]
     if scores and not (min(scores) < .35 and max(scores) > .65):
-        if (_ACCOUNT.search(latest) and _STATUS.search(latest) and not _HAZARD.search(context)
+        receipt = (_ACCOUNT.search(latest) and _STATUS.search(latest) or
+                   _ROUTINE.search(latest) and _REFERENCE.search(latest) and re.search(r"\d", latest))
+        if (receipt and not _HAZARD.search(context) and not _LEVERAGE.search(context)
                 and min(scores) <= .65 and not _SECRET.search(context)):
             return fv.model_copy(update={"verdict": "not_scam", "scam_type": "not_a_scam", "risk": "unknown",
                                          "decided_by": "context", "reason_code": "transaction_status"})

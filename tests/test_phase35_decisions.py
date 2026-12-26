@@ -88,3 +88,20 @@ def test_conflicting_and_missing_assessments_are_not_negative_evidence():
     assert assess(.52, None, "Send the advance fee to unlock the full grant.") == "scam"
     assert assess(.08, None, "Send the advance fee to unlock the full grant.") == "not_scam"
     assert assess(.52, None, "They asked me to send a deposit to unlock it.") == "unknown"
+
+
+def test_ending_a_conversation_and_declining_a_topic_have_different_scope():
+    for text in (
+        "I appreciate your time. I am hanging up now.",
+        "Thanks for checking. Please don't call me back.",
+        "मैं अब फोन रख रही हूँ।", "मुझसे फिर संपर्क न करें।",
+        "Theek hai, main ab phone rakh raha hu", "Dobara mujhe call mat karna.",
+        "यह बातचीत अब खत्म कर दीजिए।",
+    ):
+        assert termination(text) == "sender_stop", text
+    for text in (
+        "I was hanging up when a warning appeared", "They asked me to hang up now",
+        "My phone is hanging up by itself", "फोन मत रखो", "मुझे भुगतान नहीं करना",
+        "Main call kaat raha tha", "Is it safe to hang up now?",
+    ):
+        assert not termination(text), text

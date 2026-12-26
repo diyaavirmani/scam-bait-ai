@@ -83,3 +83,16 @@ def test_a_reported_contact_changes_the_meaning_of_a_followup():
 ])
 def test_an_offer_of_support_or_question_to_the_listener_is_not_a_plea(text):
     assert not assistance_kind(text, "The bank sent a message about card verification.")
+
+
+def test_indirect_risk_requires_both_source_and_a_protective_cue():
+    for line in (
+        "My aunt was sent this note: 'Please buy a voucher first.' Should we trust it?",
+        "An unknown caller wants my brother's bank password. Whom do we contact?",
+        "मेरी मौसी को मैसेज मिला कि शुल्क देना होगा। क्या करें?",
+        "Didi ko bola ki pehle deposit bhejo. Sahi hai kya?",
+    ):
+        assert assistance_kind(line) == "help", line
+    for line in ("My aunt sent her school payment receipt.", "I can check your refund. Send me the code.",
+                 "मैं कल बहन से मिलने जा रही हूँ।", "Bhai ne meri books bheji hain"):
+        assert not assistance_kind(line), line

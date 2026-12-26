@@ -29,15 +29,24 @@ _STOP = re.compile(
     r"|(?:aur )?(?:baat|continue|chat) nahi?n? (?:karna|karni)|rehne do"
     r"|(?:बात(?:चीत)? |मैसेज |चैट |कॉल |फोन )?(?:यहीं )?(?:बंद|खत्म|समाप्त) (?:करो|कर दें|कीजिए|कर दीजिए)"
     r"|(?:कॉल|फोन) (?:काट|रख) (?:दो|दीजिए)|बस करो|बात नहीं करनी"
-    r"|(?:(?:मुझे|मुझसे) )?(?:मैसेज|बात|कॉल|फोन|संदेश) मत (?:करना|करो|कीजिए|भेजो))"
-    r"(?: again| any ?more| further)?"
+    r"|(?:(?:मुझे|मुझसे) )?(?:मैसेज|बात|कॉल|फोन|संदेश) मत (?:करना|करो|कीजिए|भेजो)"
+    r"|(?:i am|i'm|im) (?:hanging up|ending (?:this|the) (?:call|chat|conversation)|leaving (?:this|the) chat)"
+    r"|(?:main|mai) (?:ab )?(?:(?:phone|call|fon) (?:rakh|kaat)|(?:chat|baat) (?:band|khatam) kar)"
+    r" (?:rah[ai]|rh[ai]) (?:hu|hun|hoon)"
+    r"|मैं (?:अब )?(?:(?:फोन|फ़ोन|कॉल) (?:रख|काट)|(?:चैट|बातचीत|बात) (?:बंद|खत्म|समाप्त) कर)"
+    r" (?:रहा|रही) (?:हूँ|हूं)"
+    r"|(?:यह |इस )?(?:बातचीत|बात|कॉल|चैट) (?:अब |यहीं )?(?:खत्म|समाप्त|बंद) (?:कर दें|कर दीजिए|कीजिए|करो)"
+    r"|(?:(?:मुझे|मुझसे) )?(?:(?:फिर|दोबारा|आगे|अब|और) )?(?:संपर्क|कॉल|फोन|मैसेज|संदेश|बात) "
+    r"(?:मत|न|नहीं) (?:करें|करना|कीजिए|भेजें|भेजना|चाहिए)"
+    r"|(?:mujhe |mujhse )?(?:phir |dobara )?(?:contact|call|message|msg) (?:mat|na) (?:karein|karna|karo))"
+    r"(?: again| back| any ?more| further)?"
 )
 _BYE = re.compile(
     r"(?:bye(?: bye)?|good ?bye|alvida|tata|alright bye|(?:that(?:'s| is)|thats) (?:enough|all(?: i needed)?)"
     r"|i(?:'m| am|m) done(?: here)?|ho gaya (?:thanks?|thank you)|bas itna hi|अलविदा|बस इतना ही)"
     r"(?: for (?:now|today))?")
 _PREFIX = re.compile(r"^(?:(?:ok(?:ay)?|alright|kindly|please|pls|thanks?|thank you|can you|could you|"
-                     r"let'?s|chalo|ab|aage|yaar|theek hai|ji|बस|अब|कृपया|bas(?= (?!itna|kar|kijiye))) +)+")
+                     r"let'?s|chalo|ab|aage|dobara|phir|फिर|दोबारा|yaar|theek hai|ji|बस|अब|कृपया|bas(?= (?!itna|kar|kijiye))) +)+")
 _SUFFIX = re.compile(r"(?: (?:please|now|thanks?|thank you|busy now|for now|take care|sir|ji|ab|धन्यवाद|dhanyavaad))+$")
 _RESOLVED = re.compile(r"(?:(?:ok|thanks?|thank you|great)[ ,]+)*(?:that (?:helped|answers my question|solved it)"
                        r"|(?:problem|issue) resolved|all clear|understood|samajh gaya|ho gaya)")
