@@ -14,7 +14,7 @@ report version written before a correction or a review is never overwritten.
 
 Every identifier is one evidence record (app.evidence.build_records): observed, normalised, supported by the
 transcript, unverified, corrected, rejected or human reviewed, with its case, message and character span. Only
-supported records of a confirmed scam fill suspect fields; a victim report (assistance case) has none.
+supported records of suspected or confirmed cases fill suspect fields; a victim report (assistance case) has none.
 
 Encoding: the CSV and the transcript are UTF-8 without a byte order mark (the HTTP Content-Type says charset=utf-8),
 so Devanagari and Hinglish text is kept byte for byte. Spreadsheet programs should open the CSV as UTF-8. The PDF
@@ -42,7 +42,9 @@ from typing import Callable, Optional
 from fastapi import APIRouter
 from fastapi.responses import Response
 
-from app.evidence import CATEGORIES, HASH_NOTE
+from app.domain import assessment
+from app.report.state import load_state
+from app.evidence import CATEGORIES, HASH_NOTE, check_amounts
 from app.evidence import is_suspect_case as _suspect_rule
 from app.web.api import case_events, intel_with_source, load_case
 
@@ -65,7 +67,7 @@ CSV_COLUMNS = (["case_id", "channel", "generated_at_ist", "incident_datetime_ist
                + ["intel_kind", "intel_value", "intel_source", "intel_first_seen_ist", "intel_source_message",
                   "network_id", "intel_support", "intel_role", "human_review",
                   "evidence_category", "evidence_method", "evidence_reference", "evidence_history",
-                  "evidence_note"])
+                  "evidence_note", "fraud_assessment", "provisional", "report_status"])
 DELIVERY_NOTES = {  # persona replies the channel did not confirm (sent, returned and spoken need no note)
     "failed": "NOT DELIVERED: the channel rejected this reply",
     "unknown": "delivery unknown: no answer from the channel",
@@ -112,7 +114,7 @@ def strip_banned(text: str) -> str:
 
 
 def is_suspect_case(case: dict) -> bool:
-    """Only a case with a confirmed scam verdict is a suspect report. A legitimate or undecided chat may still hold
+    """A suspected case is a provisional lead. A legitimate or undecided chat may still hold
     identifiers (a meeting link, a bank's own number), but its sender is not a suspect and it fills no suspect
     field (review P0 2). A person who reported a loss (victim_report) is never a suspect either."""
     return _suspect_rule(case)
@@ -122,6 +124,9 @@ def incident_details(case: dict, intel: list[dict], scammer_turns: int) -> str:
     """Case summary for the NCRP 'incident details' field: banned symbols stripped, at least 200 characters.
     For a case that is not a confirmed scam it says so plainly instead (and is not padded)."""
     if case.get("victim_report"):
+        if case.get("assistance_kind") in ("help", "possible_loss"):
+            return strip_banned(f"Case {case.get('id')} is an assistance case. Loss has not been established. "
+                                "The sender is not a suspect and no suspect identifiers are listed.")
         return strip_banned(
             f"Case {case.get('id')} over {case.get('channel')} is an assistance case: the sender reported a loss and "
             f"was given the official reporting route (1930 and cybercrime.gov.in). The sender is not a suspect and "
@@ -132,11 +137,13 @@ def incident_details(case: dict, intel: list[dict], scammer_turns: int) -> str:
             f"(verdict: {case.get('verdict') or 'unknown'}). It is not a suspect report: the sender is not "
             f"described as a suspect and no suspect identifiers are listed. Messages from the sender: {scammer_turns}.")
     text = strip_banned(case.get("summary") or "")
+    if assessment(case) == "suspected":
+        text = "Provisional lead. Fraud suspected and not confirmed. " + text
     kinds = sorted({i["kind"] for i in intel})
     extra = [
         f"The suspect contacted a SCAM-BAIT decoy over {case.get('channel')} (case {case.get('id')}).",
         f"Scam type: {case.get('scam_type') or 'unknown'}. Verdict: {case.get('verdict') or 'unknown'}.",
-        f"Scammer messages recorded: {scammer_turns}.",
+        f"Sender messages recorded: {scammer_turns}.",
         f"Suspect identifiers collected: {len(intel)}" + (f" ({', '.join(kinds)})." if kinds else "."),
         "No money was paid by the decoy. The attached CSV and PDF evidence pack hold the full transcript and identifiers.",
     ]
@@ -203,7 +210,7 @@ async def build_pack(case_id: str) -> dict:
     case = await load_case(case_id)
     events = await case_events(case_id)
     messages = await store.list_messages(case_id)
-    intel = intel_with_source(await store.list_intel(case_id), events)
+    intel = intel_with_source(check_amounts(await store.list_intel(case_id), messages), events)
     msg_by_id = {m["id"]: m for m in messages}
     for i in intel:
         src = msg_by_id.get(i.get("message_id"))
@@ -218,19 +225,20 @@ async def build_pack(case_id: str) -> dict:
         r["support"] = SUPPORT_SENDER if r["grounded"] else (
             SUPPORT_MODEL if {"persona", "call_batch"} & set(r["reported_by"]) else SUPPORT_READING)
     scammer_turns = sum(1 for m in messages if m.get("role") == "scammer")
-    report, report_error, report_versions = None, "", []
+    state = await load_state(store, case, messages, intel, events)
+    report, report_error, report_versions = state["report"], state["error_code"], []
+    if state["status"] != "available" and report:
+        case = {**case, "summary": ""}
     for e in events:
         d = e.data or {}
         if e.type != "case.summary":
             continue
         if d.get("report"):
-            report, report_error = d["report"], ""
-            if isinstance(report, dict):
-                report_versions.append({"version": report.get("version"), "generated_at": e.ts,
-                                        "generated_by": report.get("generated_by"),
-                                        "verdict_at_writing": report.get("verdict_at_writing")})
-        elif d.get("report_error"):
-            report_error = str(d["report_error"])
+            version = d["report"]
+            if isinstance(version, dict):
+                report_versions.append({"version": version.get("version"), "generated_at": e.ts,
+                                        "generated_by": version.get("generated_by"),
+                                        "verdict_at_writing": version.get("verdict_at_writing")})
     evidence_rows = await store.list_evidence(case_id) if hasattr(store, "list_evidence") else []
     report_files = [{"path": Path(r["path"]).name, "sha256": r["sha256"], "created_at": r.get("created_at")}
                     for r in evidence_rows if r.get("kind") == "report"]
@@ -240,7 +248,7 @@ async def build_pack(case_id: str) -> dict:
         "incident_datetime_ist": to_ist(incident_time(messages, events, case)),
         "incident_details": incident_details(case, suspects, scammer_turns),
     }
-    for col, _, kinds in SUSPECT_FIELDS:  # only supported records (the sender's own words), only for confirmed scams
+    for col, _, kinds in SUSPECT_FIELDS:  # only supported records (the sender's own words), excluding assistance
         ncrp[col] = "; ".join(v for r in suspects if r["kind"] in kinds for v in r["values"]) if suspect else ""
     decisions, legacy_verdicts = await decision_history(store, case, events)
     reviews = await store.list_reviews(case_id) if hasattr(store, "list_reviews") else []
@@ -250,7 +258,8 @@ async def build_pack(case_id: str) -> dict:
         network = network_for_case(await compute_networks(store), case_id)
     return {"suspect": suspect, "network": network, "case": case, "events": events, "messages": messages, "intel": intel, "report": report, "ncrp": ncrp,
             "records": records, "item_reviews": item_reviews,
-            "report_status": "available" if report is not None and not report_error else (
+            "report_state": state,
+            "report_status": "available" if state["status"] == "available" else (
                 "stale" if report is not None else "unavailable"),
             "report_error": report_error, "report_versions": report_versions, "report_files": report_files,
             "reviews": reviews, "review_status": review_label(reviews),
@@ -323,6 +332,8 @@ def render_csv(pack: dict) -> bytes:
                     r.get("source_message", ""), net_id, r["support"], r.get("role") or "unspecified",
                     pack.get("review_status", "unreviewed"), r["category"], r.get("method") or "", reference(r),
                     history_text(r), record_note(r)]
+        tail.extend([assessment(c), "yes" if is_suspect_case(c) and assessment(c) == "suspected" else "no",
+                     pack.get("report_state", {}).get("status", "not_generated")])
         w.writerow([_csv_cell(v) for v in base + tail])
     return buf.getvalue().encode("utf-8")
 
@@ -428,11 +439,13 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
 
     heading("Case facts")
     table([["Field", "Value"], ["Case id", c["id"]], ["Channel", c.get("channel")], ["Status", c.get("status")],
-           ["Scam type", c.get("scam_type")], ["Verdict", c.get("verdict")], ["Opened", to_ist(c.get("created_at"))],
+           ["Scam type", c.get("scam_type")], ["Assessment", assessment(c)], ["Opened", to_ist(c.get("created_at"))],
            ["Last update", to_ist(c.get("updated_at"))]], (35, 145))
 
     suspect = pack.get("suspect", True)
     heading("NCRP / 1930 fields")
+    if suspect and assessment(c) == "suspected":
+        para("Provisional lead. Fraud is suspected and has not been confirmed.")
     if not suspect:
         para(f"This case is not a confirmed scam (verdict: {c.get('verdict') or 'unknown'}). It is not a suspect "
              "report and should not be filed as one. No suspect fields are filled.")
@@ -493,12 +506,12 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
               [[r["kind"], "; ".join(r["values"]), record_note(r), reference(r)] for r in rejected],
               (25, 55, 55, 45))
 
-    heading("Scammer networks")
+    heading("Network leads")
     net = pack.get("network")
     if not suspect:
-        para("Not a confirmed scam case, so it is never part of a scammer network.")
+        para("No suspect attribution. Excluded from network leads.")
     elif net:
-        para(f"Network {net['network_id']} (a lead for review, not a finding): {len(net['case_ids'])} confirmed scam "
+        para(f"Network {net['network_id']} (a lead for review, not a finding): {len(net['case_ids'])} eligible "
              f"cases share at least one identical identifier "
              f"(exact match on normalised values). Cases: {', '.join(net['case_ids'])}. "
              f"Scam types: {', '.join(net['scam_types']) or 'not set'}. "
@@ -527,8 +540,8 @@ def render_pdf(pack: dict, csv_sha: str, transcript_sha: str) -> bytes:
              "transcript are the record.")
     else:
         if status == "stale":
-            para(f"The latest report attempt failed ({pack['report_error']}); the report below is the last one "
-                 "that was written.")
+            para("Outdated historical report. " + (pack["report_state"]["error"] or "Case information changed.")
+                 + " Generated " + to_ist(pack["report_state"]["generated_at"]))
         if not suspect and pack["case"].get("victim_report"):
             para("This is an assistance case: any suspect list in the report below is not used.")
         para("Written by a language model from the transcript. Where it differs from the identifier table and "
@@ -605,6 +618,7 @@ def content_fingerprint(pack: dict) -> str:
         "records": [{k: r.get(k) for k in ("kind", "values", "category", "method", "sources", "history", "review",
                                            "suspect", "role")} for r in pack.get("records") or []],
         "report_status": [pack.get("report_status"), pack.get("report_error")],
+        "revision": pack["report_state"]["revision"], "freshness": pack["report_state"]["status"],
         "report_files": [f["sha256"] for f in pack.get("report_files") or []],
     }
     return sha256_bytes(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8"))
@@ -651,7 +665,9 @@ async def evidence_package(case_id: str) -> dict:
         manifest = {
             "package_id": package_id, "case_id": case_id, "content_sha256": fingerprint,
             "generated_at_ist": pack["generated_at"], "verdict": pack["case"].get("verdict") or "unknown",
-            "suspect_report": pack["suspect"],
+            "suspect_report": pack["suspect"], "fraud_assessment": assessment(pack["case"]),
+            "provisional": pack["suspect"] and assessment(pack["case"]) == "suspected",
+            "report_state": pack["report_state"]["status"], "revision": pack["report_state"]["revision"],
             "review_status": pack["reviews"][-1]["decision"] if pack["reviews"] else "unreviewed",
             "review": pack["review_status"],
             "report": {"status": pack["report_status"], "error": pack["report_error"],

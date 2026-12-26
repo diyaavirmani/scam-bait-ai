@@ -37,7 +37,10 @@ async def load_case(case_id: str) -> dict:
 async def case_events(case_id: str, limit: int = CASE_EVENT_LIMIT) -> list:
     store = _store()
     if hasattr(store, "events_for_case"):
-        return await store.events_for_case(case_id, limit)
+        events = await store.events_for_case(case_id, limit)
+        if len(events) == limit and hasattr(store, "report_events_after"):
+            events.extend(await store.report_events_after(case_id, events[-1].id))
+        return events
     out, cursor = [], 0  # fallback scan for stores without the per-case query
     while True:
         batch = await store.events_after(cursor, 1000)
@@ -61,14 +64,17 @@ async def case_detail(case_id: str) -> dict:
     case = await load_case(case_id)
     events = await case_events(case_id)
     messages = await store.list_messages(case_id)
-    intel = intel_with_source(await store.list_intel(case_id), events)
+    from app.evidence import check_amounts
+    from app.report.state import load_state
+    intel = intel_with_source(check_amounts(await store.list_intel(case_id), messages), events)
+    report = await load_state(store, case, messages, intel, events)
     evidence = await store.list_evidence(case_id) if hasattr(store, "list_evidence") else []
     reviews = await store.list_reviews(case_id) if hasattr(store, "list_reviews") else []
     turns = sum(1 for m in messages if m.get("role") == "scammer")
     return {
         "case": case, "messages": messages, "intel": intel, "evidence": evidence, "reviews": reviews,
         "events": [e.model_dump() for e in events], "turns": turns, "max_turns": MAX_TURNS,
-        "state": case_state(case),
+        "state": case_state(case), "report_state": report,
     }
 
 

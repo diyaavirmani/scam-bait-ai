@@ -15,7 +15,10 @@ import re
 from pathlib import Path
 from typing import Optional
 
+from app.domain import assessment
+from app.evidence import check_amounts, is_suspect_case
 from app.models import Event
+from app.report.state import revision
 from app.providers import PRIORITY_BACKGROUND, ProviderError
 from app.runtime import get_runtime
 
@@ -69,7 +72,7 @@ _rerun: set[str] = set()  # asked again while running (a late verdict): write on
 def _input_block(case: dict, messages: list[dict], intel: list[dict]) -> str:
     return json.dumps({
         "case": {"id": case["id"], "channel": case["channel"], "scam_type": case["scam_type"],
-                 "verdict": case["verdict"], "rolling_summary": case["summary"]},
+                 "verdict": case["verdict"], "fraud_assessment": assessment(case)},
         "transcript": [{"role": m["role"], "text": m["text"], "ts": m["ts"]} for m in messages],
         "validated_identifiers": [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified"}
                                   for i in intel if i.get("grounded", 1)],
@@ -127,7 +130,7 @@ async def write_case_report(case_id: str) -> dict:
 
 def is_suspect(case: dict) -> bool:
     """A suspect report only for a scam verdict, and never for a person who reported a loss (assistance)."""
-    return (case.get("verdict") or "") == "scam" and not case.get("victim_report")
+    return is_suspect_case(case)
 
 
 def deterministic_report(case: dict, messages: list[dict]) -> Optional[dict]:
@@ -136,6 +139,10 @@ def deterministic_report(case: dict, messages: list[dict]) -> Optional[dict]:
     senders = sum(1 for m in messages if m.get("role") == "scammer")
     base = {"modus_operandi": "", "suspect_identifiers": [], "key_points": [f"Messages from the sender: {senders}"]}
     if case.get("victim_report"):
+        if case.get("assistance_kind") in ("help", "possible_loss"):
+            return {**base, "scam_type": "unknown", "risk": "medium",
+                    "summary": "The sender requested assistance. Financial loss has not been established.",
+                    "recommended_action": "Review the assistance request. Do not attribute suspect details to the sender."}
         return {**base, "scam_type": "unknown", "risk": "medium",
                 "summary": "The person reported a loss and was given the official reporting route (1930, "
                            "cybercrime.gov.in, their bank). They are not a suspect; no decoy conversation followed.",
@@ -161,10 +168,7 @@ async def _model_report(rt, case: dict, case_id: str, instructions: str, payload
         return report, "cerebras"
     except ProviderError as exc:
         if exc.kind != "outage" or rt.openai is None:
-            log.warning("case report deferred for %s: %s", case_id, exc.kind)
-            await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True,
-                               "report": None, "report_error": exc.kind})
-            return None, ""
+            raise
         report = await rt.openai.responses_json(instructions=instructions, input=payload,
                                                 schema=REPORT_SCHEMA, schema_name="case_report", case_id=case_id)
         return report, "openai_responses_fallback"
@@ -176,17 +180,45 @@ async def _write_once(case_id: str) -> dict:
     if case is None:
         return {}
     messages = await rt.store.list_messages(case_id)
-    intel = await rt.store.list_intel(case_id)
+    intel = check_amounts(await rt.store.list_intel(case_id), messages)
+    current = await revision(rt.store, case, messages, intel)
+    await _emit(case, {"report_status": "generating", "report": None, "input_revision": current})
+    try:
+        return await _generate(rt, case, messages, intel, current)
+    except (ProviderError, OSError, ValueError, TimeoutError) as exc:
+        code = exc.kind if isinstance(exc, ProviderError) else "generation_failed"
+        log.warning("case report failed for %s: %s", case_id, code)
+        has_previous = any(e.get("kind") == "report" for e in await rt.store.list_evidence(case_id))
+        await _emit(case, {"status": case["status"], "final": True, "report": None, "report_error": code,
+                           "report_status": "outdated" if has_previous else "failed", "input_revision": current})
+        return {}
+
+
+async def _generate(rt, case, messages, intel, current):
+    case_id = case["id"]
     payload = _input_block(case, messages, intel)
     suspect = is_suspect(case)
     instructions = INSTRUCTIONS if suspect else NOT_SCAM_INSTRUCTIONS
+    if suspect and assessment(case) == "suspected":
+        instructions += " This is a provisional lead. Describe suspected activity, never confirmed fraud."
     fixed = None if suspect else deterministic_report(case, messages)
     if fixed is not None:  # nothing for a model to judge: no model call
         report, source = fixed, "deterministic"
     else:
         report, source = await _model_report(rt, case, case_id, instructions, payload)
-        if report is None:
-            return {}
+        if not isinstance(report, dict) or not report.get("summary"):
+            raise ValueError("empty report")
+    latest = await rt.store.get_case(case_id)
+    latest_messages = await rt.store.list_messages(case_id)
+    latest_intel = check_amounts(await rt.store.list_intel(case_id), latest_messages)
+    if not latest or current != await revision(rt.store, latest, latest_messages, latest_intel):
+        await _emit(case, {"report_status": "outdated", "report_error": "case_changed", "report": None})
+        return {}
+    # Duplicate requests for the same revision share this attempt. A changed revision is rerun above.
+    _rerun.discard(case_id)
+    report["input_revision"] = current
+    report["fraud_assessment"] = assessment(case)
+    report["provisional"] = suspect and assessment(case) == "suspected"
     report["generated_by"] = source
     report["verdict_at_writing"] = case.get("verdict") or "unknown"
     report["identifiers_removed"] = keep_supported(report, intel)
@@ -195,17 +227,20 @@ async def _write_once(case_id: str) -> dict:
         report["suspect_identifiers"] = []
     # The checked record next to the model's prose: each identifier, its role and its source message id.
     report["identifier_roles"] = [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified",
-                                   "message_id": i.get("message_id")} for i in intel if i.get("grounded", 1)]
+                                   "message_id": i.get("message_id"), **({"span": i["span"]} if i.get("span") else {})}
+                                  for i in intel if i.get("grounded", 1) and suspect]
     out_dir = Path("out") / "reports" / case_id
     out_dir.mkdir(parents=True, exist_ok=True)
     version = 1 + sum(1 for e in await rt.store.list_evidence(case_id) if e.get("kind") == "report")
     report["version"] = version
     path = out_dir / f"report_v{version}.json"
     body = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
-    path.write_bytes(body)
+    with path.open("xb") as output:
+        output.write(body)
     await rt.store.add_evidence(case_id, "report", str(path), hashlib.sha256(body).hexdigest())
     if report.get("summary"):
         await rt.store.update_case(case_id, summary=report["summary"])
     case = await rt.store.get_case(case_id)
-    await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True, "report": report})
+    await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True, "report": report,
+                       "report_status": "available"})
     return report
