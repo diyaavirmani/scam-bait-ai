@@ -106,3 +106,17 @@ async def test_notice_clarification_pauses_engagement_without_clearing_risk(v3):
     assert reply.mode == "neutral"
     case = await runtime.store.get_case(cid)
     assert case["fraud_assessment"] == "needs_review" and not case["victim_report"]
+
+
+@pytest.mark.parametrize("message", [
+    "Please stop sending me messages.",
+    "Don't contact me any more.",
+    "That is all for today, thank you.",
+    "अब मुझे कॉल मत करो।",
+    "Bas, baat band kijiye.",
+])
+async def test_courteous_stop_requests_close(v3, message):
+    runtime, sc = v3
+    cid = await new_case(runtime, "api", "api:stop")
+    reply = await orch.handle_message(cid, "api", message)
+    assert reply.closed and not sc.calls["persona"]

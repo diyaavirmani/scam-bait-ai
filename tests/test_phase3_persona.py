@@ -110,3 +110,17 @@ def test_long_chat_language_and_repetition_control(lang):
             assert not guard.is_repeat(line, recent)
             assert guard.reply_guard(line, lang) == (line, [])
             history.extend([meena(line), sender("Go ahead.")])
+
+
+async def test_non_demo_prompt_does_not_roleplay(tmp_path):
+    from test_a2_fakes import install
+    from test_a2_persona import _ok_handler
+    runtime = await install(tmp_path, _ok_handler)
+    try:
+        await persona.persona_turn("support", [sender("I am getting in touch regarding your bill.")],
+                                   [], "en", "bait", ["upi"])
+        prompt = runtime.cerebras.calls[0]["messages"][0]["content"]
+        assert "automated assistant" in prompt and "Meena" not in prompt
+        assert "Never roleplay" in prompt and "Never request" in prompt
+    finally:
+        await runtime.store.close()

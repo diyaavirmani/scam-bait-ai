@@ -104,8 +104,10 @@ async def test_call_starts_neutral_and_meena_only_after_persona_mode(env):
     assert sess["instructions"] == modes.NEUTRAL_INSTRUCTIONS and "Meena" not in json.dumps(conn.received)
     assert modes.GREETING in conn.of(lp.INSTRUCTIONS_APPEND)[0]["content"]
     assert br.on_mode in orch._call_listeners[CASE]
+    from dataclasses import replace
+    br.settings = replace(br.settings, app_mode="synthetic_demo")
     await orch._notify_call(CASE, "persona", "scam_confirmed")
-    await until(lambda: len(conn.of(lp.INSTRUCTIONS_APPEND)) == 3)
+    await until(lambda: len(conn.of(lp.INSTRUCTIONS_APPEND)) == 1 + len(modes.split_content(modes.PERSONA_INSTRUCTIONS)))
     persona_text = " ".join(m["content"] for m in conn.of(lp.INSTRUCTIONS_APPEND)[1:])
     assert persona_text == modes.PERSONA_INSTRUCTIONS and br.mode == "persona"
     assert all(m["delegation_id"] is None and m["event_id"].startswith("mode") for m in conn.of(lp.INSTRUCTIONS_APPEND)[1:])
@@ -567,3 +569,20 @@ async def test_nudge_from_orchestrator_is_sent(env):
     conn = env["live"].conn
     await until(lambda: any(m.get("event_id", "").startswith("nudge") for m in conn.of(lp.INSTRUCTIONS_APPEND)))
     await stop_call(tw, task)
+
+
+async def test_local_call_stays_disclosed_and_stop_has_no_goodbye(env):
+    tw, task, br = await started_call(env)
+    conn = env["live"].conn
+    await orch._notify_call(CASE, "persona", "provisional_scam")
+    await until(lambda: len(conn.of(lp.INSTRUCTIONS_APPEND)) >= 2)
+    text = " ".join(m["content"] for m in conn.of(lp.INSTRUCTIONS_APPEND)[1:])
+    assert "automated AI assistant" in text and "Meena" not in text
+    assert "Never ask" in text
+    count = len(conn.of(lp.COMMENTARY_APPEND))
+    await orch._notify_call(CASE, "closed", "sender_stop")
+    await until(lambda: br._withhold and br.mode == "closed")
+    await audio(conn, 2)
+    await stop_call(tw, task)
+    assert len(conn.of(lp.COMMENTARY_APPEND)) == count
+    assert not tw.events("media")

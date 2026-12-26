@@ -401,7 +401,9 @@ async def test_cancelled_persona_generation_is_never_sent(v3):
     await drain()
     assert r.mode == "wrap_up" and r.closed and "who is this" not in r.text.lower()
     replies = [e.data for e in await rt.store.events_for_case(cid) if e.type == "persona.reply"]
-    assert replies[-1]["mode"] == "wrap_up" and replies[-1]["degraded"] is False
+    # No new event, even a fallback goodbye, may follow a reviewer closure.
+    assert not r.text and not r.degraded and r.coalesced
+    assert len(replies) == 1 and replies[0]["turn"] == 1
     await assert_agree(rt, cid)
 
 

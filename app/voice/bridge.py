@@ -711,8 +711,7 @@ class CallBridge:
             except Exception:
                 current = "neutral"
             if current != "neutral" and current != self.mode:
-                self._set_mode(current)
-                plan = modes.plan_for(current)
+                plan = self._set_mode(current)
         if plan is not None:
             await self._apply_plan(plan, self._mode_seq)
 
@@ -827,8 +826,8 @@ class CallBridge:
             await self._clear("barge_in")
 
     # ---------- conversation modes (orchestrator listener) ----------
-    def _set_mode(self, mode: str) -> Optional[modes.ModePlan]:
-        plan = modes.plan_for(mode)
+    def _set_mode(self, mode: str, reason: str = "") -> Optional[modes.ModePlan]:
+        plan = modes.plan_for(mode, synthetic=self.settings.app_mode == "synthetic_demo", reason=reason)
         if plan is None:
             return None
         self._mode_seq += 1
@@ -843,7 +842,7 @@ class CallBridge:
         instructions go out from a bridge task, in order, and a newer mode supersedes one not yet sent."""
         if self._cleaned or self.mode == "closed":
             return
-        plan = self._set_mode(mode)
+        plan = self._set_mode(mode, reason_code)
         if plan is None:
             log.info("call %s: ignoring unknown mode %r", self.call_sid, mode)
             return

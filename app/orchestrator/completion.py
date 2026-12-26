@@ -10,17 +10,18 @@ from app.runtime import get_runtime
 _STOP = re.compile(
     r"(?:(?:please|kindly|bas|ab|अब|कृपया)[ ,]+)*"
     r"(?:stop(?: (?:replying|messaging|contacting|calling|texting|responding|talking)(?: (?:to )?me)?)?"
-    r"|(?:end|finish|close) (?:this|the|our) (?:conversation|chat|investigation)"
-    r"|(?:do not|don't) (?:reply|message|text|contact|call)(?: me)?(?: again)?"
+    r"|stop sending (?:me )?(?:messages|texts|emails)"
+    r"|(?:end|finish|close) (?:this|the|our) (?:conversation|chat|investigation|call)"
+    r"|(?:do not|don't) (?:reply|message|text|contact|call)(?: me)?(?: again| any ?more| further)?"
     r"|i (?:do not|don't) want to (?:continue|talk|chat)(?: anymore)?"
-    r"|(?:conversation |baat |chat )?(?:khatam|khatm|band) karo"
+    r"|(?:conversation |baat |chat )?(?:khatam|khatm|band) (?:karo|kar do|kijiye|kariye)"
     r"|(?:mujhe )?(?:message|msg|reply|call) mat (?:karna|karo)"
-    r"|(?:बात |मैसेज |चैट )?(?:बंद|खत्म) करो|(?:मुझे )?मैसेज मत करना)"
+    r"|(?:बात |मैसेज |चैट )?(?:बंद|खत्म) (?:करो|कीजिए)|(?:मुझे )?(?:मैसेज|कॉल|फोन) मत (?:करना|करो|कीजिए))"
     r"(?: please)?"
 )
 _BYE = re.compile(r"(?:(?:ok(?:ay)?|thanks?|thank you|alright|ji|theek hai)[ ,]+)*"
                   r"(?:bye(?: bye)?|good ?bye|alvida|tata|that's all|that is all|अलविदा|बस इतना ही)"
-                  r"(?:[ ,]+(?:thanks?|thank you|busy now|for now|take care|sir|ji))?")
+                  r"(?: for (?:now|today))?(?:[ ,]+(?:thanks?|thank you|busy now|for now|take care|sir|ji))?")
 _RESOLVED = re.compile(r"(?:(?:ok|thanks?|thank you|great)[ ,]+)*(?:that (?:helped|answers my question|solved it)"
                        r"|(?:problem|issue) resolved|all clear|understood|samajh gaya|ho gaya)")
 _FINAL_DETAILS = re.compile(r"\b(?:no (?:other|more|further) (?:details|information)(?: (?:are )?needed)?"

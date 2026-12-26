@@ -638,7 +638,8 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
             st.termination_pending = ""
         log.exception("persisting scammer message failed for %s", case_id)
         st.degraded_count += 1
-        return Reply(case_id=case_id, text="" if ending else fallback_reply(text), degraded=True, turn=st.scammer_count,
+        return Reply(case_id=case_id, text="" if ending else fallback_reply(text, mode="neutral"),
+                     degraded=True, turn=st.scammer_count,
                      verdict=st.verdict, scam_type=st.scam_type)  # type: ignore[arg-type]
     st.scammer_count += 1
     my_turn = st.scammer_count
@@ -686,9 +687,7 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
         if pending and not policy.scam_signal(st.snap, st.basis):
             return await _guidance_turn(st, text)  # a closed case: guidance, never reopened
         if st.closed:
-            out, _ = reply_guard(fallback_reply(text, mode="wrap_up"), detect_language(text))
-            return Reply(case_id=case_id, text=out, closed=True, turn=st.scammer_count, verdict=st.verdict,
-                         scam_type=st.scam_type, mode="wrap_up")  # type: ignore[arg-type]
+            return await _suppress_reply(st)
         return await _turn(st, text, decision)
 
 
@@ -830,7 +829,7 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
         # baiting and no suspect attribution; never treated as safe either (D-02).
 
     task = early.pop("task", None)
-    if early.get("obsolete") or early.get("help"):
+    if st.closed or early.get("obsolete") or early.get("help"):
         if task:
             task.cancel()
         if early.get("help") and not st.termination_pending and not st.closed and not _reviewer_decided(st):
@@ -851,41 +850,44 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
             task.cancel()
         turn, err = await _run_persona(st, *persona_args(mode))
 
-    if st.termination_pending or assistance_pending(st.case_id):
+    if st.closed or st.termination_pending or assistance_pending(st.case_id):
         return await _suppress_reply(st)
     withdrawn = mode == "bait" and st.snap.mode != "persona"
     if withdrawn:  # a reviewer or a newer verdict withdrew engagement while the reply was generated
         log.info("bait reply dropped on %s: mode is now %s", st.case_id, st.snap.mode)
-        turn, mode = None, ("wrap_up" if st.closed else "neutral")
+        turn, mode = None, "neutral"
     degraded = turn is None and not withdrawn
     if degraded:
         st.degraded_count += 1
         if err == "rate_limit_quota":
             await _emit(st, "task.retrying", {"step": "persona", "model": rt.settings.persona_model,
                                               "retry_in_ms": 0, "reason": "quota"})
+    style = "neutral" if mode == "bait" and rt.settings.app_mode != "synthetic_demo" else mode
     if turn is not None:  # persona_turn already applied the conversation rules (repeats, re-asks, recall)
-        text, flags = reply_guard(turn.reply, language)
+        text, flags = reply_guard(turn.reply, language, mode=style)
     else:  # a canned line: varied against this case's recent replies
         history = list(mem["history"])
         recent = [h.get("text", "") for h in history if h.get("role") == "persona"][-5:]
-        text, flags = reply_guard(fallback_reply(latest, language, mode, history=history), language, recent=recent,
-                                  mode=mode)
+        text, flags = reply_guard(fallback_reply(latest, language, style, history=history), language,
+                                  recent=recent, mode=style)
     if flags:
         log.info("reply guard flags on %s: %s", st.case_id, flags)
 
+    if st.closed or st.termination_pending or assistance_pending(st.case_id):
+        return await _suppress_reply(st)
     try:
         pmid = await _remember(st, "persona", text, delivery="pending")  # the channel records the outcome
     except Exception:
         log.exception("persisting persona reply failed for %s", st.case_id)
         pmid = None
-    if st.termination_pending or assistance_pending(st.case_id):
+    if st.closed or st.termination_pending or assistance_pending(st.case_id):
         return await _suppress_reply(st, pmid)
     await _emit(st, "persona.reply", {"text": text, "message_id": pmid, "turn": st.scammer_count, "mode": mode,
                                       "degraded": degraded, "language": language,
                                       "reply_source": turn.reply_source if turn else "fallback"})
-    if turn is not None and not st.termination_pending and not assistance_pending(st.case_id):
+    if turn is not None and not st.closed and not st.termination_pending and not assistance_pending(st.case_id):
         await _after_persona(st, turn, mode)
-    if st.termination_pending or assistance_pending(st.case_id):
+    if st.closed or st.termination_pending or assistance_pending(st.case_id):
         return await _suppress_reply(st, pmid)
     if decision.complete:
         await _close(st, code=decision.reason)
@@ -958,8 +960,6 @@ CALL_BATCH_SYSTEM = (
     "card, url, apk, email, crypto_wallet, social_handle, name, employee_id, organisation, amount, "
     "reference_code) and write a 1 to 2 line summary of the whole call so far for an investigator."
 )
-WRAP_UP_PERSONA = ("Wrap up the call politely now, as Meena: say someone has come to the door and you must go. "
-                   "Do not share any details.")
 WRAP_UP_NEUTRAL = "Wrap up the call politely now and say goodbye. Do not share any details."
 # assistance on a call without a listening bridge: the vetted guidance text, said as it is
 ASSIST_NUDGE = "Stop playing any character. Speak calmly as a helper and tell the caller exactly this: "
@@ -1231,6 +1231,12 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
     st.caller_turns += 1
     if mid:
         st.last_scammer_mid = max(st.last_scammer_mid, mid)
+    if completion.termination(text) == "sender_stop":
+        # Consent to continue has been withdrawn. The bridge silences playback;
+        # transport shutdown still owns its normal disconnect and final captions.
+        _cancel_investigations(st)
+        await _close(st, "sender_stop")
+        return None
     if st.caller_turns == 1 and not kind:
         for f in opening_facts(text):
             memory.add_key_fact(st.case_id, f)
@@ -1328,16 +1334,9 @@ def _nudge(st: CaseState) -> Optional[str]:
     mode = st.snap.mode
     if mode in ("closed", "assistance", "automated_observation"):
         return None
-    if st.caller_turns >= CALL_WRAP_UP_TURNS or mode == "wrap_up":
-        nudge = WRAP_UP_PERSONA if st.snap.fraud in session.ENGAGEABLE_FRAUD else WRAP_UP_NEUTRAL
-    elif mode == "persona":
-        missing = _missing(st)
-        if not missing:
-            return None
-        nudge = ("As Meena, politely ask the caller to say their " + missing[0].replace("_", " ")
-                 + " again slowly so you can note it down. Ask only once. Never share real details.")
-    else:
+    if st.caller_turns < CALL_WRAP_UP_TURNS and mode != "wrap_up":
         return None
+    nudge = WRAP_UP_NEUTRAL
     if nudge == st.last_nudge:
         return None
     st.last_nudge = nudge

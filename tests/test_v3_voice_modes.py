@@ -17,7 +17,7 @@ def test_persona_text_keeps_character_and_never_denies_ai():
     assert "do not claim to be human" in text and "only now and then" in text
     assert "Never say or hint that you are an AI" not in text and "you are just Meena" not in text
     assert "do not ask for the same one again" in text and "Mirror the caller" in text
-    plan = modes.plan_for("persona")
+    plan = modes.plan_for("persona", synthetic=True)
     assert all(kind == "instructions" and len(c) <= lp.APPEND_MAX_CHARS for kind, c in plan.steps)
     assert " ".join(c for _, c in plan.steps) == text
     assert not plan.withhold_output and not plan.end_stream

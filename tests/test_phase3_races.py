@@ -84,3 +84,37 @@ async def test_generation_deadline_uses_same_fallback_as_provider_outage(rt):
     report = await write_case_report(case["id"])
     assert runtime.openai.calls == 1
     assert report["generated_by"] == "openai_responses_fallback"
+
+
+async def test_review_closure_suppresses_inflight_neutral_and_bait_replies(v3):
+    from test_v3_voice_fakes import until
+    runtime, sc = v3
+    for decision in ("not_scam", "scam"):
+        sc.opening = decision
+        cid = await new_case(runtime, "api", "api:close-" + decision)
+        sc.gates["persona"] = asyncio.Event()
+        before = sc.calls["persona"]
+        task = asyncio.create_task(orch.handle_message(cid, "api", "Will you call later if I am at home?"))
+        await until(lambda: sc.calls["persona"] > before and orch._states[cid].snap.fraud != "unknown")
+        await orch.apply_review(cid, "not_scam", "legitimate conversation", "reviewer")
+        sc.gates["persona"].set()
+        reply = await task
+        assert reply.closed and reply.coalesced and not reply.text
+        assert not await runtime.store.count_messages(cid, "persona")
+        assert all(e.type != "persona.reply" for e in await runtime.store.events_for_case(cid))
+
+
+async def test_call_never_solicits_payment_details_and_stops_before_disconnect(v3):
+    from test_v3_orch_support import caller
+    runtime, sc = v3
+    cid = await new_case(runtime)
+    nudges = await caller(cid, SCAM_LINE, "We are still waiting for your payment.")
+    assert not any(nudges)
+    assert (await caller(cid, "Stop replying.")) == [None]
+    case = await runtime.store.get_case(cid)
+    assert case["completion_reason"] == "sender_stop" and case["transport_status"] == "live"
+    assert case["status"] == "closed"
+    await orch.end_call(cid)
+    await drain()
+    assert (await runtime.store.get_case(cid))["transport_status"] == "ended"
+    assert len(sc.reports) == 1

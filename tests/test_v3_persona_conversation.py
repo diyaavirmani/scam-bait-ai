@@ -123,13 +123,15 @@ async def test_max_two_asks_per_field_then_move_on(tmp_path):
     assert state["asked"]["url"] == 2 and "url" in state["do_not_ask"] and state.get("may_ask") != "url"
 
 
-async def test_no_verbatim_or_near_verbatim_repeat(tmp_path):
+@pytest.mark.parametrize("app_mode,style", [("synthetic_demo", "bait"), ("live", "neutral"), ("local_dev", "neutral")])
+async def test_no_verbatim_or_near_verbatim_repeat(tmp_path, monkeypatch, app_mode, style):
+    monkeypatch.setenv("APP_MODE", app_mode)
     await install(tmp_path, _reply("Hold on, I am writing this down slowly, please go on!"))
     history = [S("Your SIM will be blocked."), P("Hold on, I am writing this down slowly. Please go on."),
                S("Write fast.")]
     turn = await persona_turn("c_repeat", history, [], "en", "bait", [])
     assert guard.similarity(turn.reply, history[1]["text"]) < guard.SIMILARITY_THRESHOLD
-    assert turn.reply in guard.VARIED_LINES["bait"]["en"]
+    assert turn.reply in guard.VARIED_LINES[style]["en"]
 
 
 async def test_varied_lines_never_repeat_across_a_long_chat(tmp_path):

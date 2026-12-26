@@ -67,13 +67,9 @@ VARIED_LINES = {
                "मुझे थोड़ा सोचने दीजिए।", "बताने के लिए शुक्रिया।"],
     },
     "wrap_up": {
-        "en": ["My grandson has come home, I have to go now. Bye.",
-               "My phone battery is dying, I will talk later. Bye.",
-               "I have to leave for the temple now. Bye."],
-        "hinglish": ["Mera pota aa gaya hai, ab jaana hoga. Bye.",
-                     "Phone ki battery khatam ho rahi hai, baad mein baat karte hain. Bye."],
-        "hi": ["मेरा पोता आ गया है, अब जाना होगा। नमस्ते।",
-               "फ़ोन की बैटरी ख़त्म हो रही है, बाद में बात करते हैं। नमस्ते।"],
+        "en": ["Thank you. Goodbye.", "I'll leave it here. Bye.", "Take care. Goodbye."],
+        "hinglish": ["Theek hai, shukriya. Bye.", "Ab yahin rukte hain. Bye."],
+        "hi": ["यहीं रुकते हैं। नमस्ते।", "धन्यवाद। नमस्ते।"],
     },
 }
 

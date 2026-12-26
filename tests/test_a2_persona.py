@@ -79,7 +79,8 @@ def _ok_handler(step, kw):
             "summary": "Investment scam: fake SEBI advisor Rahul Mehta.", "still_scam": True, "confidence": 0.9}
 
 
-async def test_persona_turn_call_shape_and_prompt(tmp_path):
+async def test_persona_turn_call_shape_and_prompt(tmp_path, monkeypatch):
+    monkeypatch.setenv("APP_MODE", "synthetic_demo")
     rt = await install(tmp_path, _ok_handler)
     history = [{"role": "scammer", "text": "Hello sir, I am Rahul Mehta. Your referral code is GOLD77."},
                {"role": "persona", "text": "Who is this?"},
