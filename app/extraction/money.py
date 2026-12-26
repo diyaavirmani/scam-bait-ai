@@ -101,7 +101,7 @@ def amount_span(value: str, text: str) -> tuple[int, int] | None:
 
 
 _AMENDMENT = re.compile(
-    r"\b(?:correction|typo|i meant|(?:correct|revised) (?:amount|fee|price)(?: is)?|"
+    r"\b(?:correction|typo|i meant|actually,? it was|(?:correct|revised) (?:amount|fee|price)(?: is)?|"
     r"(?:amount|fee|price) should (?:read|be)|sahi (?:amount|rakam))\b|सही रकम|सुधार", re.I)
 
 

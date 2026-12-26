@@ -24,9 +24,9 @@ class Intent(StrEnum):
 PROTECTED = {Intent.HELP, Intent.REPORT, Intent.RECOVERY, Intent.VERIFY}
 _ACK = re.compile(r"(?:ok(?:ay)?|yes|h+m+|ji|haan?|theek hai|continue|hello|hi|hey|namaste|जी|हाँ|ठीक है|हां|नमस्ते)[\s.!?।]*")
 _VERIFY = re.compile(
-    r"\b(?:is|are|was|could|do you think|can i trust|how (?:do|can) i verify)\b.{0,68}\b"
-    r"(?:real|genuine|legit(?:imate)?|true|authentic|fake|scam|safe|trustworthy|fraud|valid)\b"
-    r"|\b(?:yeh?|kya|sach|kaise|asli|sahi|hai)\b.{0,40}(?:genuine|asli|sahi|real|fake|scam|sach)\b"
+    r"(?<!this )(?<!it )(?<!that )\b(?:(?:is|are|was|could)\s+(?:this|it|that|the|they|these|he|she|such)|do you think|can i trust|how (?:do|can) i verify)\b"
+    r"[^.!?]{0,60}\b(?:real|genuine|legit(?:imate)?|true|authentic|fake|scam|safe|trustworthy|fraud|valid)\b"
+    r"|\b(?:yeh?|kya|kaise)\b[^.!?]{0,36}(?:genuine|asli|sahi|real|fake|scam|sach)\b(?: hai| h| he)?\s*(?:kya|[?]|$)"
     r"|(?:genuine|legit|real|asli|sahi|fake|scam|sach)\s*(?:h(?:ai|e)?\s*)?(?:kya|\?)"
     r"|(?:क्या|कैसे|कहीं).{0,55}(?:असली|सही|सच|फर्जी|फ़र्ज़ी|धोखा|वैध|भरोसा|सुरक्षित)|असली है[?？]")
 _ADVICE = re.compile(
@@ -40,8 +40,8 @@ _REPORT = re.compile(
     r"(?:said|told me|called me|asked|asking|demanded|threatening|wants? me|sent me|messaged me)\b"
     r"|\b(?:sms|message|text|mail|call|notice) (?:that )?i (?:got|received)|\b(?:it|the message|the sms) says\b"
     r"|\b(?:i am |i'm |want to |to )report(?:ing)? (?:a|an|this|the)|\b(?:i was quoting|just forwarding|friend's message)"
-    r"|\b(?:unhone|usne|kisi ne|koi|woh?|ve)\b.{0,52}(?:bola|kaha|maang|mang|puch|kiya|bhej|rha|raha|rahe)"
-    r"|\b(?:mujhe|muje|mere|meri|hamare|humko|mujhse|mereko)\b.{0,65}(?:aaya|aya|aayi|mila|mili|kiya|bhej|maang|mang)"
+    r"|\b(?:unhone|usne|kisi ne|koi mujhe|wo mujhe)\b.{0,52}(?:bola|kaha|maang|mang|puch|kiya|bhej|rha|raha|rahe)"
+    r"|\b(?:mujhe|muje|mere|meri|hamare|humko|mujhse|mereko)\b.{0,65}(?:aaya|aya|aayi|mila|mili|bheja|bheji|maang|mang)"
     r"|maine sirf .{0,18}forward|(?:मुझे|मेरे|मेरी|किसी ने|उसने|उन्होंने|वो लोग).{0,64}(?:कहा|बोला|मांग|माँग|भेज|किया|आया|आई|मिला|धमक)")
 _CONTEXT = re.compile(
     r"bank|kyc|account|otp|fraud|scam|money|link|call|sms|message|email|request|offer|payment|transfer|"
@@ -49,9 +49,9 @@ _CONTEXT = re.compile(
     r"खात|बैंक|फोन|कॉल|मैसेज|संदेश|पैस|भुगतान|धमक|लिंक|नौकरी|भेज|ठग|धोख")
 _FORWARD = re.compile(r"^(?:fwd?|forwarded(?: message)?|quoted|फॉरवर्ड)\b|^(?:[\"“'‘]).+[\"”'’]$")
 _NEGATIVE = re.compile(
-    r"\b(?:didn't|did not|never|haven't|have not|hasn't|has not|no money|not yet|not)\b.{0,25}\b(?:pay|paid|sent|send|transfer\w*|debited)\b"
+    r"\b(?:didn't|did not|never|haven't|have not|hasn't|has not|no money|not yet)\b.{0,25}\b(?:pay|paid|sent|send|transfer\w*|debited)\b"
     r"|(?:paise|paisa|payment|transfer|maine).{0,25}(?:nahi|nhi|nahin|nai)\s*(?:ki|kari|kiya|kiye|bhej|di)"
-    r"|(?:पैस|भुगतान|मैंने|रुपये).{0,30}नहीं(?: भेज| क| द| कट)")
+    r"|(?:पैस|भुगतान|मैंने|रुपये).{0,30}नहीं(?: भेज| की| किया| दिए| कट)")
 _FAILED = re.compile(r"(?:transaction|payment|transfer|भुगतान|ट्रांजैक्शन).{0,22}(?:failed|declined|reversed|didn't go through|fail hua|विफल|असफल|फेल)")
 _SENT = re.compile(
     r"\b(?:i|we|my \w+)\s+(?:(?:have|has|had|already|just|actually|also)\s+){0,3}(?:paid|transferred|wired|deposited|sent)\b"
@@ -91,7 +91,7 @@ def interpret(text: str, previous: str = "") -> Signal:
     risk = bool(_DIRECT.search(line))
     context = bool(_CONTEXT.search(line) or _CONTEXT.search(previous.casefold()))
     quoted = bool(_FORWARD.search(line) or (speaker != line and risk))
-    reported = bool((_REPORT.search(speaker) and (context or "quot" in speaker or "forward" in speaker
+    reported = bool((_REPORT.search(speaker) and (context or "asked me" in speaker or "quot" in speaker or "forward" in speaker
                                                 or "friend's message" in speaker)) or quoted)
     hypothesis = safety._HYPOTHETICAL.search(speaker)
     if not kind and ((hypothesis and hypothesis[0] != "unless") or
@@ -110,7 +110,7 @@ def interpret(text: str, previous: str = "") -> Signal:
             and not safety._TO_LISTENER.search(speaker) and not safety._PAY_TO.search(speaker)
             and (safety._FRAUD_CUE.search(speaker) or _CONTEXT.search(previous.casefold())
                  or re.search(r"already|them\b|₹|my \w+ (?:has |had )?transferred|ab kya|कट गए|भेज दिए", speaker))
-            and not re.search(r"prevention|electricity|to my \w+|your (?:number|account)", speaker)
+            and not re.search(r"prevention|electricity|to my \w+|your (?:number|account)|card block", speaker)
             and (_SENT.search(speaker) or _COMPROMISE.search(speaker))):
         paid = _SENT.search(speaker) or re.search(r"debited|deducted|kat gay|कट गए", speaker)
         return Signal(Intent.RECOVERY, "reported_harm", "reported_loss",
@@ -138,7 +138,7 @@ def project(case: dict, messages: list[dict], events: list) -> dict | None:
     """Only committed, case-local sender observations can support a purpose."""
     sources = {m["id"] for m in messages if m["role"] == "scammer" and m.get("case_id", case["id"]) == case["id"]}
     history = []
-    transaction = ""
+    transaction, transaction_mid = "", None
     risk = False
     for event in events:
         if event.case_id != case["id"] or event.type not in ("message.received", "transcript.committed"):
@@ -152,7 +152,7 @@ def project(case: dict, messages: list[dict], events: list) -> dict | None:
         except (KeyError, ValueError, TypeError):
             continue
         if signal.get("transaction"):
-            transaction = signal["transaction"]
+            transaction, transaction_mid = signal["transaction"], mid
         risk |= bool(signal.get("risk"))
         if history:
             prior = history[-1]["intent"]
@@ -174,7 +174,7 @@ def project(case: dict, messages: list[dict], events: list) -> dict | None:
             current.update(intent=Intent.ADVERT.value, reason="commercial_context")
         elif case["fraud_assessment"] == "legitimate":
             current.update(intent=Intent.ORDINARY.value, reason="ordinary_context")
-    return {**current, "transaction": transaction or None, "warning_signs": risk, "history": history,
+    return {**current, "transaction_message_id": transaction_mid, "transaction": transaction or None, "warning_signs": risk, "history": history,
             "mode": case["conversation_mode"], "clarify": case["conversation_mode"] == "clarification"}
 
 

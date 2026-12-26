@@ -926,6 +926,10 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
         recent = [h.get("text", "") for h in history if h.get("role") == "persona"][-5:]
         text, flags = reply_guard(fallback_reply(latest, language, style, history=history), language,
                                   recent=recent, mode=style)
+    if "?" in text and mode == "neutral":
+        from app.checklist import clarification_available
+        if not clarification_available(mem["history"]):
+            text = {"hi": "ठीक है।", "hinglish": "Theek hai."}.get(language, "Understood.")
     if flags:
         log.info("reply guard flags on %s: %s", st.case_id, flags)
 

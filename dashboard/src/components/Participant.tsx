@@ -1,4 +1,5 @@
-import type { ParticipantState } from '../lib/types';
+import { Checklist } from './Checklist';
+import type { ParticipantState, ChecklistState } from '../lib/types';
 
 const labels: Record<string, string> = {
   suspected_fraud_attempt: 'Suspected fraud attempt', recovery_assistance: 'Possible harm reported',
@@ -28,7 +29,7 @@ const modes: Record<string, string> = {
 };
 
 export function Participant({ data, jump }: {
-  data: { case: { id: string }; participant?: ParticipantState | null; messages: {id: number}[] };
+  data: { case: { id: string }; checklist?: ChecklistState; participant?: ParticipantState | null; messages: {id: number}[] };
   jump?: (id: number) => void;
 }) {
   const item = data.participant;
@@ -46,5 +47,6 @@ export function Participant({ data, jump }: {
         <ol>{item.history.map(row => <li key={row.message_id}>{source(row.message_id, labels[row.intent] || 'Unclear intent')}</li>)}</ol>
       </details>}
     </>}
+    {data.checklist && <Checklist value={data.checklist} openSource={source} messages={data.messages} />}
   </section>;
 }

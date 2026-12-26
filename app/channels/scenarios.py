@@ -45,4 +45,10 @@ SCENARIOS = {
         ("Automated notification from Fern Example Bank. Your account was debited ₹650.",
          "Your scheduled bill payment has been processed. No further action is required.",
          "This is an automated receipt. We never ask you to share a PIN.")),
+    "verification": Scenario(
+        "A message to check", "Check the advice given to someone who received a request.",
+        ("I received a job offer.", "They want a registration fee.", "The amount is ₹2,000.", "Is this genuine?")),
+    "clarification": Scenario(
+        "A change of context", "Follow a sender as they explain the source of a message.",
+        ("Your bank account will be blocked. Update your KYC.", "Sorry, this is the SMS I received. Is it genuine?")),
 }

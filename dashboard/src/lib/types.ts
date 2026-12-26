@@ -110,7 +110,12 @@ interface Observation { intent: string; reason: string; message_id: number }
 export interface ParticipantState extends Observation {
   mode: string; warning_signs: boolean; clarify: boolean; transaction: string | null; history: Observation[];
 }
+export interface ChecklistState {
+  category: string | null; review: boolean; next_action: string; established: number; applicable: number;
+  objectives: { id: string; observation: string; status: string; message_ids: number[]; evidence_ids: number[] }[];
+}
 export interface CaseData {
+  checklist?: ChecklistState;
   participant?: ParticipantState | null;
   report_state?: ReportState;
   evidence_records?: EvidenceRecord[];

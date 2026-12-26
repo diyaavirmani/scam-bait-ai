@@ -198,7 +198,7 @@ async def _write_once(case_id: str) -> dict:
         intel = annotate_intel(intel, records)
     await _emit(case, {"report_status": "generating", "report": None, "input_revision": current})
     try:
-        return await _generate(rt, case, messages, intel, current)
+        return await _generate(rt, case, messages, intel, current, records)
     except (ProviderError, OSError, ValueError, TimeoutError) as exc:
         code = exc.kind if isinstance(exc, ProviderError) else "generation_failed"
         if code not in ("outage", "unavailable", "timeout", "rate_limit_quota", "bad_output"):
@@ -210,7 +210,7 @@ async def _write_once(case_id: str) -> dict:
         return {}
 
 
-async def _generate(rt, case, messages, intel, current):
+async def _generate(rt, case, messages, intel, current, records):
     case_id = case["id"]
     payload = _input_block(case, messages, intel)
     suspect = is_suspect(case)
@@ -260,6 +260,8 @@ async def _generate(rt, case, messages, intel, current):
     if hasattr(rt.store, "events_for_case"):
         from app.orchestrator.intent import project
         report["participant"] = project(case, messages, await rt.store.events_for_case(case_id, 2000))
+        from app.checklist import evaluate
+        report["checklist"] = evaluate(case, messages, records, report["participant"])
     report["input_revision"] = current
     report["fraud_assessment"] = assessment(case)
     report["provisional"] = suspect and assessment(case) == "suspected"

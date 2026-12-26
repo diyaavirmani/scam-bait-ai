@@ -81,9 +81,11 @@ async def _case_detail(case_id: str) -> dict:
         from app.report.channels import channel_stats
         case["communication_stats"] = await channel_stats(store, case, messages)
     from app.orchestrator.intent import project
+    from app.checklist import evaluate
+    purpose = project(case, messages, events)
     turns = sum(1 for m in messages if m.get("role") == "scammer")
     return {
-        "participant": project(case, messages, events),
+        "participant": purpose, "checklist": evaluate(case, messages, records, purpose),
         "case": case, "messages": messages, "intel": intel, "evidence": evidence, "reviews": reviews,
         "events": [e.model_dump() for e in events], "turns": turns, "max_turns": max_turns(),
         "state": case_state(case), "report_state": report,

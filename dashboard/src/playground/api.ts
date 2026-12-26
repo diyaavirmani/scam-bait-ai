@@ -45,6 +45,7 @@ export interface Evidence {
   suspect: boolean;
 }
 export interface Snapshot {
+  checklist?: import('../lib/types').ChecklistState;
   participant?: import('../lib/types').ParticipantState | null;
   case: Investigation & {
     step: number;

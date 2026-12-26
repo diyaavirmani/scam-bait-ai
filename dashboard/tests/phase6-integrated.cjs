@@ -188,7 +188,7 @@ async function run(name, execute, viewport) {
 async function runAll() {
   await run('A. First visit', async page => {
     assert.equal(await page.locator('.pg-card').count(), 3);
-    assert.equal(await page.locator('.pg-scenario').count(), 6);
+    assert.equal(await page.locator('.pg-scenario').count(), 8);
     await capture(page, '01-first-visit');
     for (const [width, height] of [[1366, 768], [1280, 800], [1024, 768], [768, 1024],
       [390, 844], [375, 812], [360, 800]]) {
@@ -393,7 +393,9 @@ async function runAll() {
 
   await run('N. All guided scenarios', async page => {
     const session = await get(page, '/session');
-    assert.equal(session.scenarios.length, 6);
+    assert.deepEqual(session.scenarios.map(s => s.id), [
+      'recruitment', 'authority', 'kyc', 'investment', 'assistance', 'notice', 'verification', 'clarification',
+    ]);
     for (const [index, scenario] of session.scenarios.entries()) {
       const start = performance.now();
       const before = await fixture();
