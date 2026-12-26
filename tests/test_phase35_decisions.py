@@ -86,4 +86,5 @@ def test_conflicting_and_missing_assessments_are_not_negative_evidence():
     assert assess(None, None, receipt) == "unknown"
     assert assess(.55, .84, receipt + " Now forward the OTP.") == "scam"
     assert assess(.52, None, "Send the advance fee to unlock the full grant.") == "scam"
+    assert assess(.08, None, "Send the advance fee to unlock the full grant.") == "not_scam"
     assert assess(.52, None, "They asked me to send a deposit to unlock it.") == "unknown"

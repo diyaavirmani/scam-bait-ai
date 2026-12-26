@@ -235,7 +235,9 @@ def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
                 and min(scores) <= .65 and not _SECRET.search(context)):
             return fv.model_copy(update={"verdict": "not_scam", "scam_type": "not_a_scam", "risk": "unknown",
                                          "decided_by": "context", "reason_code": "transaction_status"})
-        if (fv.verdict != "scam" and _DEMAND.search(latest) and not _REPORTED.search(latest)
+        # A contextual cue can resolve an abstention, never overturn a
+        # conclusive negative (including a fresh final voice batch).
+        if (fv.verdict == "unknown" and _DEMAND.search(latest) and not _REPORTED.search(latest)
                 and not re.search(r"[‘“\"]|\b(?:i['’]ll|we (?:will|can)|must not|should not|not to)\b", latest, re.I)
                 and (_SECRET.search(latest) or (_PAYMENT.search(latest) and _LEVERAGE.search(context)))):
             return fv.model_copy(update={"verdict": "scam", "scam_type": "other", "risk": "unknown",
