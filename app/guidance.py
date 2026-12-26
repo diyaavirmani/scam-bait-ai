@@ -284,8 +284,8 @@ _SEEKING = re.compile(
 )
 _CHECK = re.compile(
     r"\b(?:is|was|could)\s+(?:this|it|that|the\s+(?:message|call|sms))\s+(?:be\s+)?(?:a\s+)?"
-    r"(?:fraud|scam|genuine|true|real|legit(?:imate)?|fake|safe)\b|\bkya\s+(?:yeh?|vo)\s+(?:fake|real|scam|fraud)\b"
-    r"|क्या\s*(?:यह|ये)\s*(?:धोखा|फर्जी|फ्रॉड)", re.IGNORECASE,
+    r"(?:fraud|scam|genuine|true|real|legit(?:imate)?|fake|safe)\b|\bkya\s+(?:yeh?|vo)\s+(?:fake|real|scam|fraud|asli|sahi|genuine|sach)\b"
+    r"|क्या\s*(?:यह|ये)\s*(?:धोखा|फर्जी|फ्रॉड|सही|असली)", re.IGNORECASE,
 )
 _REPORT = re.compile(
     r"\b(?:(?:i|we)\s+(?:want|need|have)\s+to|(?:how|where)\s+(?:do|can|should)\s+(?:i|we)|"
@@ -322,9 +322,44 @@ _POSSIBLE_EVENT = re.compile(
 )
 
 
+_INCIDENT = re.compile(
+    r"\b(?:police|arrest\w*|custody|cbi|threat\w*|pretend\w*|impersonat\w*|detained|dhamk\w*|"
+    r"kyc|otp|password|ransom|withdrawal|deposit|upi|blackmail\w*)\b|पुलिस|गिरफ्तार|धमकी", re.I)
+_FAMILY_CONTACT = re.compile(
+    r"\b(?:" + _RELATIVE + r"|mer[ei]\s+(?:papa|mummy|bhai|behen|pita|maa))\b.{0,95}"
+    r"\b(?:got|received|call|called|phoned|contacted|sent|message|asked)\b", re.I | re.S)
+_HELPLINE = re.compile(
+    r"\bis this (?:the |a )?(?:help(?:line| number)|number (?:that|for)).{0,64}\?", re.I)
+_RELAY = re.compile(
+    r"\b(?:whatsapp|sms|message|msg|mail)\s+(?:a+ya|mila)\b|"
+    r"\b(?:got|forwarded|received|sent me)\s+(?:me\s+)?(?:this|that|an? (?:sms|message|text))\b|"
+    r"मुझे.{0,40}(?:मिला|आया)", re.I)
+_CLARIFIES = re.compile(
+    r"\b(?:this|it|that) happened to (?:me|"+_RELATIVE+r")\b|"
+    r"\b(?:i(?:'m| am) (?:just )?asking|please (?:tell|advise)) .{0,35}\b(?:genuine|safe|real|scam|fraud)\b|"
+    r"\b(?:i|we) (?:have )?(?:already )?(?:paid|sent (?:the )?money to) (?:him|her|them)\b", re.I)
+_REPORTED_CALL = re.compile(
+    r"\b(?:called me|phoned me|i (?:received|got) a call|mujhe call aaya)\b.{0,90}"
+    r"\b(?:claiming|claimed|pretending|saying|said|bola|bol rahe)\b", re.I | re.S)
+_COMPROMISED = re.compile(
+    r"\b(?:i|we|maine|mene)\b.{0,45}\b(?:shared|gave|told|bata|diya)\b.{0,40}\b(?:otp|pin|code)\b|"
+    r"\b(?:maine|mene)\b.{0,55}\b(?:otp|pin|code)\b.{0,25}\b(?:bata|diya)\b", re.I)
+
+
 def _help_request(text: str, previous: str) -> bool:
+    if _FAMILY_CONTACT.search(text) and _INCIDENT.search(text):
+        return True
     suspicious = _SUSPICIOUS.search(text)
     financial = _FINANCIAL.search(text) or _MONEY_WORD.search(text)
+    if _HELPLINE.search(text) and (suspicious or financial or _FRAUD_CUE.search(text) or "1930" in text):
+        return True
+    if _REPORTED_CALL.search(text) and (_INCIDENT.search(text) or suspicious):
+        return True
+    for match in _COMPROMISED.finditer(text):
+        if re.search(r"\b(?:never|not|didn't|haven't|discount|promo|coupon|postal|zip)\b", match[0], re.I):
+            continue
+        if not _NEGATED_HI.search(match[0]) and not _framed(text, match.start()):
+            return True
     if (_REPORT.search(text) and (suspicious or _FRAUD_CUE.search(text))) or (_RECEIVED.search(text) and suspicious):
         return True
     if _CHECK.search(text) and (suspicious or _RECEIVED.search(text)):
@@ -336,7 +371,7 @@ def _help_request(text: str, previous: str) -> bool:
         request = _SEEKING.search(text)
         short_request = request and re.fullmatch(r"(?:\s+(?:me|us|please|pls|plz|check|it|this))*[?!.\s]*",
                                                  text[request.end():], re.IGNORECASE)
-        return bool(_CHECK.search(text) or short_request or _FORWARDED.search(text))
+        return bool(_CLARIFIES.search(text) or _CHECK.search(text) or short_request or _FORWARDED.search(text))
     return False
 
 
@@ -398,6 +433,9 @@ def assistance_kind(text: str, previous: str = "") -> str:
         return "possible_loss"
     if any(losses):
         return "reported_loss"
+    if t != raw and _RELAY.search(t) and (
+            _CHECK.search(t) or re.search(r"\b(?:fishy|suspicious|scam|weird|worried|fraud)\b", t, re.I)):
+        return "help"
     if _help_request(t, previous[:MAX_TEXT_CHARS]):
         return "help"
     # Quoted demands supply context for a question, never evidence of a payment by this sender.

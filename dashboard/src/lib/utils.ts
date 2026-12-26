@@ -40,7 +40,7 @@ export const KIND_LABEL: Record<string, string> = {
 
 export function deciderLabel(decidedBy?: string) {
   if (!decidedBy) return '';
-  if (decidedBy.startsWith('cerebras')) return 'Cerebras qwen-3.8-27b';
+  if (decidedBy.startsWith('cerebras')) return 'Cerebras';
   if (decidedBy === 'decisions') return 'OpenAI Decisions';
   if (decidedBy === 'regex') return 'Regex prefilter';
   return decidedBy;
@@ -53,6 +53,7 @@ export function personaMeta(cd: CaseData): Record<number, { model?: string; ms?:
   for (const e of cd.events) {
     if (e.type === 'metrics.speed' && e.data?.step === 'persona') last = e.data;
     if (e.type === 'persona.reply' && e.data?.message_id != null) {
+      if (e.data.reply_source && e.data.reply_source !== 'model') last = null;
       out[e.data.message_id] = { model: last?.model, ms: last?.ms, provider: last?.provider, degraded: !!e.data.degraded };
       last = null;
     }

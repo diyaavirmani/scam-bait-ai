@@ -58,11 +58,16 @@ export const DetectionPanel = ({ cd, health }: { cd: CaseData; health: Health | 
           {rows.slice(-8).map((e, i) => (
             <div key={(e.id ?? i) + ''} className="grid grid-cols-6 gap-2 items-center break-words text-xs p-2 rounded-lg bg-slate-50 border border-slate-100">
               <span className="col-span-2 text-xs font-bold uppercase text-slate-500">{e.data.recheck ? 'recheck' : e.data.stage}</span>
-              <span className="col-span-3">qwen <b>{pct(e.data.p_cerebras)}</b></span>
-              <span className="col-span-3">Decisions {e.data.decisions_available === false
+              <span className="col-span-3">Cerebras <b>{pct(e.data.p_cerebras)}</b></span>
+              <span className="col-span-3">Decisions {e.data.reason_code === 'low_risk_primary'
+                ? 'Not requested' : e.data.decisions_available === false
                 ? <span className="text-slate-600">Unavailable at detection</span> : <b>{pct(e.data.p_decisions)}</b>}</span>
               <span className={`col-span-2 font-bold ${e.data.verdict === 'scam' ? 'text-red-600' : e.data.verdict === 'not_scam' ? 'text-green-600' : 'text-slate-500'}`}>{e.data.verdict}</span>
               <span className="col-span-2 text-[11px] text-slate-500">{deciderLabel(e.data.decided_by)}</span>
+              {e.data.reason_code && <span className="col-span-full text-slate-600">
+                {e.data.reason_code.replaceAll('_', ' ')}
+                {e.data.models && Object.values(e.data.models).length > 0 && ' · ' + Object.values(e.data.models).join(', ')}
+              </span>}
             </div>
           ))}
         </div>

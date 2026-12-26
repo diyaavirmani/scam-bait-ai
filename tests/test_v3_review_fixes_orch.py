@@ -245,7 +245,9 @@ async def test_reviewer_not_scam_resets_the_scam_type(v3):
     assert case["scam_type"] == "unknown" and orch._states[cid].scam_type == "unknown"
     # the dashboard takes the scam type from the committed state, not from detector events
     events = await state_events(rt, cid)
-    assert events[0].data["state"]["scam_type"] == "digital_arrest"
+    first_fraud = next(i for i, e in enumerate(events) if e.data["dimension"] == "fraud")
+    assert all(e.data["state"]["scam_type"] == "unknown" for e in events[:first_fraud])
+    assert events[first_fraud].data["state"]["scam_type"] == "digital_arrest"
     assert events[-1].data["state"]["scam_type"] == "unknown"
 
 
@@ -253,7 +255,13 @@ async def test_export_verdict_history_lists_committed_decisions_only(v3):
     rt, sc = v3
     cid = await new_case(rt, "call", "call:hist")
     sc.decision, sc.batch = "scam", "raise"
-    await caller(cid, SCAM_LINE)
+    # Order the outage before the provisional response explicitly. Both are asynchronous.
+    sc.gates["recheck"] = asyncio.Event()
+    await orch.handle_call_transcript(cid, "caller", SCAM_LINE, True)
+    await asyncio.wait_for(orch._states[cid].call_batch_task, 5)
+    assert (await rt.store.get_case(cid))["fraud_assessment"] == "needs_review"
+    sc.gates["recheck"].set()
+    await drain()
     await orch.apply_review(cid, "not_scam", "legitimate", "analyst")
     # a detector opinion that was never applied (a stale result, or one after the review) is only an event
     await rt.bus.emit(Event(case_id=cid, channel="call", type="scam.detected", data={

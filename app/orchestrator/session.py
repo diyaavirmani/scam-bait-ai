@@ -80,7 +80,7 @@ FINAL_REASONS = frozenset({"detector_final_scam", "detector_final_legit", "final
 
 @dataclass(frozen=True)
 class Snapshot:
-    """Committed state of one case. current_interaction (latest segment) is kept in memory only."""
+    """Committed state of one case. current_interaction describes the latest segment."""
     transport: str = ""
     interaction: str = "unknown"
     fraud: str = "unknown"
@@ -215,7 +215,7 @@ def snapshot_from_row(case: dict) -> Snapshot:
                     commercial=case.get("commercial_intent") or "unknown", mode=mode, review=review, victim=victim,
                     assistance_kind=case.get("assistance_kind") or ("reported_loss" if victim else ""),
                     automation_kind=case.get("automation_kind") or "unknown",
-                    current_interaction=interaction if interaction in ("human", "automated") else "unknown",
+                    current_interaction=interaction if interaction in ("human", "automated") else (case.get("current_interaction") or "unknown"),
                     revision=int(case.get("decision_revision") or 0))
 
 
@@ -224,5 +224,5 @@ def columns(s: Snapshot) -> dict:
     return {"transport_status": s.transport, "interaction_type": s.interaction, "automation_kind": s.automation_kind,
             "commercial_intent": s.commercial, "fraud_assessment": s.fraud, "conversation_mode": s.mode,
             "review_status": REVIEW_STATE_TO_DECISION.get(s.review, ""), "victim_report": 1 if s.victim else 0,
-            "assistance_kind": s.assistance_kind,
+            "assistance_kind": s.assistance_kind, "current_interaction": s.current_interaction,
             "decision_revision": s.revision, "verdict": legacy_verdict(s.fraud), "status": legacy_status(s)}

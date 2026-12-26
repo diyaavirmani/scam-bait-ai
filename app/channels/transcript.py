@@ -79,6 +79,14 @@ def _prepare(body: Transcript) -> tuple[list[dict], str]:
 
 
 async def _assess(st: orch.CaseState, lines: list[dict], kind: str) -> None:
+    # This case already holds the complete imported history. Observe the claimed roles in order.
+    st.observations.clear()
+    for msg in lines:
+        if msg["role"] == "scammer":
+            st.last_scammer_mid = msg["id"]
+            await orch._classify(st, msg["text"], None, None, reconcile=False)
+        else:
+            st.observations.append(orch.TurnObservation(role="persona", text=msg["text"]))
     if kind:
         # Consider a follow-up clarification before attributing anything from an earlier quoted request.
         await orch._enter_assistance(st, kind)
@@ -90,10 +98,13 @@ async def _assess(st: orch.CaseState, lines: list[dict], kind: str) -> None:
     data = orch._verdict_data(final or FinalVerdict(verdict="unknown", stage="final"))
     if reason:
         data["failure_reason"] = reason
-    await orch._emit_detection(st, data)
+    if final and final.reason_code == "possible_assistance":
+        await orch._enter_assistance(st, "help")
+        return
     result = orch._result_from(final, "final", st.next_seq(), "transcript", reason)
     if await orch._apply_detector(st, result, reconcile=False) is None:
         raise HTTPException(503, "Could not save transcript assessment")
+    await orch._emit_detection(st, data)
     for msg in lines:
         if msg["role"] == "scammer":
             await orch._extract_and_store(st, msg["text"], msg["id"])

@@ -48,6 +48,7 @@ BASIS_BY_REASON = {
     "provisional_scam": "provisional",
     "detector_final_scam": "final", "detector_final_legit": "final", "final_overturns_provisional": "final",
     "conflict_resolved": "final",
+    "provider_disagreement": "failure", "insufficient_context": "failure", "conflicting_context": "failure",
     "detector_unavailable": "failure", "detector_timeout": "failure",
     "conflicting_evidence": "conflict", "conflicting_final_verdicts": "hard_conflict",
     "victim_report": "assistance", "loss_claim_disputed": "disputed",
@@ -89,7 +90,7 @@ def resolve_detector(s: Snapshot, basis: str, applied_final: int, closed_seq: Op
     if s.victim:
         return Plan(discarded="assistance")
     newer = applied_final if r.kind == "final" else max(applied_final, applied_provisional)
-    if r.kind != "failure" and r.seq < newer:
+    if r.seq < newer:
         return Plan(discarded="stale_result")
     if (r.kind == "final" and r.verdict == "not_scam" and s.fraud == "suspected" and basis == "provisional"
             and r.seq < applied_provisional):
@@ -103,9 +104,14 @@ def resolve_detector(s: Snapshot, basis: str, applied_final: int, closed_seq: Op
 
 
 def _failure(s: Snapshot, r: DetectorResult) -> Plan:
+    reason = r.reason or "detector_unavailable"
+    if reason in ("provider_disagreement", "conflicting_context", "insufficient_context"):
+        if s.fraud == "unknown" or (s.fraud in ("suspected", "legitimate")
+                                        and reason != "insufficient_context"):
+            return Plan(changes=[Change("fraud", "needs_review", reason, f"inconclusive evidence ({r.source})")],
+                        basis="failure", applied_seq=r.seq, applied_kind="final")
     if s.fraud != "unknown":
         return Plan()
-    reason = r.reason or "detector_unavailable"
     return Plan(changes=[Change("fraud", "needs_review", reason, f"no detector answered ({r.source})")],
                 basis="failure")
 

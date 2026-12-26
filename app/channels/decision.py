@@ -39,6 +39,9 @@ def describe_decision(case: dict, detection: dict) -> DecisionInfo:
         source, reason = "reviewer", "human_decision"
     elif failure in ("detector_timeout", "detector_unavailable"):
         reason = failure
+    elif detection.get("reason_code") in ("provider_disagreement", "insufficient_context", "conflicting_context",
+                                           "detector_unavailable"):
+        reason = detection["reason_code"]
     elif c is None and d is None:
         reason = "no_scores"
     elif fraud not in ("suspected", "legitimate") or detection.get("verdict") != legacy_verdict(fraud):
@@ -58,7 +61,7 @@ def describe_decision(case: dict, detection: dict) -> DecisionInfo:
                               ("high", "strong_agreement"))[strong]
     # An absent estimate alone cannot tell us that the service is down (e.g. a fast-stage result).
     availability = {"cerebras": True if c is not None else None, "decisions": True if d is not None else None}
-    if d is None and detection.get("decisions_available") is False:
+    if d is None and detection.get("decisions_available") is False and detection.get("reason_code") != "low_risk_primary":
         availability["decisions"] = False
     return DecisionInfo(fraudAssessment=fraud, source=source, stage=stage, provisional=provisional,
                         review=review, reason=reason, providerScores={"cerebras": c, "decisions": d},

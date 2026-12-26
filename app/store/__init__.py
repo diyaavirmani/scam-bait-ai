@@ -85,6 +85,7 @@ CASE_V3_COLUMNS = (
     ("imported", "INTEGER NOT NULL DEFAULT 0"),
     ("assistance_kind", "TEXT NOT NULL DEFAULT ''"),
     ("interaction_type", "TEXT NOT NULL DEFAULT 'unknown'"),
+    ("current_interaction", "TEXT NOT NULL DEFAULT 'unknown'"),
     ("automation_kind", "TEXT NOT NULL DEFAULT 'unknown'"),
     ("commercial_intent", "TEXT NOT NULL DEFAULT 'unknown'"),
     ("fraud_assessment", "TEXT NOT NULL DEFAULT 'unknown'"),
@@ -451,6 +452,16 @@ class Store:
 
     async def set_delivery(self, message_id: int, delivery: str) -> None:
         await self._write("UPDATE messages SET delivery=? WHERE id=?", (delivery, message_id))
+
+    async def recent_interaction(self, case_id: str, limit: int) -> tuple[list[dict], dict]:
+        """Restore only recent speaker turns and the latest committed classifier metadata."""
+        messages = await self._all(
+            "SELECT role,text FROM messages WHERE case_id=? AND delivery != 'failed' ORDER BY id DESC LIMIT ?",
+            (case_id, limit))
+        rows = await self._all(
+            "SELECT data FROM events WHERE case_id=? AND type='interaction.classified' ORDER BY id DESC LIMIT 1",
+            (case_id,))
+        return messages[::-1], json.loads(rows[0]["data"]) if rows else {}
 
     async def list_messages(self, case_id: str) -> list[dict]:
         return await self._all("SELECT * FROM messages WHERE case_id=? ORDER BY id", (case_id,))

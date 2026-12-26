@@ -58,7 +58,9 @@ async def test_state_endpoint_and_active_sessions(v3):
         st = (await c.get(f"/api/v1/cases/{call}/state")).json()
         assert st["state"]["fraud"] == "suspected" and st["state"]["mode"] == "persona"
         assert st["state"]["transport"] == "live" and st["live"] is True
-        assert [t["dimension"] for t in st["transitions"]][:2] == ["transport", "fraud"]
+        # The local observation now commits before the asynchronous detector returns.
+        assert [t["dimension"] for t in st["transitions"]] == ["transport", "interaction", "commercial", "fraud", "mode"]
+        assert st["state"]["interaction"] == "human"
         assert st["revision"] == st["transitions"][-1]["revision"]
         assert (await c.get("/api/v1/cases/c_ffffffffffff/state")).status_code == 404
         active = (await c.get("/api/v1/sessions/active")).json()

@@ -54,7 +54,7 @@ def _phrases(*items: str) -> tuple[str, ...]:
 
 
 # digit-selection instructions: a verb next to an option number ("press 1", "1 dabayein", "ek dabaiye")
-_IVR_VERBS = _words("press", "dial", "select", "dabayein", "dabaye", "dabaiye", "dabaen", "dabayen", "dabaayein",
+_IVR_VERBS = _words("press", "dial", "select", "reply", "dabayein", "dabaye", "dabaiye", "dabaen", "dabayen", "dabaayein",
                     "dabaaye", "dabaaiye", "dabao", "dabaiyega", "दबाएं", "दबाएँ", "दबाइए", "दबाइये", "दबाये",
                     "दबायें")
 _NUMBER_WORDS = _words("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "star", "hash",
@@ -65,15 +65,20 @@ _IVR_PHRASES = _phrases("main menu", "repeat this menu", "repeat the menu", "rep
                         "दोबारा सुनने के लिए")
 
 # scripted or announcement phrasing that a live caller rarely uses
-_ANNOUNCE_WORDS = _words("swachalit", "prerecorded", "स्वचालित")
+_ANNOUNCE_WORDS = _words("automated", "swachalit", "prerecorded", "स्वचालित")
 _ANNOUNCE_PHRASES = _phrases(
     "this is an automated call", "this is an automated message", "automated call", "automated message",
-    "recorded message", "pre recorded", "this is a recorded", "do not reply", "please do not reply",
+    "recorded announcement", "recorded call", "automated alert", "recorded message", "pre recorded",
+    "this is a recorded", "do not reply", "please do not reply", "virtual assistant", "automated assistant",
     "thank you for calling", "your call is important to us", "this call may be recorded",
     "for quality and training purposes", "for quality purposes", "stay on the line", "please hold",
+    "important message from", "this call is from", "reminder from", "notice from", "alert from",
+    "we connect you", "you are being connected", "no action is required", "no action is needed",
     "dear customer", "dear valued customer", "to unsubscribe", "to opt out", "terms and conditions apply",
     "t c apply", "this is a reminder", "this is to inform you", "this is to remind you", "we are pleased to inform",
     "kindly note", "for more details visit", "for more information visit", "welcome to",
+    "se sandesh hai", "ki taraf se", "priya abhibhavak", "ke liye dhanyavaad", "aapka swagat hai",
+    "एक सूचना", "सभी ग्राहकों", "dear parents", "dear students", "dear members",
     "yeh ek swachalit call hai", "ye ek swachalit call hai", "recorded sandesh", "call karne ke liye dhanyavaad",
     "dhanyavaad call karne ke liye", "kripya dhyan dein", "line par bane rahein", "line par bane rahe",
     "priya grahak", "aapki call hamare liye mahatvapurn hai", "jawab na dein", "reply na karein",
@@ -87,6 +92,8 @@ _LIVE_WORDS = _words("hello", "helo", "hallo", "hellow", "haanji", "hanji", "ach
                      "suno", "ruko", "rukiye", "samjhe", "हेलो", "हैलो", "अच्छा", "भैया", "बोलिए", "बताइए",
                      "सुनिए", "रुकिए")
 _LIVE_PHRASES = _phrases(
+    "thank you for holding", "sorry for the wait", "how can i help", "how may i help", "i can see",
+    "bol raha hoon", "bol rahi hoon", "bol raha hun", "bol rahi hun", "बोल रहा हूँ", "बोल रही हूँ",
     "can you hear me", "can you hear", "are you there", "hello hello", "who is this", "who are you",
     "who is speaking", "what is your name", "your good name", "my name is", "i am calling", "i m calling",
     "i am speaking", "speaking from", "one minute", "one second", "just a minute", "hold on", "listen to me",
@@ -106,6 +113,36 @@ _STOP = _words("this", "that", "with", "from", "your", "yours", "have", "what", 
                "like", "into", "only", "also", "very", "some", "more", "than", "does", "please", "kripya", "okay",
                "hello", "sorry", "thank", "thanks", "nahi", "haan", "hain", "aapka", "aapki", "aapke", "mera",
                "meri", "mere", "kuch", "abhi", "phir", "theek", "achha", "madam", "आपका", "आपकी", "नहीं")
+
+# Structure of an announcement or a dialogue, independent of its subject. Keep only the
+# presence of these features in the assessment, never a name, amount or reference.
+_HINDI_CONTEXT = _words("hoon hun hu bol raha rahi aap aapko abhi")
+_PERSONAL = _words("i me myself maine mujhe mera mere meri mujhse humne",
+                   "मैं मैंने मुझे मेरा मेरे मेरी मुझसे")
+_ADDRESS = _words("sir madam mrs mr ms aunty uncle didi bhai bhaiya ji yaar mum mom dad brother sis",
+                  "जी सर मैडम भाई दीदी माँ यार")
+_DIRECT = _words("you your yours aap aapne aapko aapka aapki aapke tum tumne tumhe tumhara tumhari tu",
+                 "आप आपने आपको आपका आपकी आपके तुम तुमने तुम्हें तुम्हारा")
+_RESPONSES = _ANSWER_STARTS | _words("sure sorry actually alright exactly thanks haanji achha bilkul dekhiye nahi nahin",
+                    "अरे हाँ नहीं बिल्कुल देखिए")
+_REPORTING = _phrases("i received", "i got", "sent me", "asked me", "told me", "forwarded me",
+                      "was sent to me", "someone said", "is this real", "is it real", "is this genuine",
+                      "mujhe ek", "mere paas", "मुझे एक", "मेरे पास")
+_MENU_CONTEXT = _phrases("to speak", "for english", "for hindi", "to continue", "to register",
+                         "to apply", "to hear", "to connect", "say or press", "ke liye", "के लिए")
+_DISCLOSURE = _words("automated prerecorded swachalit स्वचालित रिकॉर्डेड")
+_BROADCAST = _words("message alert call announcement system assistant sandesh कॉल संदेश")
+_SELF_DESCRIPTION = _phrases("i am your virtual assistant", "i am an automated", "i m your virtual assistant")
+_GENERIC_OPENING = _phrases("dear customer", "welcome to", "dear valued customer", "priya grahak", "प्रिय ग्राहक")
+_NOTICE_VERBS = _words("debited credited dispatched rescheduled postponed")
+_NOTICE_STATUS = _phrases("is scheduled", "is confirmed", "is due", "is ready", "has been shipped", "has been registered",
+                          "out for delivery", "are ready", "will remain closed", "begin on", "is postponed",
+                          "will be delivered", "was made", "is generated", "is held", "ends in", "due date",
+                          "ki gayi", "kiya jayega", "antim tareekh", "safal rahi", "किए गए", "देय है", "देय तिथि")
+_NOTICE_DETAIL = _words("ref reference ending tracking am pm today tomorrow yesterday monday tuesday wednesday",
+                        "thursday friday saturday sunday aaj kal baje तारीख बजे आज कल शनिवार रविवार",
+                        "january february march april may june july august september october november december")
+
 
 # commercial vocabulary: sets commercial_intent only
 _PROMO_WORDS = _words("loan", "loans", "offer", "offers", "discount", "discounts", "cashback", "sale", "property",
@@ -166,6 +203,47 @@ class _Line:
     service: set[str] = field(default_factory=set)
     short_question: bool = False
     answered: bool = False
+    personal: bool = False
+    address: bool = False
+    direct: bool = False
+    responds: bool = False
+    reported: bool = False
+    option: bool = False
+    broadcast: bool = False
+    notification: bool = False
+    details: bool = False
+    self_introduction: bool = False
+
+
+def _context(line: _Line, words: set[str], joined: str) -> None:
+    """Keep contextual cues separate from neutral subject/intent vocabulary."""
+    def contains(phrases: tuple[str, ...]) -> bool:
+        return any(f" {p} " in joined for p in phrases)
+
+    line.reported = contains(_REPORTING)
+    if not line.reported and contains(_SELF_DESCRIPTION):
+        line.broadcast = True
+        return
+
+    # Disambiguate the Hindi pronoun "main" from "main menu", etc. A possessive
+    # in a navigation instruction ("under My Documents") is not self-reference.
+    line.personal = bool(words & _PERSONAL or ("my" in words and " under my " not in joined)
+                         or ("main" in words and words & _HINDI_CONTEXT))
+    line.address = bool(words & _ADDRESS) or " ma am " in joined
+    line.direct = bool(words & _DIRECT)
+    line.responds = line.tokens[0] in _RESPONSES
+    line.self_introduction = (" this is " in joined and (line.address or "speaking" in words)
+                              or " my name is " in joined)
+    # Do not classify a notice described by its recipient as a recording.
+    if line.reported:
+        line.ivr.clear()
+        line.announce.clear()
+    elif not (line.personal or line.address or line.responds):
+        line.option = bool(line.ivr and (len(line.ivr) > 1 or contains(_MENU_CONTEXT)))
+        line.broadcast = bool((words & _DISCLOSURE and words & _BROADCAST)
+                              or " we connect you " in joined or " you are being connected " in joined)
+        line.notification = contains(_NOTICE_STATUS) or bool(words & _NOTICE_VERBS)
+        line.details = bool(words & _NOTICE_DETAIL or any(t.isdigit() for t in words))
 
 
 def _observation(o) -> TurnObservation:
@@ -203,6 +281,7 @@ def _lines(observations: Sequence[TurnObservation]) -> list[_Line]:
         line.promo = _found(words, joined, _PROMO_WORDS, _PROMO_PHRASES)
         line.trans = _found(words, joined, _TRANS_WORDS, _TRANS_PHRASES)
         line.service = _found(words, joined, _SERVICE_WORDS, _SERVICE_PHRASES)
+        _context(line, words, joined)
         short = len(tokens) <= SHORT_LINE_WORDS
         line.short_question = short and ("?" in text or tokens[0] in _QUESTION_STARTS)
         if persona_words is not None and len(tokens) <= 25 and o.overlapped_persona is not True:
@@ -259,8 +338,21 @@ def _score(lines: list[_Line]) -> _Segment:
         sig.append(("ivr_instructions", _listed(ivr), 0.4 if len(ivr) >= 2 else 0.25,
                     "digit-selection instructions or menu phrasing"))
     if announce:
-        sig.append(("scripted_announcement", _listed(announce), 0.4 if len(announce) >= 2 else 0.3,
+        strength = 0.2 if announce.issubset(_GENERIC_OPENING) else (0.4 if len(announce) >= 2 else 0.3)
+        sig.append(("scripted_announcement", _listed(announce), strength,
                     "announcement or scripted phrasing"))
+    options = sum(ln.option for ln in lines)
+    if options:
+        sig.append(("menu_routing", options, 0.3, "numbered choices with a destination or alternative"))
+    broadcasts = sum(ln.broadcast for ln in lines)
+    if broadcasts:
+        sig.append(("broadcast_disclosure", broadcasts, 0.3, "system announcement or connection notice"))
+    notices = sum(ln.notification for ln in lines)
+    if notices:
+        sig.append(("status_notice", notices, 0.3, "impersonal status update or scheduled event"))
+    details = sum(ln.details for ln in lines)
+    if details and (notices or announce.difference(_GENERIC_OPENING)):
+        sig.append(("notice_details", details, 0.2, "reference, time or numeric detail within a notice"))
     durations = [ln.duration_ms for ln in lines if ln.duration_ms is not None]
     if durations:
         longest = max(durations)
@@ -273,6 +365,9 @@ def _score(lines: list[_Line]) -> _Segment:
             sig.append(("long_line_text", most, 0.2 if most >= 40 else 0.15,
                         "no timings: words in the longest caller line"))
     repeats = _repeated(lines)
+    substantive = [tuple(ln.tokens) for ln in lines if len(ln.tokens) >= REPEAT_N]
+    if len(set(substantive)) < len(substantive):
+        sig.append(("repeated_line", True, 0.15, "verbatim repetition of a substantive utterance"))
     if repeats:
         sig.append(("repeated_phrases", repeats, 0.3 if repeats >= 4 else 0.15,
                     f"distinct {REPEAT_N}-word phrases said more than once in the session"))
@@ -288,9 +383,29 @@ def _score(lines: list[_Line]) -> _Segment:
         sig.append(("live_conversation_markers", _listed(live),
                     -(0.4 if len(live) >= 5 else 0.35 if len(live) >= 3 else 0.25 if len(live) == 2 else 0.15),
                     "greetings, checks and replies a live person uses"))
+    personal = sum(ln.personal for ln in lines)
+    if personal:
+        sig.append(("first_person", personal, -0.3, "sender refers to themselves or their circumstances"))
+    address = sum(ln.address for ln in lines)
+    if address:
+        sig.append(("personal_address", address, -0.25, "addresses a person by relation or honorific"))
+    responds = sum(ln.responds for ln in lines)
+    if responds:
+        sig.append(("acknowledgement", responds, -0.2, "answers, acknowledges or corrects an earlier statement"))
+    reports = sum(ln.reported for ln in lines)
+    if reports:
+        sig.append(("reported_speech", reports, -0.25, "describes a message or another speaker"))
+    if any(ln.self_introduction for ln in lines):
+        sig.append(("personal_introduction", True, -0.25, "introduces themselves to the other speaker"))
+    if any(ln.personal and ln.direct for ln in lines):
+        sig.append(("direct_dialogue", True, -0.2, "speaker relates their action to the listener"))
+    # Conversational progression requires distinct turns and a personal cue. Replaying
+    # identical text, even with gaps, should never produce this signal.
+    if (personal or address or responds or len(live) >= 2) and len(set(substantive)) >= 2:
+        sig.append(("dialogue_progression", True, -0.2, "distinct turns with conversational context"))
     answered = sum(ln.answered for ln in lines)
     if answered:
-        sig.append(("answers_persona", answered, -(0.3 if answered >= 2 else 0.2),
+        sig.append(("answers_persona", answered, -(0.4 if answered >= 2 else 0.3),
                     "caller lines that pick up words or the question of the persona line before"))
     responsive = sum(1 for ln in lines if ln.gap_ms is not None and RESPONSE_GAP_MS[0] <= ln.gap_ms
                      <= RESPONSE_GAP_MS[1] and ln.overlapped is not True)
@@ -357,7 +472,15 @@ def _split(lines: list[_Line]) -> Optional[tuple[int, _Segment, _Segment]]:
         k = next((i for i in range(last + 1, len(labels)) if labels[i] == then), None)
         if k is None:
             continue
-        head, tail = _score(lines[:k]), _score(lines[k:])
+        # Restrict evidence to adjacent segments. Pooling all earlier speakers
+        # can erase a return to the first speaker (e.g. IVR -> agent -> IVR).
+        start = max((i + 1 for i in range(last) if labels[i] == then), default=0)
+        head, tail = _score(lines[start:k]), _score(lines[k:])
+        # A live agent can read out a status update. Require a separate handoff
+        # cue before switching away from that agent to a recording.
+        if then == "automated" and not any(
+                ln.ivr or ln.broadcast or ln.announce or ln.overlapped for ln in lines[k:]):
+            continue
         if head.label == first and tail.label == then:
             found.append((k, head, tail))
     return max(found, key=lambda f: f[0]) if found else None

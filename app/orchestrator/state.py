@@ -19,8 +19,8 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Union
 
-from app.domain import InteractionAssessment, legacy_verdict
-from app.models import Event, utc_now
+from app.domain import InteractionAssessment, TurnObservation, legacy_verdict
+from app.models import MAX_TEXT_CHARS, Event, utc_now
 from app.orchestrator import session
 from app.orchestrator.policy import BASIS_BY_REASON, Plan
 from app.orchestrator.session import Change, Snapshot
@@ -29,6 +29,7 @@ from app.runtime import get_runtime
 
 log = logging.getLogger("app.orchestrator")
 
+MAX_OBSERVATIONS = 200
 STATE_GRACE_S = 120.0  # a closed case's state stays this long after its work finished, for late callbacks
 MAX_STATES = 2000  # above this, idle states are evicted least recently used first
 IDLE_EVICT_S = 600.0  # an open state untouched this long may be evicted when over MAX_STATES (rebuilt on use)
@@ -91,7 +92,7 @@ class CaseState:
     last_prefilter: float = 0.0
     inflight: int = 0  # handle_call_transcript calls running for this case
     idle: asyncio.Event = field(default_factory=asyncio.Event)
-    observations: list = field(default_factory=list)  # app.domain.TurnObservation, caller lines
+    observations: list[TurnObservation] = field(default_factory=list)
     assessment: Optional[InteractionAssessment] = None
     last_persona_end_ms: Optional[int] = None
     report_scheduled: bool = False
@@ -197,6 +198,16 @@ async def _load(st: CaseState) -> None:
         row = await last(st.case_id, "fraud") if last else None
         st.basis = _basis_from(row, st.snap.fraud)
     st.scammer_count = await store.count_messages(st.case_id, "scammer")
+    if st.scammer_count and not st.closed and hasattr(store, "recent_interaction"):
+        lines, previous = await store.recent_interaction(st.case_id, MAX_OBSERVATIONS)
+        st.observations = [TurnObservation(role="caller" if m["role"] == "scammer" else "persona",
+                                           text=m["text"][:MAX_TEXT_CHARS]) for m in lines]
+        if previous and previous.get("interaction_type") == st.snap.interaction:
+            st.assessment = InteractionAssessment.model_validate(previous)
+            if st.snap.current_interaction == "unknown":
+                st.snap = st.snap.with_(current_interaction=st.assessment.current_interaction_type)
+        if st.channel == "call":
+            st.caller_turns = st.scammer_count
     st.last_recheck_at = st.scammer_count
     st.intel_kinds = {i["kind"] for i in await store.list_intel(st.case_id) if i.get("grounded", 1)}
 
@@ -364,8 +375,7 @@ async def _commit(st: CaseState, build: Union[Plan, Builder], source: str, recon
 async def _reload_snapshot(st: CaseState) -> None:
     case = await get_runtime().store.get_case(st.case_id)
     if case:
-        current = st.snap.current_interaction
-        st.snap = session.snapshot_from_row(case).with_(current_interaction=current)
+        st.snap = session.snapshot_from_row(case)
 
 
 # ---------- live call listeners (v3 contract between the orchestrator and app/voice) ----------
