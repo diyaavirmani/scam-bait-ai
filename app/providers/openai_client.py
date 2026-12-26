@@ -12,6 +12,7 @@ from typing import Any, Optional
 import httpx
 import openai
 
+from app.providers.health import observe
 from app.providers import ProviderError
 
 DECISIONS_URL = "https://api.openai.com/v1/decisions"
@@ -58,6 +59,7 @@ class OpenAIClient:
         self.client = openai.AsyncOpenAI(api_key=settings.openai_api_key or "missing", max_retries=0, timeout=30,
                                          http_client=http_client)
 
+    @observe("openai", "decisions")
     async def decisions(self, *, input, questions: list[dict], cache_key: str,
                         case_id: Optional[str] = None) -> dict:
         """POST /v1/decisions. input is a string or a list of input items. Returns the parsed JSON body."""
@@ -82,6 +84,8 @@ class OpenAIClient:
             raise ProviderError("outage", f"decisions: {type(e).__name__}") from None
         if r.status_code in (401, 403, 404):
             raise ProviderError("unavailable", f"decisions: HTTP {r.status_code}")
+        if r.status_code == 429:
+            raise ProviderError("rate_limit", "decisions: HTTP 429")
         if not 200 <= r.status_code < 300:
             raise ProviderError("outage", f"decisions: HTTP {r.status_code}")
         try:
@@ -92,6 +96,7 @@ class OpenAIClient:
             raise ProviderError("bad_output", "decisions: JSON is not an object")
         return data
 
+    @observe("openai", "moderation")
     async def moderate(self, text: str, case_id: Optional[str] = None) -> dict:
         """{flagged: bool, categories: [names]}"""
         t0 = time.monotonic()
@@ -106,6 +111,7 @@ class OpenAIClient:
         cat_map = cats.model_dump(by_alias=True) if hasattr(cats, "model_dump") else dict(cats)
         return {"flagged": bool(result.flagged), "categories": sorted(k for k, v in cat_map.items() if v)}
 
+    @observe("openai", "report_fallback")
     async def responses_json(self, *, instructions: str, input: str, schema: dict, schema_name: str,
                              case_id: Optional[str] = None) -> dict:
         """Only for the case report after a hard Cerebras outage, never for a 429."""

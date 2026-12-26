@@ -19,6 +19,7 @@ import httpx
 import openai
 
 from app.models import CallMetrics, Event
+from app.providers.health import observe
 from app.providers import ProviderError
 from app.providers.limiter import RateLimiter
 
@@ -143,6 +144,7 @@ class CerebrasClient:
             self.limiters[model] = RateLimiter(model, rpm)
         return self.limiters[model]
 
+    @observe("cerebras", "chat")
     async def chat_json(self, *, step: str, model: str, messages: list[dict], schema: dict, schema_name: str,
                         priority: int, max_completion_tokens: int, reasoning_effort: Optional[str],
                         case_id: Optional[str] = None, cache_key: Optional[str] = None,

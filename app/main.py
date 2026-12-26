@@ -1,9 +1,9 @@
 """FastAPI entry point. Run with: uvicorn app.main:app --workers 1 (one process: in-process memory and locks).
 
 Health routes (all answer with names and booleans, never setting values, and never call a paid API):
-- GET /health              kept contract: database ping, cached model self-test, Decisions status (200 or 503)
+- GET /health              kept contract: database ping, passive provider health, Decisions status (200 or 503)
 - GET /health/live         the process is up; no dependency is touched
-- GET /health/ready        database ping, cached model self-test, configuration completeness (200 or 503)
+- GET /health/ready        database ping, startup check, recent failures, configuration completeness (200 or 503)
 - GET /health/voice        voice configuration readiness only; it does not prove a telephone call works
 - GET /health/diagnostics  operator detail, needs DASHBOARD_TOKEN (403 when no token is configured)
 """
@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -25,7 +26,8 @@ from app.config import Settings, get_settings
 from app.events import Bus
 from app.events.sse import router as events_router
 from app.logs import log_failure, setup_logging, watch_task
-from app.providers import build_clients
+from app.providers import ProviderError, build_clients
+from app.providers.health import ProviderHealth
 from app.usage import router as usage_router
 from app.voice import router as voice_router
 from app.web import router as web_router
@@ -67,11 +69,33 @@ async def start_runtime(settings: Settings) -> Runtime:
     rt = Runtime(settings=settings, store=store, bus=Bus(store), cerebras=cerebras, openai=openai_client)
     set_runtime(rt)
     # M-01: fail loudly at startup if the pinned models are not served
-    _selftest.update(await cerebras.self_test())
-    _selftest["detail"] = "ok"
+    from app.detection.decisions import _reset_status
+    _reset_status()
+    _selftest.clear()
+    _selftest.update(ok=False, detail="not run")
+    start = time.monotonic()
+    try:
+        checked = await cerebras.self_test()
+        if not checked.get("ok"):
+            raise ProviderError("unavailable", "model self-test failed")
+    except Exception as exc:
+        rt.health.observe("cerebras", "startup", 0, exc.kind if isinstance(exc, ProviderError) else "error")
+        await close_runtime(rt)
+        raise
+    rt.health.observe("cerebras", "startup", round((time.monotonic() - start) * 1000))
+    _selftest.update(ok=True, detail="ok", models=checked.get("models", []))
     log.info("model self-test ok: %s", _selftest.get("models"))
     await register_telegram_webhook(settings)
     return rt
+
+
+async def close_runtime(rt: Runtime) -> None:
+    for closer in (getattr(rt.cerebras, "client", None), getattr(rt.openai, "client", None)):
+        if closer is not None:
+            await closer.close()
+    if getattr(rt.openai, "http", None) is not None:
+        await rt.openai.http.aclose()
+    await rt.store.close()
 
 
 async def register_telegram_webhook(settings: Settings) -> None:
@@ -178,13 +202,7 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         if run_startup:
             await telegram_channel.drain()
             await telegram_channel.close_api()
-            rt = get_runtime()
-            for closer in (getattr(rt.cerebras, "client", None), getattr(rt.openai, "client", None)):
-                if closer is not None:
-                    await closer.close()
-            if getattr(rt.openai, "http", None) is not None:
-                await rt.openai.http.aclose()
-            await rt.store.close()
+            await close_runtime(get_runtime())
 
     app = FastAPI(title="SCAM-BAIT AI", version="2.0.0", lifespan=lifespan)
     app.state.settings = settings
@@ -205,17 +223,34 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         except Exception:
             return False
 
+    def provider_snapshot() -> dict:
+        try:
+            observations = get_runtime().health
+        except RuntimeError:
+            observations = ProviderHealth()
+        return observations.snapshot(settings)
+
     @app.get("/health")
     async def health():
-        """Real checks (A-04): database ping and the model self-test result."""
+        """Preserve the old checks. Publish observation freshness and configuration separately."""
         db_ok = await _db_ok()
-        from app.detection.decisions import decisions_status
-        ok = db_ok and _selftest["ok"]
+        providers = provider_snapshot()
+        primary = providers["cerebras"]["state"]
+        models = dict(_selftest)
+        if primary != "not_checked":
+            models.update(ok=primary == "healthy", detail=primary)
+        decisions = providers["openai"]["decisions_state"]
+        ok = (db_ok and models["ok"] and decisions != "unavailable"
+              and providers["openai"]["state"] not in ("unavailable", "not_configured"))
         body = {"status": "ok" if ok else "degraded",
-                "checks": {"database": db_ok, "models": _selftest, "decisions": decisions_status()},
-                # open dashboard = demo mode: synthetic data only (review P0 7)
+                "checks": {"database": db_ok, "models": models, "decisions": {
+                    "available": decisions == "healthy", "reason": "" if decisions == "healthy" else decisions}},
+                "providers": providers, "health_freshness_seconds": settings.health_freshness_seconds,
+                "channels": {"voice": voice_check(settings)["configured"],
+                             "telegram": bool(settings.telegram_bot_token and settings.telegram_webhook_secret
+                                              and settings.public_base_url)},
                 "dashboard_auth": bool(settings.dashboard_token), "mode": settings.app_mode}
-        return JSONResponse(body, status_code=200 if ok else 503)
+        return JSONResponse(body, status_code=200 if ok else 503, headers={"Cache-Control": "no-store"})
 
     @app.get("/health/live")
     async def health_live():
@@ -223,13 +258,14 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
 
     @app.get("/health/ready")
     async def health_ready():
-        """Ready for traffic: the database answers, the startup model self-test passed (cached, no model call) and
-        the configuration is complete for the mode."""
+        """A recent primary failure blocks readiness. Idle traffic alone must not prevent recovery."""
         db_ok = await _db_ok()
         config = config_check(settings)
-        ok = db_ok and bool(_selftest["ok"]) and config["ok"]
+        providers = provider_snapshot()
+        ok = db_ok and bool(_selftest["ok"]) and config["ok"] and providers["cerebras"]["state"] != "unavailable"
         body = {"status": "ready" if ok else "not_ready",
-                "checks": {"database": db_ok, "model_self_test": bool(_selftest["ok"]), "config": config}}
+                "checks": {"database": db_ok, "model_self_test": bool(_selftest["ok"]), "config": config},
+                "providers": providers}
         return JSONResponse(body, status_code=200 if ok else 503)
 
     @app.get("/health/voice")
@@ -258,7 +294,8 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
                                           "recording_enabled": settings.recording_enabled,
                                           "training_reuse_enabled": settings.training_reuse_enabled,
                                           **consent_metadata(settings)},
-                      "model_self_test": bool(_selftest["ok"]), "database": await _db_ok()}
+                      "model_self_test": bool(_selftest["ok"]), "database": await _db_ok(),
+                      "providers": provider_snapshot()}
         try:
             rt = get_runtime()
             limiters = getattr(rt.cerebras, "limiters", {}) or {}

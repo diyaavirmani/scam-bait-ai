@@ -1,4 +1,4 @@
-"""Milestone 07: Decisions parser on the docs-derived fixture, unavailable latch, errors never give not-scam."""
+"""Milestone 07: Decisions parser on the docs-derived fixture, unavailability and recovery, errors never give not-scam."""
 import json
 from pathlib import Path
 
@@ -68,15 +68,18 @@ async def test_verdict_from_fixture_and_request():
     assert "not_a_scam" in [c["value"] for c in dec.QUESTIONS[1]["choices"]]
 
 
-async def test_unavailable_latches_and_skips_calls():
+async def test_unavailable_allows_recovery_on_next_request():
     fake = FakeOpenAI(error=ProviderError("unavailable", "decisions: HTTP 403"))
     install(fake)
     v1 = await dec.decisions_verdict([{"role": "scammer", "text": "x"}], "c_1")
     v2 = await dec.decisions_verdict([{"role": "scammer", "text": "x"}], "c_1")
     assert not v1.available and not v2.available and v2.error == "unavailable"
-    assert len(fake.calls) == 1
+    assert len(fake.calls) == 2
     st = dec.decisions_status()
     assert st["available"] is False and "403" in st["reason"]
+    fake.error, fake.result = None, json.loads(FIXTURE.read_text())
+    assert (await dec.decisions_verdict([{"role": "scammer", "text": "x"}], "c_1")).available
+    assert len(fake.calls) == 3 and dec.decisions_status() == {"available": True, "reason": ""}
 
 
 async def test_outage_does_not_latch():

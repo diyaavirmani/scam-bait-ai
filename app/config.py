@@ -63,6 +63,8 @@ class Settings:
     app_mode: str = field(default_factory=lambda: os.getenv("APP_MODE", "").strip().lower())
     # None = auto: voice counts as enabled when any Twilio setting is present
     voice_enabled: Optional[bool] = field(default_factory=lambda: _optional_flag("VOICE_ENABLED"))
+    health_freshness_seconds: int = field(default_factory=lambda: max(1, _int("HEALTH_FRESHNESS_SECONDS", 300)))
+    max_turns: int = field(default_factory=lambda: min(1000, max(1, _int("MAX_TURNS", 20))))
     call_batch_seconds: int = field(default_factory=lambda: _int("CALL_BATCH_SECONDS", 20))
     # a case whose sender went quiet is closed (and reported): after a goodbye at any message count, or after silence
     goodbye_close_minutes: int = field(default_factory=lambda: _int("GOODBYE_CLOSE_MINUTES", 60))

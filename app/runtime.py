@@ -1,10 +1,11 @@
 """Process-wide dependencies. One uvicorn worker, so one Runtime. Tests install fakes with set_runtime()."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from app.config import Settings
+from app.providers.health import ProviderHealth
 
 
 @dataclass
@@ -14,6 +15,7 @@ class Runtime:
     bus: Any  # app.events.Bus
     cerebras: Any = None  # app.providers.cerebras.CerebrasClient
     openai: Any = None  # app.providers.openai_client.OpenAIClient
+    health: ProviderHealth = field(default_factory=ProviderHealth)
 
 
 _runtime: Optional[Runtime] = None

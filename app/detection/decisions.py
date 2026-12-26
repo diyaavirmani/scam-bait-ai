@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -56,7 +57,7 @@ _status: dict[str, Any] = {"available": True, "reason": ""}
 
 
 def decisions_status() -> dict:
-    """{"available": bool, "reason": str} for /health and the dashboard."""
+    """Compatibility hint for fast detector outputs. Never used to skip a subsequent request."""
     return dict(_status)
 
 
@@ -136,8 +137,6 @@ async def _emit_metrics(case_id: str, model: str, ms: int, usage: dict) -> None:
 
 async def decisions_verdict(window: list[dict], case_id: str) -> Verdict:
     """Decisions gpt-6-luna. On 403/unavailable: Verdict(available=False), logged once, dashboard shows it."""
-    if not _status["available"]:
-        return Verdict(source="decisions", available=False, error="unavailable")
     t0 = time.monotonic()
     try:
         from app.runtime import get_runtime
@@ -149,8 +148,9 @@ async def decisions_verdict(window: list[dict], case_id: str) -> Verdict:
         ms = int((time.monotonic() - t0) * 1000)
         if e.kind == "unavailable":
             if _status["available"]:
-                log.warning("Decisions unavailable, detection continues on Cerebras only: %s", e)
-            _status.update(available=False, reason=str(e))
+                log.warning("Decisions unavailable, detection continues on Cerebras only")
+            code = re.search(r"HTTP (401|403|404)\b", str(e))
+            _status.update(available=False, reason=code[0] if code else "unavailable")
         else:
             log.warning("decisions call failed: %s", e.kind)
         return Verdict(source="decisions", available=False, error=e.kind, ms=ms)
@@ -161,6 +161,8 @@ async def decisions_verdict(window: list[dict], case_id: str) -> Verdict:
     await _emit_metrics(case_id, getattr(rt.settings, "decisions_model", "gpt-6-luna"), ms, parsed["usage"])
     p = parsed["p_scam"]
     if p is None:
+        rt.health.observe("openai", "decisions", ms, "bad_output")
         return Verdict(source="decisions", available=False, error="bad_output", ms=ms)
+    _reset_status()
     return Verdict(source="decisions", available=True, is_scam=p >= 0.5, p_scam=p,
                    scam_type=parsed["scam_type"] or "unknown", risk=parsed["risk"] or "unknown", ms=ms)
