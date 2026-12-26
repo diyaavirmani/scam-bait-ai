@@ -56,7 +56,7 @@ def _phrases(*items: str) -> tuple[str, ...]:
 # digit-selection instructions: a verb next to an option number ("press 1", "1 dabayein", "ek dabaiye")
 _IVR_VERBS = _words("press", "dial", "select", "reply", "dabayein", "dabaye", "dabaiye", "dabaen", "dabayen", "dabaayein",
                     "dabaaye", "dabaaiye", "dabao", "dabaiyega", "दबाएं", "दबाएँ", "दबाइए", "दबाइये", "दबाये",
-                    "दबायें")
+                    "दबायें", "choose", "chunein", "चुनें", "चुनिए")
 _NUMBER_WORDS = _words("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "star", "hash",
                        "ek", "do", "teen", "char", "chaar", "paanch", "panch", "chhe", "saat", "aath", "nau", "shunya",
                        "एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "सात", "आठ", "नौ", "शून्य")
@@ -132,10 +132,22 @@ _MENU_CONTEXT = _phrases("to speak", "for english", "for hindi", "to continue", 
                          "to apply", "to hear", "to connect", "say or press", "ke liye", "के लिए")
 _DISCLOSURE = _words("automated prerecorded swachalit स्वचालित रिकॉर्डेड")
 _BROADCAST = _words("message alert call announcement system assistant sandesh कॉल संदेश")
-_SELF_DESCRIPTION = _phrases("i am your virtual assistant", "i am an automated", "i m your virtual assistant")
+_SYSTEM = re.compile(
+    r" (?:automated|automatic|recorded|pre ?recorded|virtual|system generated|swachalit|स्वचालित|रिकॉर्डेड)"
+    r"(?: [^ ]+){0,2} (?:assistant|service|system|response|reply|notification|survey|notice|information|schedule|"
+    r"recording|reminder|confirmation|announcement|helpline|update|menu|bot|message|call|सहायक|सूचना|सेवा|संदेश|कॉल) "
+    r"| (?:chatbot|ivr) (?:here|hoon|hun|hai|speaking|menu|system) "
+    r"| (?:this|i|our) (?:is|am|m) (?:a |an |your )?(?:chatbot|bot|recording) ")
+_TRANSFER = _phrases("transfer you", "pass you", "switch you", "connect you to", "forward you")
+_ATTRIBUTED = _phrases("it said", "it says", "message says", "they said", "the recording says", "the bot said",
+                       "i read", "i heard", "reading out", "it read", "usne kaha", "लिखा है", "कहा कि")
+_INTRODUCTION = re.compile(
+    r" (?:this is|i m|i am|main|मैं) [^ ]+ (?:from|here|speaking|hoon|hun|bol|हूँ|हूं|बोल) "
+    r"| (?:hello |hi )?[^ ]+ (?:here|speaking) (?:from|how|can|i|did|you) ")
 _GENERIC_OPENING = _phrases("dear customer", "welcome to", "dear valued customer", "priya grahak", "प्रिय ग्राहक")
-_NOTICE_VERBS = _words("debited credited dispatched rescheduled postponed")
-_NOTICE_STATUS = _phrases("is scheduled", "is confirmed", "is due", "is ready", "has been shipped", "has been registered",
+_NOTICE_VERBS = _words("debited credited dispatched rescheduled postponed refunded declined deposited",
+                       "जमा निकासी डेबिट क्रेडिट")
+_NOTICE_STATUS = _phrases("has been debited", "debit ho", "credit ho", "payment received", "is scheduled", "is confirmed", "is due", "is ready", "has been shipped", "has been registered",
                           "out for delivery", "are ready", "will remain closed", "begin on", "is postponed",
                           "will be delivered", "was made", "is generated", "is held", "ends in", "due date",
                           "ki gayi", "kiya jayega", "antim tareekh", "safal rahi", "किए गए", "देय है", "देय तिथि")
@@ -220,8 +232,14 @@ def _context(line: _Line, words: set[str], joined: str) -> None:
     def contains(phrases: tuple[str, ...]) -> bool:
         return any(f" {p} " in joined for p in phrases)
 
-    line.reported = contains(_REPORTING)
-    if not line.reported and contains(_SELF_DESCRIPTION):
+    line.reported = contains(_REPORTING) or contains(_ATTRIBUTED)
+    # A promised transfer is not itself the next speaker.
+    question = line.tokens[0] in _QUESTION_STARTS or ("or" in words and not words & _IVR_VERBS
+                and bool(words & {"human", "person", "real", "agent"}))
+    promised = contains(_TRANSFER) and bool(words & _PERSONAL)
+    if not (question or line.reported or promised) and _SYSTEM.search(joined):
+        line.announce.add("system identification")
+        line.live.clear()
         line.broadcast = True
         return
 
@@ -233,9 +251,9 @@ def _context(line: _Line, words: set[str], joined: str) -> None:
     line.direct = bool(words & _DIRECT)
     line.responds = line.tokens[0] in _RESPONSES
     line.self_introduction = (" this is " in joined and (line.address or "speaking" in words)
-                              or " my name is " in joined)
+                              or " my name is " in joined or bool(_INTRODUCTION.search(joined)))
     # Do not classify a notice described by its recipient as a recording.
-    if line.reported:
+    if line.reported or contains(_TRANSFER):
         line.ivr.clear()
         line.announce.clear()
     elif not (line.personal or line.address or line.responds):
@@ -243,6 +261,9 @@ def _context(line: _Line, words: set[str], joined: str) -> None:
         line.broadcast = bool((words & _DISCLOSURE and words & _BROADCAST)
                               or " we connect you " in joined or " you are being connected " in joined)
         line.notification = contains(_NOTICE_STATUS) or bool(words & _NOTICE_VERBS)
+        if " this is a promotional " in joined and words & _BROADCAST:
+            line.announce.add("broadcast identification")
+            line.broadcast = True
         line.details = bool(words & _NOTICE_DETAIL or any(t.isdigit() for t in words))
 
 
@@ -284,7 +305,7 @@ def _lines(observations: Sequence[TurnObservation]) -> list[_Line]:
         _context(line, words, joined)
         short = len(tokens) <= SHORT_LINE_WORDS
         line.short_question = short and ("?" in text or tokens[0] in _QUESTION_STARTS)
-        if persona_words is not None and len(tokens) <= 25 and o.overlapped_persona is not True:
+        if not line.broadcast and persona_words is not None and len(tokens) <= 25 and o.overlapped_persona is not True:
             line.answered = bool(persona_words & {t for t in tokens if len(t) >= 4}) or (
                 persona_asked and tokens[0] in _ANSWER_STARTS)
         persona_words = None

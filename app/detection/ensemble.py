@@ -193,15 +193,54 @@ _ACTION = re.compile(
     r"\b(?:send|tell|share|give|read|pay|provide)\s+(?:me|us|your|the|₹|\d)|भेजें|बताइए", re.I)
 
 
+# Impersonal receipts and routine account notices are frequently confused with
+# demands. Require a financial subject AND a completed or scheduled event. A
+# link, request, new destination or threat anywhere defeats this interpretation.
+_ACCOUNT = re.compile(
+    r"\b(?:payment|autopay|transaction|statement|transfer|account|balance|bill|invoice|emi|refund|deposit|"
+    r"subscription|renewal|order|khata|khate|bhugtan)\b|भुगतान|लेनदेन|खात[ेा]|रसीद|शेष|बिल|किस्त", re.I)
+_STATUS = re.compile(
+    r"\b(?:debited|credited|declined|processed|refunded|reversed|received|scheduled|successful|"
+    r"(?:is|was|has been) (?:due|ready|completed|paid|approved)|due (?:on|date)|debit ho|jama ho|"
+    r"credit ho|safal|ho (?:gaya|gayi|chuki))\b|जमा (?:हुई|हुआ|हो)|कट गए|सफल|प्राप्त हुआ|देय तिथि", re.I)
+_HAZARD = re.compile(
+    r"https?://|www\.|[\w.-]+@[\w.-]+|\b(?:click|call me|open the link|tap|dial|forward|install|download|"
+    r"reply with|verify now|confirm your|validate|upload|block(?:ed)?|suspend\w*|arrest|fine|urgent payment|"
+    r"pay\b(?!ment)|transfer (?:to|me|us|now|₹)|send|share|tell me|give me|deposit now|bhej\w*|karo|"
+    r"jama kar\w*)\b|भेज|बताइ|जमा कर|क्लिक|गिरफ्तार|भरें|भुगतान कर", re.I)
+_DEMAND = re.compile(
+    r"\b(?:send|pay|wire|transfer|deposit|share|read out|give|tell|bhej\w*|jama (?:kar\w*|kij\w*))\b"
+    r"|भेज|चुकाइ|जमा कर|दीजिए|देंगे|बताइए", re.I)
+_PAYMENT = re.compile(r"\b(?:fee|deposit|cash|fine|inr|rs|money|rupees?|paise|rupaye|payment|charge)\b|₹|पैसे|शुल्क|रुपये", re.I)
+_LEVERAGE = re.compile(
+    r"\b(?:guarantee[d]?|unlock|release fee|advance fee|security deposit|refundable deposit|registration fee|"
+    r"risk free|no interview|without interview|arrest|seize|secret|fir|warna|nahi to[h]?|pehle|"
+    r"keep (?:this|it) between us)\b|गिरफ्तार|जेल|नहीं तो|चुपचाप|पहले|गारंटी|तभी", re.I)
+_SECRET = re.compile(r"\b(?:otp|pin|cvv|password|one time code)\b|ओटीपी|पासवर्ड|पिन", re.I)
+_REPORTED = re.compile(r"\b(?:told me|asked me|they said|he said|she said|it said|forwarded|received a|"
+                       r"already|never|do not|don't|will not|won't|i paid|i sent|i will|i can|i should|shall i|should i|can i|only with)\b|कहा|मत भेज", re.I)
+
+
 def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
-    """A protective notice contradicting a fraud verdict is a reason for review, never an allowlist."""
-    if fv.verdict != "scam":
+    """Use sender evidence to resolve weak estimates, retaining both original scores.
+    A missing detector, a strong disagreement and a request for assistance stay unresolved.
+    """
+    turns = [t["text"] for t in decision_context(window) if t["role"] == "scammer"]
+    if not turns or fv.reason_code in ("possible_assistance", "detector_unavailable") or (fv.p_insufficient or 0) >= .65:
         return fv
-    # An old security warning is not evidence against a later demand. A preceding
-    # link or explicit instruction still matters when assessing a new disclaimer.
-    latest = _latest_scammer_text(window)
-    if _PROTECTIVE.search(latest) and not any(
-            _ACTION.search(t["text"]) for t in window if t["role"] == "scammer"):
+    latest, context = turns[-1], "\n".join(turns)
+    scores = [p for p in (fv.p_cerebras, fv.p_decisions) if p is not None]
+    if scores and not (min(scores) < .35 and max(scores) > .65):
+        if (_ACCOUNT.search(latest) and _STATUS.search(latest) and not _HAZARD.search(context)
+                and min(scores) <= .65 and not _SECRET.search(context)):
+            return fv.model_copy(update={"verdict": "not_scam", "scam_type": "not_a_scam", "risk": "unknown",
+                                         "decided_by": "context", "reason_code": "transaction_status"})
+        if (fv.verdict != "scam" and _DEMAND.search(latest) and not _REPORTED.search(latest)
+                and not re.search(r"[‘“\"]|\b(?:i['’]ll|we (?:will|can)|must not|should not|not to)\b", latest, re.I)
+                and (_SECRET.search(latest) or (_PAYMENT.search(latest) and _LEVERAGE.search(context)))):
+            return fv.model_copy(update={"verdict": "scam", "scam_type": "other", "risk": "unknown",
+                                         "decided_by": "context", "reason_code": "sensitive_demand"})
+    if fv.verdict == "scam" and _PROTECTIVE.search(latest) and not _ACTION.search(context):
         return fv.model_copy(update={"verdict": "unknown", "reason_code": "conflicting_context",
                                      "decided_by": "none", "scam_type": "unknown"})
     return fv

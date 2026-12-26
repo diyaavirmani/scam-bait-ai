@@ -2,26 +2,43 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from app.evidence import build_records, list_evidence_reviews, sourced_intel
 from app.runtime import get_runtime
 
+# Match a stand-alone speech act, including polite and regional variants.
+# Stopping a payment, recording, or explanation is not withdrawal of contact.
+_CONTACT = r"(?:calls?|messages?|texts?|e?mails?|contact|communication|replies)"
+_ADDRESS = r"(?:me|us|this (?:number|chat|phone))"
+_CONVERSATION = r"(?:conversation|chat|investigation|call|discussion|session)"
 _STOP = re.compile(
-    r"(?:(?:please|kindly|bas|ab|अब|कृपया)[ ,]+)*"
-    r"(?:stop(?: (?:replying|messaging|contacting|calling|texting|responding|talking)(?: (?:to )?me)?)?"
-    r"|stop sending (?:me )?(?:messages|texts|emails)"
-    r"|(?:end|finish|close) (?:this|the|our) (?:conversation|chat|investigation|call)"
-    r"|(?:do not|don't) (?:reply|message|text|contact|call)(?: me)?(?: again| any ?more| further)?"
-    r"|i (?:do not|don't) want to (?:continue|talk|chat)(?: anymore)?"
-    r"|(?:conversation |baat |chat )?(?:khatam|khatm|band) (?:karo|kar do|kijiye|kariye)"
-    r"|(?:mujhe )?(?:message|msg|reply|call) mat (?:karna|karo)"
-    r"|(?:बात |मैसेज |चैट )?(?:बंद|खत्म) (?:करो|कीजिए)|(?:मुझे )?(?:मैसेज|कॉल|फोन) मत (?:करना|करो|कीजिए))"
-    r"(?: please)?"
+    rf"(?:stop(?: (?:replying|messaging|contacting|calling|texting|responding|talking|writing)(?: (?:to )?{_ADDRESS})?)?"
+    rf"|stop (?:sending (?:me )?)?{_CONTACT}"
+    rf"|(?:end|finish|close|wrap up)(?: (?:this|it|(?:this |the |our )?{_CONVERSATION}))?(?: here)?"
+    rf"|hang up(?: the phone)?|leave (?:me|us) alone"
+    rf"|(?:do not|don'?t|never) (?:reply|message|text|contact|call|write|reach out)(?: (?:to )?{_ADDRESS})?"
+    rf"|no (?:more|further) {_CONTACT}|(?:i )?(?:withdraw|revoke) (?:my )?(?:permission|consent)"
+    rf"(?: (?:for|to) (?:further )?{_CONTACT})?"
+    rf"|i (?:do not|don'?t|no longer) (?:want|wish) to (?:continue|talk|chat|speak)(?: (?:the|this) {_CONVERSATION})?"
+    r"|(?:aaj ki |yeh? )?(?:conversation |baat(?:cheet)? |chat |call )?(?:khata?m|band) (?:karo|kar do|kijiye|kariye)"
+    r"|bas (?:karo|kijiye|kar do)|(?:call|phone|fon) (?:kaa?t|rakh)(?: do|o| dijiye)"
+    r"|(?:(?:mujhe|mujhse|is number (?:pe|par)) )?(?:aur )?(?:message|msg|reply|call|baat|phone)"
+    r" (?:mat (?:karna|karo|kijiye|bhejna|bhejo)|nahi?n? (?:chahiye|karni?|karna))"
+    r"|(?:aur )?(?:baat|continue|chat) nahi?n? (?:karna|karni)|rehne do"
+    r"|(?:बात(?:चीत)? |मैसेज |चैट |कॉल |फोन )?(?:यहीं )?(?:बंद|खत्म|समाप्त) (?:करो|कर दें|कीजिए|कर दीजिए)"
+    r"|(?:कॉल|फोन) (?:काट|रख) (?:दो|दीजिए)|बस करो|बात नहीं करनी"
+    r"|(?:(?:मुझे|मुझसे) )?(?:मैसेज|बात|कॉल|फोन|संदेश) मत (?:करना|करो|कीजिए|भेजो))"
+    r"(?: again| any ?more| further)?"
 )
-_BYE = re.compile(r"(?:(?:ok(?:ay)?|thanks?|thank you|alright|ji|theek hai)[ ,]+)*"
-                  r"(?:bye(?: bye)?|good ?bye|alvida|tata|that's all|that is all|अलविदा|बस इतना ही)"
-                  r"(?: for (?:now|today))?(?:[ ,]+(?:thanks?|thank you|busy now|for now|take care|sir|ji))?")
+_BYE = re.compile(
+    r"(?:bye(?: bye)?|good ?bye|alvida|tata|alright bye|(?:that(?:'s| is)|thats) (?:enough|all(?: i needed)?)"
+    r"|i(?:'m| am|m) done(?: here)?|ho gaya (?:thanks?|thank you)|bas itna hi|अलविदा|बस इतना ही)"
+    r"(?: for (?:now|today))?")
+_PREFIX = re.compile(r"^(?:(?:ok(?:ay)?|alright|kindly|please|pls|thanks?|thank you|can you|could you|"
+                     r"let'?s|chalo|ab|aage|yaar|theek hai|ji|बस|अब|कृपया|bas(?= (?!itna|kar|kijiye))) +)+")
+_SUFFIX = re.compile(r"(?: (?:please|now|thanks?|thank you|busy now|for now|take care|sir|ji|ab|धन्यवाद|dhanyavaad))+$")
 _RESOLVED = re.compile(r"(?:(?:ok|thanks?|thank you|great)[ ,]+)*(?:that (?:helped|answers my question|solved it)"
                        r"|(?:problem|issue) resolved|all clear|understood|samajh gaya|ho gaya)")
 _FINAL_DETAILS = re.compile(r"\b(?:no (?:other|more|further) (?:details|information)(?: (?:are )?needed)?"
@@ -36,13 +53,24 @@ def _clean(text: str) -> str:
 
 def termination(text: str) -> str:
     """Match a direct final utterance, never a substring in quoted or hypothetical speech."""
-    line = _clean(text)
-    if re.search(r"\b(?:if|when|said|told|wrote|suppose|example|asked)\b", line):
+    line = unicodedata.normalize("NFKC", text).casefold().replace("’", "'")
+    last = re.split(r"[.!?।;\n]+", line.rstrip(" .!?।;\n"))[-1].strip()
+    if re.search(r"\b(?:if|when|said|told|wrote|suppose|example|asked|quoted)\b|कहा|बोला", last):
         return ""
-    last = re.split(r"[.!।\n]+\s*", line)[-1]
-    if _STOP.fullmatch(last):
+    # A no-contact instruction takes precedence over a trailing courtesy.
+    result = ""
+    before, _, after = last.rpartition(",")
+    if _STOP.fullmatch(_PREFIX.sub("", before.strip())) and _BYE.fullmatch(after.strip()):
         return "sender_stop"
-    return "goodbye" if _BYE.fullmatch(last) else ""
+    for part in (last, after):
+        phrase = " ".join(part.replace(",", " ").split())
+        stripped = _PREFIX.sub("", phrase)
+        for core in (stripped, _SUFFIX.sub("", stripped)):
+            if _STOP.fullmatch(core):
+                return "sender_stop"
+            if _BYE.fullmatch(core):
+                result = "goodbye"
+    return result
 
 
 @dataclass(frozen=True)

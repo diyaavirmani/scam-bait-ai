@@ -315,14 +315,19 @@ def _inbound(raw: str, context: str = "") -> tuple[str, str, int]:
     return stored, stored[:MAX_TEXT_CHARS], len(raw)
 
 
-async def _sender_context(case_id: str) -> str:
-    """The sender's last stored message (secrets already masked), the context for masking the next one. It rolls
-    on over a message that is only a code ("my OTP is" / "[redacted]" / "9 1 3"), never further."""
+async def _sender_contexts(case_id: str) -> tuple[str, str]:
+    """Keep masking adjacency separate from longer, sender-only assistance context."""
     try:
         history = (await memory.get(case_id))["history"]
-    except Exception:  # no context: the message is still masked on its own
-        return ""
-    return chain_context([m["text"] for m in history if m.get("role") == "scammer"])
+    except Exception:
+        return "", ""
+    lines = [m["text"] for m in history if m.get("role") == "scammer"]
+    recent = lines[:1] + lines[-6:] if len(lines) > 7 else lines
+    return chain_context(lines), "\n".join(line[:600] for line in recent)
+
+
+async def _sender_context(case_id: str) -> str:
+    return (await _sender_contexts(case_id))[0]
 
 
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
@@ -622,8 +627,8 @@ async def _end_text(st: CaseState, decision: completion.Completion) -> Reply:
 
 
 async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
-    context = await _sender_context(case_id)
-    stored, text, received = _inbound(text, context)  # OTPs and PINs never reach the store or a model
+    masking, context = await _sender_contexts(case_id)
+    stored, text, received = _inbound(text, masking)  # OTPs and PINs never reach the store or a model
     st = await _state(case_id, channel)
     ending = completion.termination(text)
     if ending and st.closed:
@@ -1208,7 +1213,7 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
                      end_ms: Optional[int], delivery: Optional[str]) -> Optional[str]:
     caller = role == "caller"
     late = st.call_ended or st.closed
-    kind = assistance_kind(text, await _sender_context(st.case_id)) if caller and not late else ""
+    kind = assistance_kind(text, (await _sender_contexts(st.case_id))[1]) if caller and not late else ""
     try:  # a persona line on a call is the transcript of audio GPT-Live generated; delivery says what was heard
         mid = await _remember(st, "scammer" if caller else "persona", stored, received,
                               delivery="" if caller else (delivery or "spoken"))
@@ -1239,11 +1244,14 @@ async def _call_line(st: CaseState, role: str, stored: str, text: str, received:
     st.caller_turns += 1
     if mid:
         st.last_scammer_mid = max(st.last_scammer_mid, mid)
-    if completion.termination(text) == "sender_stop":
+    ending = completion.termination(text)
+    # A recorded sign-off belongs to the announcement. A direct withdrawal
+    # remains authoritative even before the speaker has been identified.
+    if ending == "sender_stop" or (ending == "goodbye" and st.snap.current_interaction != "automated"):
         # Consent to continue has been withdrawn. The bridge silences playback;
         # transport shutdown still owns its normal disconnect and final captions.
         _cancel_investigations(st)
-        await _close(st, "sender_stop")
+        await _close(st, ending)
         return None
     if st.caller_turns == 1 and not kind:
         for f in opening_facts(text):
