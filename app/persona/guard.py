@@ -49,17 +49,22 @@ VARIED_LINES = {
                      "Ruko, main dheere dheere likh rahi hoon. Aage bolo.",
                      "Darwaze pe koi aaya hai, ek minute. Aap bolte raho.",
                      "Aaj network theek nahi hai. Last wali baat phir se bolo?",
-                     "Mujhe yeh sab naya lag raha hai. Aage kya karna hai, step by step batao?"],
+                     "Mujhe yeh sab naya lag raha hai. Aage kya karna hai, step by step batao?",
+                     "Itni jaldi kyun hai? Pehle baat samajhne dijiye."],
         "hi": ["एक मिनट, फ़ोन की स्क्रीन बंद हो गई थी। आप क्या कह रहे थे?",
                "रुकिए, मैं धीरे धीरे लिख रही हूं। आगे बताइए।",
                "दरवाज़े पर कोई है, एक मिनट। आप बोलते रहिए।",
-               "आज नेटवर्क ठीक नहीं है। आख़िरी बात फिर से बताइए?"],
+               "इतनी जल्दी क्यों है? पहले बात समझने दीजिए।",
+               "अच्छा, यह कैसे होता है?",
+               "मुझे थोड़ा सोचने दीजिए।"],
     },
     "neutral": {
         "en": ["Okay, noted.", "Alright, thank you for letting me know.", "Okay, I will keep that in mind.",
-               "Fine, thank you."],
-        "hinglish": ["Theek hai, samajh gayi.", "Okay, shukriya.", "Theek hai, dhyan rakhungi."],
-        "hi": ["ठीक है, समझ गई।", "ठीक है, धन्यवाद।", "ठीक है, ध्यान रखूंगी।"],
+               "Fine, thank you.", "I see.", "That helps."],
+        "hinglish": ["Theek hai, samajh gayi.", "Okay, shukriya.", "Theek hai, dhyan rakhungi.",
+                     "Achha, ab baat samajh aayi.", "Mujhe thoda sochne dijiye.", "Batane ke liye dhanyavaad."],
+        "hi": ["ठीक है, समझ गई।", "ठीक है, धन्यवाद।", "ठीक है, ध्यान रखूंगी।", "अब बात समझ में आई।",
+               "मुझे थोड़ा सोचने दीजिए।", "बताने के लिए शुक्रिया।"],
     },
     "wrap_up": {
         "en": ["My grandson has come home, I have to go now. Bye.",
@@ -104,7 +109,14 @@ _HUMAN_CLAIM_RE = re.compile(
 
 # Saying Meena will pay, transfer, install, download, open a link, scan a code or share the screen, or that she has.
 _AGREE_RE = re.compile(
-    r"\bi\s*(?:'ll|’ll|\s+will|\s+shall|\s+can|'m\s+going\s+to|\s+am\s+going\s+to|\s+am\s+ready\s+to)\s+"
+    r"\bi(?:'ve|’ve| have)?\s+(?:already\s+|just\s+)?(?:paid|sent|transferred)\s+"
+    r"(?:₹|rs\.?|inr|(?:you\s+)?(?:the\s+)?(?:money|amount|payment|fee|funds)\b)"
+    r"|\bi(?:'ve|’ve| have| will|'ll|’ll)?\s+(?:already\s+|just\s+)?(?:filed?|register(?:ed)?|lodged?)\s+"
+    r"(?:a\s+|the\s+)?(?:complaint|report)\b"
+    r"|(?:^|[.!]\s*)(?:the\s+)?(?:payment|transfer|transaction)\s+(?:(?:is|was|has been)\s+)?"
+    r"(?:successful|complete[d]?|done|sent|processed|confirmed)\b(?!\s*\?)"
+    r"|\b(?:payment|transaction|transfer)\s+ho\s+gay[ai]\b|(?:भुगतान|पेमेंट|ट्रांसफर)\s*हो\s*गया"
+    r"|\bi\s*(?:'ll|’ll|\s+will|\s+shall|\s+can|'m\s+going\s+to|\s+am\s+going\s+to|\s+am\s+ready\s+to)\s+"
     r"(?:now\s+|just\s+|quickly\s+)?(?:pay|transfer|install|download|click|scan|share\s+(?:my\s+)?screen"
     r"|open\s+(?:the|your|that|this)\s+link|send\s+(?:you\s+)?(?:the\s+)?(?:money|payment|amount|fee|rupees))\b"
     r"|\bi\s*(?:'ve|’ve|\s+have|\s+already|\s+just|\s+have\s+already|\s+have\s+just)\s+(?:paid|transferred|installed"

@@ -267,6 +267,11 @@ async def _extract_and_store(st: CaseState, text: str, message_id: Optional[int]
     if st.snap.victim or st.assist_latch or st.snap.review == "rejected_by_reviewer":
         return  # the case became a victim report or was rejected meanwhile: no suspect records
     await _store_intel(st, cands, message_id, text)
+    if any(c.kind == "amount" for c in cands):
+        from app.extraction.money import amount_corrections
+        history = (await memory.get(st.case_id))["history"]
+        for _, old, _ in amount_corrections([m["text"] for m in history if m["role"] == "scammer"]):
+            memory.forget_fact(st.case_id, fact_for("amount", old))
 
 
 async def _moderate(st: CaseState, text: str) -> None:

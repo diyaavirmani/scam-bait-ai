@@ -429,6 +429,20 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
         elif c.doubted and rec["category"] in ("observed", "normalised", "supported_by_transcript"):
             rec["category"], rec["reason"] = "unverified", c.reason
 
+    if any(rec["kind"] == "amount" for rec in records.values()):
+        from app.extraction.money import amount_corrections
+        for index, previous, current in amount_corrections([m["text"] for m in ordered]):
+            old = records.get(record_key("amount", previous))
+            new = records.get(record_key("amount", current))
+            if not old or not new or not old["sources"] or not new["sources"]:
+                continue
+            old.update(category="rejected", superseded_by=current, reason=f"the sender corrected this to {current}")
+            new.update(category="corrected", reason="explicit amount correction", superseded_by="")
+            if new["role"] == "unspecified":
+                new["role"] = old["role"]
+            new["history"].append({"previous": previous, "new": current, "message_id": ordered[index]["id"],
+                                   "how": "explicit_amount"})
+
     latest: dict[tuple[str, str], dict] = {}
     for r in item_reviews:
         latest[(r["kind"], r["norm"])] = r

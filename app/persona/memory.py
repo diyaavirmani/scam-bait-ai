@@ -18,7 +18,7 @@ MAX_HISTORY = 400
 # Labels used when intel becomes a pinned key fact.
 FACT_LABELS = {
     "name": "Name they gave", "reference_code": "Code they gave", "organisation": "Organisation they claim",
-    "employee_id": "Employee ID they gave", "amount": "Amount they asked for", "phone": "Phone they gave",
+    "employee_id": "Employee ID they gave", "amount": "Amount mentioned", "phone": "Phone they gave",
     "upi": "UPI ID they gave", "url": "Link they sent", "apk": "App file they sent",
     "bank_account": "Bank account they gave", "ifsc": "IFSC they gave", "email": "Email they gave",
     "card": "Card number they gave", "crypto_wallet": "Wallet they gave", "social_handle": "Handle they gave",
@@ -88,7 +88,10 @@ class SessionMemory:
             for f in opening_facts(first[:MAX_TEXT_CHARS]):
                 self._add_fact(mem, f)
         try:
-            for item in await get_runtime().store.list_intel(case_id):
+            store = get_runtime().store
+            items = (await store.intel_for_cases([case_id]) if hasattr(store, "intel_for_cases")
+                     else await store.list_intel(case_id))
+            for item in items:
                 if item.get("grounded", 1):  # never pin an unverified model suggestion as something they said
                     self._add_fact(mem, fact_for(item["kind"], item["value"]))
         except Exception:  # intel facts are a nice-to-have on rebuild
@@ -125,6 +128,11 @@ class SessionMemory:
         mem = self._cases.get(case_id)
         if mem is not None:
             self._add_fact(mem, fact)
+
+    def forget_fact(self, case_id: str, fact: str) -> None:
+        mem = self._cases.get(case_id)
+        if mem and fact in mem["key_facts"]:
+            mem["key_facts"].remove(fact)
 
     def set_stage(self, case_id: str, stage: str) -> None:
         mem = self._cases.get(case_id)

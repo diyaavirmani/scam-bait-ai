@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
 from app.extraction import extract
+from app.extraction.money import amount_corrections, amounts
 from app.persona import guard
 from app.persona.language import detect_language, is_informative
 from app.persona.memory import FACT_LABELS
@@ -60,10 +61,17 @@ _ASK_RE = {
                                r"|\bkaun\s+(?:si|sa)\s+(?:company|bank|office)\b|\bkahan\s+se\b"
                                r"|कौन\s+(?:सी|सा)\s+(?:कंपनी|बैंक|ऑफिस)|कहा[ँं]\s+से", _Q),
 }
+_PRIVATE_FIELD = re.compile(
+    r"\b(?:card (?:number|details)|pan (?:card|number)|aadhaa?r|upi (?:id|address)|your upi|bank details|"
+    r"account (?:number|no|details)|mobile number|phone number|number to call)\b|"
+    r"(?:खाता|मोबाइल|कार्ड|बैंक|फ़ोन|फोन)\s*(?:नंबर|विवरण)|यूपीआई", _Q)
+_REQUEST = re.compile(
+    r"\?|\b(?:tell|give|provide|share|confirm|send|type|spell|repeat|batao|bataye|bataiye|bhejo|dijiye)\b"
+    r"|बताइए|बताओ|भेजिए|दीजिए", _Q)
 _QUESTION_CUE_RE = re.compile(
     r"\?|\b(?:who|what|which|where|how|can\s+you|could\s+you|will\s+you|please\s+(?:tell|send|give|share|spell|type"
     r"|say)|tell\s+me|batao|bataiye|bolo|kya|kaun|kahan|kaise)\b|बताइए|बताओ|क्या|कौन|कहा", _Q)
-_SENTENCE_RE = re.compile(r"[^.!?।]+[.!?।]*")
+_SENTENCE_RE = re.compile(r"(?:[^.!?।]|(?<=\d)\.(?=\d))+[.!?।]*")
 
 # What the sender is doing.
 _ORG_RE = re.compile(r"\bfrom\s+(?:the\s+)?([A-Z][A-Za-z&.]*(?:\s+[A-Z][A-Za-z&.]*){0,3})")
@@ -179,6 +187,7 @@ class ConversationState:
     processed: int = 0  # history messages folded in
     tail: str = ""  # fingerprint of the last folded message, to detect a different or trimmed history
     known: dict = field(default_factory=dict)  # intel kind -> values the sender gave (latest last, capped)
+    superseded: list[str] = field(default_factory=list)  # retracted amounts, kept out of active recall
     claims: list = field(default_factory=list)  # organisations or roles the sender claimed
     asked: dict = field(default_factory=dict)  # field -> how many Meena questions asked for it
     answered: list = field(default_factory=list)  # fields Meena asked for that the sender then gave
@@ -301,6 +310,8 @@ class ConversationState:
             value = value.strip()
             if not sep or not kind or not value:
                 continue
+            if kind == "amount" and value in self.superseded:
+                continue
             target = self.claims if kind == "organisation" else self.known.setdefault(kind, [])
             if value not in target and len(target) < MAX_VALUES_PER_KIND:
                 target.append(value)
@@ -344,6 +355,9 @@ def _fold(state: ConversationState, history: Sequence[dict]) -> None:
             state.add_sender(str(msg.get("text", "")))
         elif msg.get("role") == "persona":
             state.add_persona(str(msg.get("text", "")))
+    if "amount" in state.known:
+        state.superseded = _retracted_amounts(history)
+        state.known["amount"] = [v for v in state.known["amount"] if v not in state.superseded]
     state.processed = len(history)
     state.tail = _fingerprint(history[-1]) if history else ""
 
@@ -450,6 +464,15 @@ def should_disengage(state: Optional[ConversationState], config: DisengageConfig
 
 
 # ---------- prompt view ----------
+def _retracted_amounts(history: Sequence[dict]) -> list[str]:
+    sender = [m["text"] for m in history if m.get("role") == "scammer"]
+    old = set()
+    for _, before, after in amount_corrections(sender):
+        old.add(before)
+        old.discard(after)
+    return sorted(old)
+
+
 def rolling_summary(history: Sequence[dict], key_facts: Sequence[str] = (), window: int = RECENT_WINDOW) -> Optional[dict]:
     """Older messages that left the recent window, compacted: a count, the identifiers, codes and names the sender
     gave in them (those not already in KEY FACTS, earliest first), and the last few sender and Meena lines,
@@ -457,13 +480,14 @@ def rolling_summary(history: Sequence[dict], key_facts: Sequence[str] = (), wind
     older = list(history[:-window]) if window else list(history)
     if not older:
         return None
+    withdrawn = {"amount: " + value for value in _retracted_amounts(history)}
     pinned = " ".join(str(f) for f in key_facts or ()).lower()
     details: list[str] = []
     for m in older:
         if m.get("role") != "scammer":
             continue
         for d in details_in(str(m.get("text", ""))):
-            if d.split(": ", 1)[1].lower() not in pinned and d not in details:
+            if d not in withdrawn and d.split(": ", 1)[1].lower() not in pinned and d not in details:
                 details.append(d)
     sender = [_clip(redact_secrets(str(m.get("text", "")))[0], SUMMARY_LINE_CHARS)
               for m in older if m.get("role") == "scammer"]
@@ -512,6 +536,8 @@ def finalize_reply(state: ConversationState, text: str, language: str, mode: str
         return out, [flag] + flags
     out, flags = guard.reply_guard(text, language, recent=recent, mode=mode,
                                    allow_repeat=state.recall_asked_last)
+    if any(value not in state.known.get("amount", ()) for value, _ in amounts(out)):
+        return guard.varied_line(language, mode, recent), flags + ["unsupported_amount"]
     blocked = set(state.do_not_ask())
     reasked = [f for f in asked_fields(out) if f in blocked]
     if reasked:
@@ -521,4 +547,20 @@ def finalize_reply(state: ConversationState, text: str, language: str, mode: str
             out = rest
         else:
             out = guard.varied_line(language, mode, recent)
+    # Apply even on the first turn. Knowing a topic does not authorise asking for a private value.
+    if any(_PRIVATE_FIELD.search(part) and _REQUEST.search(part) for part in _SENTENCE_RE.findall(out)):
+        flags.append("private_request")
+        if language == "en" and "phone" in asked_fields(out):
+            line = "I can't call you back. Let's keep this here."
+            if not guard.is_repeat(line, recent):
+                return line, flags
+        return guard.varied_line(language, mode, recent), flags
+    if "?" in out and not state.recall_asked_last:
+        questions = [q for line in recent for q in _SENTENCE_RE.findall(line) if "?" in q]
+        parts = _SENTENCE_RE.findall(out)
+        kept = [p.strip() for p in parts if "?" not in p or not guard.is_repeat(p, questions)]
+        if len(kept) < len(parts):
+            flags.append("repeat_question")
+            rest = " ".join(kept)
+            out = rest if rest and not guard.is_repeat(rest, recent) else guard.varied_line(language, mode, recent)
     return out, flags

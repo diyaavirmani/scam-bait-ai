@@ -86,3 +86,31 @@ def amount_span(value: str, text: str) -> tuple[int, int] | None:
     if not target:
         return None
     return next((span for found, span in amounts(text) if found == target), None)
+
+
+_AMENDMENT = re.compile(
+    r"\b(?:correction|typo|i meant|(?:correct|revised) (?:amount|fee|price)(?: is)?|"
+    r"(?:amount|fee|price) should (?:read|be)|sahi (?:amount|rakam))\b|सही रकम|सुधार", re.I)
+
+
+def amount_corrections(texts: list[str]) -> list[tuple[int, str, str]]:
+    """Explicit sender corrections, by sender turn index. Never guess which of several fees changed."""
+    changes = []
+    active: set[str] = set()
+    for i, text in enumerate(texts):
+        found = list(amounts(text))
+        old = new = None
+        if len(found) == 1 and len(active) == 1 and _AMENDMENT.search(text[:found[0][1][0]]):
+            old, new = next(iter(active)), found[0][0]
+        elif len(found) == 2:
+            (a, (_, end)), (b, (start, _)) = found
+            between = text[end:start].casefold().strip(" ,:;-")
+            if between in ("instead of", "not", "rather than"):
+                old, new = b, a
+            elif between in ("nahi", "nahin", "नहीं", "was wrong, i meant", "is wrong, i meant"):
+                old, new = a, b
+        active.update(value for value, _ in found)
+        if old and new and old != new:
+            active.discard(old)
+            changes.append((i, old, new))
+    return changes

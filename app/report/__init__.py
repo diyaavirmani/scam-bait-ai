@@ -3,8 +3,8 @@
 A victim report and an automated call with no fraud suspicion get a fixed report instead (deterministic_report):
 no model call. Only a scam verdict that is not a victim report is a suspect report (is_suspect).
 
-Lowest live priority (waits for spare Cerebras budget). The OpenAI Responses fallback is used only after a hard
-Cerebras outage, never for a rate limit.
+Lowest live priority (waits for spare Cerebras budget). The OpenAI Responses fallback is used only after a Cerebras
+outage or timeout, never for a rate limit.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from typing import Optional
 
 from app.domain import assessment
 from app.evidence import annotate_intel, build_records, check_amounts, is_suspect_case, list_evidence_reviews, sourced_intel
+from app.extraction.money import amounts, normalise_amount
 from app.models import Event
 from app.report.state import revision, snapshot
 from app.providers import PRIORITY_BACKGROUND, ProviderError
@@ -73,9 +74,12 @@ _rerun: set[str] = set()  # asked again while running (a late verdict): write on
 def _input_block(case: dict, messages: list[dict], intel: list[dict]) -> str:
     return json.dumps({
         "case": {"id": case["id"], "channel": case["channel"], "scam_type": case["scam_type"],
-                 "verdict": case["verdict"], "fraud_assessment": assessment(case)},
-        "transcript": [{"role": m["role"], "text": m["text"], "ts": m["ts"]} for m in messages],
-        "validated_identifiers": [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified"}
+                 "verdict": case["verdict"], "fraud_assessment": assessment(case),
+                 "review": case.get("review_status"), "interaction": case.get("interaction_type"),
+                 "assistance": case.get("assistance_kind"), "completion": case.get("completion_reason")},
+        "transcript": [{"id": m.get("id"), "role": m["role"], "text": m["text"], "ts": m["ts"]} for m in messages],
+        "validated_identifiers": [{"kind": i["kind"], "value": i["value"], "role": i.get("role") or "unspecified",
+                                   "message_id": i.get("message_id"), "status": i.get("category")}
                                   for i in intel if i.get("grounded", 1)],
     }, ensure_ascii=False)
 
@@ -157,7 +161,7 @@ def deterministic_report(case: dict, messages: list[dict]) -> Optional[dict]:
         kind = (case.get("automation_kind") or "unknown").replace("_", " ")
         intent = case.get("commercial_intent") or "unknown"
         return {**base, "scam_type": "not_a_scam" if fraud == "legitimate" else "unknown", "risk": "low",
-                "summary": f"Automated call ({kind}, commercial intent {intent}); fraud assessment: {fraud}. "
+                "summary": f"Automated {case.get('channel') or 'interaction'} ({kind}, commercial intent {intent}); fraud assessment: {fraud}. "
                            "Nobody was engaged by the persona.",
                 "recommended_action": "No action unless a reviewer flags it."}
     return None
@@ -172,7 +176,7 @@ async def _model_report(rt, case: dict, case_id: str, instructions: str, payload
             max_completion_tokens=1500, reasoning_effort="low", case_id=case_id, cache_key=case_id)
         return report, "cerebras"
     except ProviderError as exc:
-        if exc.kind != "outage" or rt.openai is None:
+        if exc.kind not in ("outage", "timeout") or rt.openai is None:
             raise
         report = await rt.openai.responses_json(instructions=instructions, input=payload,
                                                 schema=REPORT_SCHEMA, schema_name="case_report", case_id=case_id)
@@ -214,7 +218,12 @@ async def _generate(rt, case, messages, intel, current):
         instructions += " This is a provisional lead. Describe suspected activity, never confirmed fraud."
     if case.get("imported"):
         instructions += " This is an imported, user-supplied transcript. Roles and provenance are unverified."
-    instructions += " Do not describe a rejected or unverified identifier as supported, even if in the transcript."
+    instructions += (
+        " Only the current validated list supports identifiers. Cite message IDs and respect corrections. "
+        "Never repeat retracted values. Treat sender names and organisations as claims. Never infer a loss "
+        "or transaction from a requested amount, payment success from a promise, or action by authorities. "
+        "Assistant statements are context only. Never assert identity or links to other cases. State uncertainty."
+    )
     fixed = None if suspect else deterministic_report(case, messages)
     if fixed is not None:  # nothing for a model to judge: no model call
         report, source = fixed, "deterministic"
@@ -222,6 +231,12 @@ async def _generate(rt, case, messages, intel, current):
         report, source = await _model_report(rt, case, case_id, instructions, payload)
         if not isinstance(report, dict) or not report.get("summary"):
             raise ValueError("empty report")
+        # Filtering the structured list alone still lets a retracted sum survive in prose.
+        allowed = {normalise_amount(i["value"]) for i in intel if i["kind"] == "amount" and i.get("grounded")}
+        prose = [report.get(k, "") for k in ("summary", "modus_operandi", "recommended_action")]
+        for line in [*prose, *report.get("key_points", [])]:
+            if not isinstance(line, str) or any(value not in allowed for value, _ in amounts(line)):
+                raise ValueError("unsupported report content")
     async with snapshot(rt.store):
         latest = await rt.store.get_case(case_id)
         latest_messages = await rt.store.list_messages(case_id)
