@@ -1,21 +1,17 @@
-"""E2 ensemble: Cerebras decides when confident, Decisions decides the band. Track A, commit 8.
-
-Errors never produce not_scam (D-02): with no detector answer the verdict is "unknown". The orchestrator then replies
-in restricted neutral mode (no baiting, no suspect attribution) and detects again on the next message.
-The regex prefilter only matters on the fast stage when Cerebras is down, and it can only say scam, never safe.
-"""
+"""Conditional two-provider detection. Keep combine as the original E2 scoring primitive."""
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Awaitable, Callable, Optional
 
 from app.detection.decisions import decisions_status, decisions_verdict
 from app.detection.flag import cerebras_flag
 from app.detection.prefilter import prefilter
-from app.models import FinalVerdict, Verdict
+from app.models import MAX_TEXT_CHARS, FinalVerdict, Verdict
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +37,7 @@ def load_config(path: str = "config/ensemble.json") -> dict:
 
 
 def _ok(v: Optional[Verdict]) -> bool:
-    return v is not None and v.available and v.p_scam is not None
+    return v is not None and v.available and v.p_scam is not None and 0 <= v.p_scam <= 1
 
 
 def _known(x: Optional[str]) -> bool:
@@ -103,31 +99,109 @@ def _latest_scammer_text(window: list[dict]) -> str:
     return ""
 
 
+def decision_context(history: list[dict]) -> list[dict]:
+    """Keep the opening claim and the last turns. Never promote assistant text to sender evidence."""
+    turns = [m for m in history if m.get("role") in ("scammer", "persona")]
+    if not turns:
+        return []
+    opening = next((i for i, m in enumerate(turns) if m["role"] == "scammer"), 0)
+    latest = next((i for i in reversed(range(len(turns))) if turns[i]["role"] == "scammer"), 0)
+    keep = sorted({opening, latest, *range(max(0, len(turns) - 6), len(turns))})
+    return [{"role": turns[i]["role"], "text": str(turns[i].get("text", ""))[:MAX_TEXT_CHARS if i == latest else 600]}
+            for i in keep]
+
+
+# Requests involving a sensitive action or reported speech warrant a parallel second opinion,
+# including when the first model might label them benign. Never decide fraud from this cue.
+_SENSITIVE = re.compile(
+    r"\b(?:paid|pay|transfer|send|asked|forwarded|got|received|help|advi[sc]e|genuine|"
+    r"fraud|scam|card|deposit|password|pin|bank|kyc|fee|blocked|urgent|paise|pa[iy]sa|kya|bhejo)\b"
+    r"|₹|भेज|मदद|पैसे|खाता|बैंक|कॉल|पुलिस|खतरा|फ्रॉड", re.I)
+
+
+def requires_opinion(window: list[dict]) -> bool:
+    return any(prefilter(t["text"])["hits"] or _SENSITIVE.search(t["text"])
+               for t in window if t["role"] == "scammer")
+
+
+def adjudicate(c: Optional[Verdict], d: Optional[Verdict], regex_score: float, cfg: dict) -> FinalVerdict:
+    """Use E2 for supported results. Preserve independent scores and abstain on material conflict.
+    Scores near either side of the midpoint provide insufficient direction without stronger support.
+    These are operating rules, not calibrated probabilities.
+    """
+    result = combine(c, d, regex_score, cfg)
+    pc, pd = result.p_cerebras, result.p_decisions
+    if d is not None:
+        result.p_assistance, result.p_insufficient = d.p_assistance, d.p_insufficient
+    if (result.p_assistance or 0) >= cfg["hi"]:
+        reason = "possible_assistance"
+    elif pc is None and pd is None:
+        reason = "detector_unavailable"
+    elif (result.p_insufficient or 0) >= cfg["hi"]:
+        reason = "insufficient_context"
+    elif pc is not None and pd is not None and (pc >= .5) != (pd >= cfg["decisions_threshold"]):
+        reason = "provider_disagreement"
+    elif all(p is None or .35 <= p <= .65 for p in (pc, pd)):
+        reason = "insufficient_context"
+    else:
+        result.reason_code = "agreement" if None not in (pc, pd) else "single_provider"
+        return result
+    return result.model_copy(update={"verdict": "unknown", "scam_type": "unknown", "decided_by": "none",
+                                     "reason_code": reason})
+
+
 async def detect_opening(window: list[dict], case_id: str,
                          on_fast: Optional[Callable[[FinalVerdict], Awaitable[None]]] = None) -> FinalVerdict:
-    """Prefilter, then cerebras_flag and decisions_verdict in parallel. Calls on_fast(stage="fast") as soon as the
-    Cerebras flag returns so the persona can start; returns the stage="final" E2 verdict."""
+    """Parallel on sensitive material. Only skip the second check on a low-risk, strong negative."""
+    window = decision_context(window)
     cfg = load_config()
     regex_score = prefilter(_latest_scammer_text(window))["score"]
-    t_c = asyncio.create_task(cerebras_flag(window, case_id))
-    t_d = asyncio.create_task(decisions_verdict(window, case_id))
+    second = asyncio.create_task(decisions_verdict(window, case_id)) if requires_opinion(window) else None
     try:
-        cer = await t_c
+        cer = await cerebras_flag(window, case_id)
+        if second is None and (not _ok(cer) or cer.p_scam > cfg["lo"] or cer.risk in ("high", "critical")):
+            second = asyncio.create_task(decisions_verdict(window, case_id))
         if on_fast is not None:
             fast = combine(cer, None, regex_score, cfg, stage="fast")
             try:
-                await on_fast(fast)
+                await on_fast(contextualize(fast, window))
             except Exception:
                 log.exception("on_fast callback failed")
-        dec = await t_d
+        result = adjudicate(cer, await second if second else None, regex_score, cfg)
+        if second is None:
+            result.reason_code = "low_risk_primary"
+        return contextualize(result, window)
     finally:
-        for t in (t_c, t_d):
-            if not t.done():
-                t.cancel()
-    return combine(cer, dec, regex_score, cfg, stage="final")
+        if second is not None and not second.done():
+            second.cancel()
+            await asyncio.gather(second, return_exceptions=True)
 
 
 async def recheck(window: list[dict], case_id: str) -> FinalVerdict:
-    """Background Decisions re-check after confirmation (every 3 scammer messages, or when still_scam is false)."""
-    dec = await decisions_verdict(window, case_id)
-    return combine(None, dec, 0.0, load_config(), stage="final")
+    """A single Decisions estimate, including uncertainty on the per-utterance voice path."""
+    dec = await decisions_verdict(decision_context(window), case_id)
+    return contextualize(adjudicate(None, dec, 0.0, load_config()), window)
+
+
+_PROTECTIVE = re.compile(
+    r"\b(?:never|don't|do not|won't|will not|no need to|not required to)\b[^.!?।\n]{0,55}"
+    r"\b(?:share|ask|give|pay|send|accept|click|provide|password|pin|cvv|otp)\b"
+    r"|\b(?:original payment method|back of your card|home branch|official app|"
+    r"nahi pooch\w*|nahi karwata)\b|नहीं (?:माँग|मांग|करवा)|होम ब्रांच", re.I)
+_ACTION = re.compile(
+    r"https?://|www\.|\w+@\w+|\b(?:install|download|transfer now|verify now|immediately|apk|forward|ignore the|ignore kijiye|giraftaar|secrecy)\b|"
+    r"\b(?:send|tell|share|give|read|pay|provide)\s+(?:me|us|your|the|₹|\d)|भेजें|बताइए", re.I)
+
+
+def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
+    """A protective notice contradicting a fraud verdict is a reason for review, never an allowlist."""
+    if fv.verdict != "scam":
+        return fv
+    # An old security warning is not evidence against a later demand. A preceding
+    # link or explicit instruction still matters when assessing a new disclaimer.
+    latest = _latest_scammer_text(window)
+    if _PROTECTIVE.search(latest) and not any(
+            _ACTION.search(t["text"]) for t in window if t["role"] == "scammer"):
+        return fv.model_copy(update={"verdict": "unknown", "reason_code": "conflicting_context",
+                                     "decided_by": "none", "scam_type": "unknown"})
+    return fv

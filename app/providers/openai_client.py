@@ -17,7 +17,20 @@ from app.providers import ProviderError
 
 DECISIONS_URL = "https://api.openai.com/v1/decisions"
 DECISIONS_TIMEOUT_S = 15.0
+MODERATION_TIMEOUT_S = 5.0
 MODERATION_MODEL = "omni-moderation-latest"
+
+
+def _status_error(operation: str, status: int) -> ProviderError:
+    if status in (401, 403, 404):
+        kind = "unavailable"
+    elif status == 429:
+        kind = "rate_limit"
+    elif 400 <= status < 500 and status not in (408, 409):
+        kind = "bad_request"
+    else:
+        kind = "outage"
+    return ProviderError(kind, f"{operation}: HTTP {status}")
 
 
 def _field(obj: Any, name: str) -> Any:
@@ -39,7 +52,7 @@ def usage_counts(usage: Any) -> dict:
         out = _field(usage, "completion_tokens")
     details = _field(usage, "input_tokens_details") or _field(usage, "prompt_tokens_details")
     cached = _field(details, "cached_tokens")
-    as_int = lambda v: v if isinstance(v, int) and not isinstance(v, bool) else None  # noqa: E731
+    as_int = lambda v: v if type(v) is int and v >= 0 else None  # noqa: E731
     return {"input_tokens": as_int(inp), "output_tokens": as_int(out), "cached_tokens": as_int(cached)}
 
 
@@ -64,13 +77,12 @@ class OpenAIClient:
                         case_id: Optional[str] = None) -> dict:
         """POST /v1/decisions. input is a string or a list of input items. Returns the parsed JSON body."""
         t0 = time.monotonic()
+        data = {}
         try:
             data = await self._decisions(input=input, questions=questions, cache_key=cache_key)
-        except Exception:
-            await _record(case_id, self.settings.decisions_model, "decisions", t0)
-            raise
-        await _record(case_id, self.settings.decisions_model, "decisions", t0, data.get("usage"))
-        return data
+            return data
+        finally:
+            await _record(case_id, self.settings.decisions_model, "decisions", t0, data.get("usage"))
 
     async def _decisions(self, *, input, questions: list[dict], cache_key: str) -> dict:
         body = {"model": self.settings.decisions_model, "input": input, "questions": questions,
@@ -82,12 +94,8 @@ class OpenAIClient:
             raise ProviderError("outage", "decisions: timeout") from None
         except httpx.HTTPError as e:
             raise ProviderError("outage", f"decisions: {type(e).__name__}") from None
-        if r.status_code in (401, 403, 404):
-            raise ProviderError("unavailable", f"decisions: HTTP {r.status_code}")
-        if r.status_code == 429:
-            raise ProviderError("rate_limit", "decisions: HTTP 429")
         if not 200 <= r.status_code < 300:
-            raise ProviderError("outage", f"decisions: HTTP {r.status_code}")
+            raise _status_error("decisions", r.status_code)
         try:
             data = r.json()
         except ValueError:
@@ -100,29 +108,39 @@ class OpenAIClient:
     async def moderate(self, text: str, case_id: Optional[str] = None) -> dict:
         """{flagged: bool, categories: [names]}"""
         t0 = time.monotonic()
+        resp = None
         try:
             resp = await self._moderation_request(text)
-        except Exception:
-            await _record(case_id, MODERATION_MODEL, "moderation", t0)
-            raise
-        await _record(case_id, MODERATION_MODEL, "moderation", t0, getattr(resp, "usage", None))
-        result = resp.results[0]
-        cats = result.categories
-        cat_map = cats.model_dump(by_alias=True) if hasattr(cats, "model_dump") else dict(cats)
-        return {"flagged": bool(result.flagged), "categories": sorted(k for k, v in cat_map.items() if v)}
+            results = getattr(resp, "results", None)
+            if not isinstance(results, list) or len(results) != 1:
+                raise ProviderError("bad_output", "moderation: expected one result")
+            result = results[0]
+            cats = getattr(result, "categories", None)
+            cat_map = cats.model_dump(by_alias=True) if hasattr(cats, "model_dump") else cats
+            if not isinstance(getattr(result, "flagged", None), bool) or not isinstance(cat_map, dict):
+                raise ProviderError("bad_output", "moderation: invalid result")
+            return {"flagged": result.flagged, "categories": sorted(k for k, v in cat_map.items() if v is True)}
+        finally:
+            await _record(case_id, MODERATION_MODEL, "moderation", t0, getattr(resp, "usage", None))
 
     @observe("openai", "report_fallback")
     async def responses_json(self, *, instructions: str, input: str, schema: dict, schema_name: str,
                              case_id: Optional[str] = None) -> dict:
         """Only for the case report after a hard Cerebras outage, never for a 429."""
         t0 = time.monotonic()
+        resp = None
         try:
             resp = await self._responses_request(instructions=instructions, input=input, schema=schema,
                                                  schema_name=schema_name)
-        except Exception:
-            await _record(case_id, self.settings.decisions_model, "report_fallback", t0)
-            raise
-        await _record(case_id, self.settings.decisions_model, "report_fallback", t0, getattr(resp, "usage", None))
+        finally:
+            await _record(case_id, self.settings.decisions_model, "report_fallback", t0, getattr(resp, "usage", None))
+        if getattr(resp, "status", None) != "completed" or getattr(resp, "error", None):
+            raise ProviderError("bad_output", "responses: report incomplete")
+        messages = [item for item in (getattr(resp, "output", None) or []) if _field(item, "type") == "message"]
+        if not messages or any(_field(msg, "status") != "completed" or
+                               any(_field(part, "type") == "refusal" for part in (_field(msg, "content") or []))
+                               for msg in messages):
+            raise ProviderError("bad_output", "responses: missing, incomplete or refused message")
         try:
             data = json.loads(resp.output_text)
         except (TypeError, ValueError):
@@ -133,10 +151,11 @@ class OpenAIClient:
 
     async def _moderation_request(self, text: str):
         try:
-            return await self.client.moderations.create(model=MODERATION_MODEL, input=text)
+            return await self.client.moderations.create(model=MODERATION_MODEL, input=text, timeout=MODERATION_TIMEOUT_S)
         except openai.APIStatusError as e:
-            kind = "unavailable" if e.status_code in (401, 403, 404) else "outage"
-            raise ProviderError(kind, f"moderation: HTTP {e.status_code}") from None
+            raise _status_error("moderation", e.status_code) from None
+        except openai.APIResponseValidationError:
+            raise ProviderError("bad_output", "moderation: invalid response") from None
         except (openai.APITimeoutError, openai.APIConnectionError) as e:
             raise ProviderError("outage", f"moderation: {type(e).__name__}") from None
 
@@ -146,7 +165,8 @@ class OpenAIClient:
                 model=self.settings.decisions_model, instructions=instructions, input=input,
                 text={"format": {"type": "json_schema", "name": schema_name, "schema": schema, "strict": True}})
         except openai.APIStatusError as e:
-            kind = "unavailable" if e.status_code in (401, 403, 404) else "outage"
-            raise ProviderError(kind, f"responses: HTTP {e.status_code}") from None
+            raise _status_error("responses", e.status_code) from None
+        except openai.APIResponseValidationError:
+            raise ProviderError("bad_output", "responses: invalid response") from None
         except (openai.APITimeoutError, openai.APIConnectionError) as e:
             raise ProviderError("outage", f"responses: {type(e).__name__}") from None

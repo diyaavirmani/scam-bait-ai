@@ -42,6 +42,12 @@ class RateLimiter:
             delay = max(0.0, self.window_s - (now - self._sent[0])) + 0.001
             self._wake = asyncio.get_running_loop().call_later(delay, self._dispatch)
 
+    def earliest_slot_s(self) -> float:
+        """Lower bound on queue time. Higher-priority requests may take the first free slot."""
+        now = time.monotonic()
+        self._prune(now)
+        return self.window_s - (now - self._sent[0]) if len(self._sent) >= self.rpm else 0.0
+
     async def acquire(self, priority: int) -> int:
         """Wait for a slot; returns queued milliseconds."""
         t0 = time.monotonic()

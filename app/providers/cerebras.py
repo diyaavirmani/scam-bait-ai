@@ -1,7 +1,7 @@
 """Cerebras through the openai SDK (base_url=https://api.cerebras.ai/v1, max_retries=0). Track A, commit 4.
 
 Rules (docs/REBUILD_REPORT.md, Rate limits and model pinning):
-- one pooled client, SDK retries off, 30 s timeout;
+- one pooled client, SDK retries off, one deadline across attempts and queue waits;
 - a 429 waits (Retry-After or 3 s) and retries the SAME model, never another one;
 - a 429 that names an hourly or daily bucket raises ProviderError("rate_limit_quota") at once;
 - 5xx, timeouts and connection errors retry twice (1 s, 2 s), then ProviderError("outage").
@@ -11,8 +11,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import re
 import time
+from email.utils import parsedate_to_datetime
 from typing import Any, Optional
 
 import httpx
@@ -20,12 +22,14 @@ import openai
 
 from app.models import CallMetrics, Event
 from app.providers.health import observe
-from app.providers import ProviderError
+from app.providers import PRIORITY_BACKGROUND, ProviderError
 from app.providers.limiter import RateLimiter
 
 log = logging.getLogger(__name__)
 
 MAX_429_ATTEMPTS = 6
+INTERACTIVE_TIMEOUT_S = 12.0
+BACKGROUND_TIMEOUT_S = 30.0
 DEFAULT_429_WAIT_S = 3.0
 OUTAGE_BACKOFF_S = (1.0, 2.0)
 QUOTA_RE = re.compile(r"\b(hour|hours|hourly|day|days|daily)\b", re.IGNORECASE)
@@ -62,13 +66,34 @@ async def emit_event(case_id: Optional[str], type_: str, data: dict) -> None:
 
 
 def _retry_after_s(err: openai.APIStatusError) -> float:
+    raw = err.response.headers.get("retry-after")
+    if not raw:
+        return DEFAULT_429_WAIT_S
     try:
-        raw = err.response.headers.get("retry-after")
-        if raw is not None:
-            return max(0.0, float(raw))
-    except (TypeError, ValueError, AttributeError):
-        pass
-    return DEFAULT_429_WAIT_S
+        seconds = float(raw)
+    except ValueError:
+        try:
+            seconds = parsedate_to_datetime(raw).timestamp() - time.time()
+        except (TypeError, ValueError, OverflowError):
+            return DEFAULT_429_WAIT_S
+    return max(0.0, seconds) if math.isfinite(seconds) else DEFAULT_429_WAIT_S
+
+
+def _matches_schema(value: Any, schema: dict) -> bool:
+    """Check the strict object, list and scalar shapes used by the four chat operations."""
+    kind = schema.get("type")
+    if "enum" in schema and value not in schema["enum"]:
+        return False
+    if kind == "object":
+        fields = schema["properties"]
+        return (isinstance(value, dict) and all(k in value for k in schema.get("required", ()))
+                and all(k in fields and _matches_schema(v, fields[k]) for k, v in value.items()))
+    if kind == "array":
+        return isinstance(value, list) and all(_matches_schema(item, schema["items"]) for item in value)
+    if kind == "number":
+        # p_scam and persona confidence are the only numeric fields in our response schemas.
+        return type(value) in (float, int) and 0 <= value <= 1
+    return (kind == "boolean" and type(value) is bool) or (kind == "string" and isinstance(value, str))
 
 
 def _err_text(err: openai.APIStatusError) -> str:
@@ -131,7 +156,8 @@ def parse_metrics(resp: Any, *, step: str, model: str, ms: int, queued_ms: int, 
 
 
 class CerebrasClient:
-    def __init__(self, settings, http_client: Optional[httpx.AsyncClient] = None) -> None:
+    def __init__(self, settings, http_client: Optional[httpx.AsyncClient] = None, *, retry: bool = True) -> None:
+        self.retry = retry
         self.settings = settings
         self.client = openai.AsyncOpenAI(base_url=settings.cerebras_base_url, api_key=settings.cerebras_api_key or "missing",
                                          max_retries=0, timeout=30, http_client=http_client)
@@ -152,17 +178,19 @@ class CerebrasClient:
         """Strict json_schema call. Retries a 429 on the same model. Emits metrics.speed. Raises ProviderError.
         Records one usage row per call, whatever the outcome (app.usage)."""
         acct = {"retries": 0, "queued_ms": 0, "resp": None, "t0": time.monotonic()}
+        budget = BACKGROUND_TIMEOUT_S if priority == PRIORITY_BACKGROUND else INTERACTIVE_TIMEOUT_S
+        acct["deadline"] = acct["t0"] + budget
         try:
-            result = await self._chat_json(step=step, model=model, messages=messages, schema=schema,
-                                           schema_name=schema_name, priority=priority,
-                                           max_completion_tokens=max_completion_tokens,
-                                           reasoning_effort=reasoning_effort, case_id=case_id, cache_key=cache_key,
-                                           seed=seed, acct=acct)
-        except Exception:  # ProviderError, or anything unexpected; a cancelled call is not recorded
+            async with asyncio.timeout(budget):
+                return await self._chat_json(
+                    step=step, model=model, messages=messages, schema=schema, schema_name=schema_name,
+                    priority=priority, max_completion_tokens=max_completion_tokens,
+                    reasoning_effort=reasoning_effort, case_id=case_id, cache_key=cache_key, seed=seed, acct=acct)
+        except TimeoutError:
+            kind = "rate_limit" if acct.get("queued") else "timeout"
+            raise ProviderError(kind, f"{model}: operation deadline reached") from None
+        finally:
             await _record(acct, case_id=case_id, step=step, model=model)
-            raise
-        await _record(acct, case_id=case_id, step=step, model=model)
-        return result
 
     async def _chat_json(self, *, step: str, model: str, messages: list[dict], schema: dict, schema_name: str,
                          priority: int, max_completion_tokens: int, reasoning_effort: Optional[str],
@@ -184,10 +212,18 @@ class CerebrasClient:
         retries, rl_attempts, outage_attempts, queued_total = 0, 0, 0, 0
         t0 = time.monotonic()
         while True:
-            queued_total += await lim.acquire(priority)
-            acct["queued_ms"] = queued_total
+            if lim.earliest_slot_s() >= acct["deadline"] - time.monotonic():
+                raise ProviderError("rate_limit", f"{model}: no request slot before deadline")
+            acct["queued"] = True
+            start = time.monotonic()
+            try:
+                queued_total += await lim.acquire(priority)
+                acct["queued"] = False
+            finally:
+                acct["queued_ms"] = queued_total + (int((time.monotonic() - start) * 1000) if acct["queued"] else 0)
             await emit_event(case_id, "ratelimit.status", lim.status())
             try:
+                acct["retries"] = retries
                 resp = await self.client.chat.completions.create(**kwargs)
                 acct["resp"] = resp
                 break
@@ -196,21 +232,25 @@ class CerebrasClient:
                 text = _err_text(e)
                 if QUOTA_RE.search(text):
                     raise ProviderError("rate_limit_quota", f"{model}: hourly or daily bucket exhausted (429)") from None
-                if rl_attempts >= MAX_429_ATTEMPTS:
+                if not self.retry or rl_attempts >= MAX_429_ATTEMPTS:
                     raise ProviderError("rate_limit", f"{model}: still 429 after {rl_attempts} attempts") from None
                 wait = _retry_after_s(e)
+                if wait >= acct["deadline"] - time.monotonic():
+                    raise ProviderError("rate_limit", f"{model}: retry deferred beyond deadline") from None
                 retries += 1
-                acct["retries"] = retries
                 await emit_event(case_id, "task.retrying", {"step": step, "model": model,
                                                             "retry_in_ms": int(wait * 1000), "reason": "rate_limit_429"})
                 await self._sleep(wait)
             except (openai.APITimeoutError, openai.APIConnectionError, openai.InternalServerError) as e:
-                if outage_attempts >= len(OUTAGE_BACKOFF_S):
-                    raise ProviderError("outage", f"{model}: {type(e).__name__} after retries") from None
+                if not self.retry or outage_attempts >= len(OUTAGE_BACKOFF_S):
+                    raise ProviderError("outage", f"{model}: {type(e).__name__} after {retries + 1} attempts") from None
                 wait = OUTAGE_BACKOFF_S[outage_attempts]
+                if isinstance(e, openai.APIStatusError) and "retry-after" in e.response.headers:
+                    wait = max(wait, _retry_after_s(e))
+                if wait >= acct["deadline"] - time.monotonic():
+                    raise ProviderError("outage", f"{model}: retry deferred beyond deadline") from None
                 outage_attempts += 1
                 retries += 1
-                acct["retries"] = retries
                 await emit_event(case_id, "task.retrying", {"step": step, "model": model,
                                                             "retry_in_ms": int(wait * 1000), "reason": type(e).__name__})
                 await self._sleep(wait)
@@ -224,22 +264,19 @@ class CerebrasClient:
         await emit_event(case_id, "metrics.speed", metrics.model_dump())
         await emit_event(case_id, "ratelimit.status", lim.status())
 
-        content = None
-        try:
-            content = resp.choices[0].message.content
-        except (AttributeError, IndexError):
-            pass
-        if not content:
-            raise ProviderError("bad_output", f"{model}: empty content")
+        choices = getattr(resp, "choices", None)
+        if not isinstance(choices, list) or len(choices) != 1 or getattr(choices[0], "finish_reason", None) != "stop":
+            raise ProviderError("bad_output", f"{model}: incomplete response")
+        message = getattr(choices[0], "message", None)
+        content = getattr(message, "content", None)
+        if not isinstance(content, str) or not content or getattr(message, "refusal", None):
+            raise ProviderError("bad_output", f"{model}: no answer")
         try:
             data = json.loads(content)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):
             raise ProviderError("bad_output", f"{model}: invalid JSON") from None
-        if not isinstance(data, dict):
-            raise ProviderError("bad_output", f"{model}: JSON is not an object")
-        missing = [k for k in schema.get("required", []) if k not in data]
-        if missing:
-            raise ProviderError("bad_output", f"{model}: missing keys {missing}")
+        if not _matches_schema(data, schema):
+            raise ProviderError("bad_output", f"{model}: response did not match schema")
         return data, metrics
 
     async def self_test(self) -> dict:

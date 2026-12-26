@@ -112,6 +112,8 @@ class Verdict(BaseModel):
     available: bool = True
     is_scam: Optional[bool] = None
     p_scam: Optional[float] = None
+    p_assistance: Optional[float] = None
+    p_insufficient: Optional[float] = None
     scam_type: str = "unknown"
     risk: str = "unknown"  # none | low | high | critical | unknown
     error: Optional[str] = None
@@ -126,7 +128,10 @@ class FinalVerdict(BaseModel):
     scam_type: str = "unknown"
     risk: str = "unknown"
     decisions_available: bool = True
-    decided_by: str = "none"  # cerebras | decisions | regex | none
+    decided_by: str = "none"
+    reason_code: str = ""
+    p_assistance: Optional[float] = None
+    p_insufficient: Optional[float] = None
 
 
 class IntelCandidate(BaseModel):
@@ -138,6 +143,7 @@ class IntelCandidate(BaseModel):
 
 
 class PersonaTurn(BaseModel):
+    reply_source: str = "model"
     reply: str
     intel: list[IntelCandidate] = []
     summary: str = ""
