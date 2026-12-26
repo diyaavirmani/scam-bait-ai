@@ -33,8 +33,26 @@ class Metadata(BaseModel):
 class HoneypotRequest(BaseModel):
     sessionId: str
     message: Message
-    conversationHistory: list[Message] = []  # accepted for compatibility, ignored: the server owns history
+    conversationHistory: list[Message] = Field(default_factory=list, description=(
+        "Compatibility only. The server owns session history. Use /api/v1/investigations/analyse-transcript "
+        "to analyse an independent redacted transcript."))
     metadata: Optional[Metadata] = None
+
+
+class DecisionInfo(BaseModel):
+    """Uncalibrated model scores for this decision, independent of human findings and evidence coverage."""
+    fraudAssessment: str
+    source: str
+    stage: Optional[str]
+    reason: str
+    review: Optional[str]
+    provisional: bool
+    uncertain: bool
+    providersDisagree: Optional[bool]
+    providerScores: dict[str, Optional[float]]
+    providerAvailability: dict[str, Optional[bool]]
+    evidenceCounts: Optional[dict[str, int]] = None
+    confidence: Optional[Literal["low", "medium", "high"]] = None
 
 
 class ResponseMeta(BaseModel):
@@ -42,7 +60,9 @@ class ResponseMeta(BaseModel):
     sessionStatus: Literal["active", "closed"]
     persona: str
     turn: int
-    confidence: Optional[str] = None
+    confidence: Optional[str] = None  # closed sessions with comparable model evidence only
+    decision: Optional[DecisionInfo] = None
+    historySource: Literal["server"] = "server"
     scamType: Optional[str] = "UNKNOWN"
     agentNotes: str
     degraded: bool = False  # new, additive: true when the reply is a fallback after an internal error

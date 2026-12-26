@@ -16,6 +16,12 @@ class FakeStore:
     def __init__(self):
         self.cases: dict[str, dict] = {}
 
+    async def get_case(self, case_id):
+        return next(c for c in self.cases.values() if c["id"] == case_id)
+
+    async def latest_detection(self, case_id):
+        return None
+
     async def get_or_create_case(self, channel, external_id):
         if external_id not in self.cases:
             self.cases[external_id] = {"id": f"c_{len(self.cases):012x}", "channel": channel,
@@ -72,7 +78,8 @@ async def test_closed_legit_reply(monkeypatch):
     m = j["meta"]
     assert m["agentState"] == "completed" and m["sessionStatus"] == "closed"
     assert m["persona"] == "polite_responder" and m["agentNotes"] == "Detection: LEGITIMATE"
-    assert m["scamType"] == "UNKNOWN" and m["confidence"] == "medium"
+    assert m["scamType"] == "UNKNOWN" and m["confidence"] is None
+    assert m["decision"]["reason"] == "no_scores"
 
 
 async def test_bad_key_401(monkeypatch):

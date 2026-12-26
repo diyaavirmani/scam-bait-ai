@@ -12,22 +12,26 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
+import weakref
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import JSONResponse
 
 import app.orchestrator as orchestrator
-from app.models import SESSION_ID_RE, HoneypotRequest, JudgeResponse, Reply, ResponseMeta
+from app.channels.decision import case_decision
+from app.models import SESSION_ID_RE, DecisionInfo, HoneypotRequest, JudgeResponse, Reply, ResponseMeta
+from app.orchestrator.completion import termination
 from app.runtime import get_runtime
 
 log = logging.getLogger("scambait.api")
 router = APIRouter()
 
 NOTES = {"scam": "Detection: SCAM", "not_scam": "Detection: LEGITIMATE", "unknown": "Detection: UNKNOWN"}
-CONFIDENCE = {"scam": "high", "not_scam": "medium", "unknown": "low"}  # only reported once the case is closed
+_session_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
 def require_api_key(x_api_key: Optional[str] = Header(default=None, alias="x-api-key")) -> None:
@@ -53,7 +57,7 @@ def persona_label(reply: Reply) -> str:
     return "confused_customer" if reply.verdict == "scam" else "polite_responder"
 
 
-def build_response(reply: Reply) -> JudgeResponse:
+def build_response(reply: Reply, decision: Optional[DecisionInfo] = None) -> JudgeResponse:
     closed = reply.closed
     scam_type = (reply.scam_type or "unknown").strip()
     return JudgeResponse(
@@ -64,12 +68,30 @@ def build_response(reply: Reply) -> JudgeResponse:
             sessionStatus="closed" if closed else "active",
             persona=persona_label(reply),
             turn=reply.turn,
-            confidence=CONFIDENCE.get(reply.verdict, "low") if closed else None,
+            confidence=decision.confidence if closed and decision else None,
+            decision=decision,
             scamType=scam_type.upper() if scam_type and scam_type.lower() != "unknown" else "UNKNOWN",
             agentNotes=NOTES.get(reply.verdict, "Detection: UNKNOWN"),
             degraded=reply.degraded,
         ),
     )
+
+
+async def _receive(store, session: str, text: str) -> Reply:
+    external_id = f"api:{session}"
+    reason = termination(text)
+    # Assign the case atomically. Release before model work so a later stop can interrupt a pending reply.
+    async with _session_locks.setdefault(session, asyncio.Lock()):
+        if reason:
+            last = await store.latest_case("api", external_id)
+            if last and last["status"] == "closed" and last["completion_reason"] == reason:
+                cid = last["id"]
+                return Reply(case_id=cid, closed=True, text="", turn=await store.count_messages(cid, "scammer"),
+                             verdict=last["verdict"], scam_type=last["scam_type"])
+        case = await store.get_or_create_case("api", external_id)
+        if reason:  # another terminal request must observe the committed closure
+            return await orchestrator.handle_message(case["id"], "api", text)
+    return await orchestrator.handle_message(case["id"], "api", text)
 
 
 @router.post("/api/v1/honeypot", response_model=JudgeResponse, dependencies=[Depends(require_api_key)])
@@ -80,16 +102,27 @@ async def honeypot(body: HoneypotRequest):
         raise HTTPException(status_code=400, detail="message.sender must be 'scammer'")
     try:
         store = get_runtime().store
-        case = await store.get_or_create_case("api", f"api:{body.sessionId}")
-        reply = await orchestrator.handle_message(case["id"], "api", body.message.text)
+        reply = await _receive(store, body.sessionId, body.message.text)
+        decision = await case_decision(store, await store.get_case(reply.case_id))
     except Exception:
         log.exception("honeypot turn failed")
         return JSONResponse({"status": "error", "error": "internal error"}, status_code=500)
     if reply.degraded:
         log.error("honeypot reply degraded for case %s", reply.case_id)
-    if reply.message_id:  # the reply travels in this HTTP response body
+    # Reading decision data or recording delivery can race with stop, review or assistance.
+    # Check again after the last await before returning any generated text.
+    if reply.message_id:
         try:
-            await orchestrator.record_delivery(reply.case_id, "api", reply.message_id, "returned")
+            if not orchestrator.reply_superseded(reply):
+                await orchestrator.record_delivery(reply.case_id, "api", reply.message_id, "returned")
+            if orchestrator.reply_superseded(reply):
+                await orchestrator.record_delivery(reply.case_id, "api", reply.message_id, "failed")
         except Exception:
             log.exception("record_delivery failed")
-    return build_response(reply)
+    if reply.text and orchestrator.reply_superseded(reply):
+        case = await store.get_case(reply.case_id)
+        decision = await case_decision(store, case)
+        reply = Reply(case_id=reply.case_id, text="", turn=reply.turn, closed=case["status"] == "closed",
+                      coalesced=True, verdict=case["verdict"], scam_type=case["scam_type"],
+                      mode="guidance" if case["victim_report"] else "wrap_up")
+    return build_response(reply, decision)
