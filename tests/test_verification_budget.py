@@ -198,3 +198,77 @@ async def test_report_outage_stops_matrix_with_local_report_only(permission, mon
     assert result["report"]["facts_equal"] and not result["stopped"]
     assert result["errors"] == {"report.outage": 1}
     assert result["operations"]["cerebras.report"]["http_requests"] == 1
+
+
+def test_persona_dry_run_does_not_require_config_or_transport(monkeypatch, capsys):
+    from evals import provider_probe
+
+    monkeypatch.setattr("sys.argv", ["provider_probe", "--include-persona"])
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **kw: pytest.fail("unexpected transport"))
+    provider_probe.main()
+    assert "No calls made" in capsys.readouterr().out
+
+
+async def test_persona_requires_complete_reservation_and_existing_live_guards(permission, monkeypatch):
+    from evals import provider_probe
+
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **kw: pytest.fail("unexpected transport"))
+    for count, usd in [(2, .49), (3, .48)]:
+        with pytest.raises(live.BudgetExceeded):
+            await provider_probe.probe(count, usd, include_persona=True)
+    for count, usd in [(3, None), (None, .49), (3, float("inf"))]:
+        with pytest.raises(live.LiveRefused):
+            await provider_probe.probe(count, usd, include_persona=True)
+    for name, value in {"CI": "1", "DEMO_MODE": "1", "OFFLINE_DEMO": "true", "APP_MODE": "synthetic_demo",
+                        "PERSONA_MODEL": "other", "OPENAI_API_KEY": "", "CEREBRAS_API_KEY": ""}.items():
+        with monkeypatch.context() as m:
+            m.setenv(name, value)
+            with pytest.raises(live.LiveRefused):
+                await provider_probe.probe(3, .49, include_persona=True)
+    with pytest.raises(live.LiveRefused):
+        await verification.verify(26, 6, include_persona=True)
+
+
+@pytest.mark.parametrize("mode", ["pair", "ok", "empty", "wrong_shape", "429", "outage", "overrun", "detector_failed"])
+async def test_isolated_persona_probe_uses_exactly_one_extra_slot(permission, monkeypatch, mode):
+    from evals import provider_probe
+    from app.persona import conversation
+
+    sent = []
+
+    def handler(request):
+        data = json.loads(request.content)
+        sent.append(data["model"])
+        assert b"synthetic-only" not in request.content
+        if data["model"] != "gpt-oss-120b":
+            if mode == "detector_failed" and data["model"] == "gpt-6-luna":
+                return httpx.Response(200, json={"answers": []})
+            return reply(request)
+        assert data["response_format"]["json_schema"]["name"] == "persona_turn"
+        assert data["max_completion_tokens"] == 900
+        if mode in ("429", "outage"):
+            return httpx.Response(429 if mode == "429" else 503, json={"error": "sensitive response"})
+        answer = dict(reply=" " if mode == "empty" else "Which prize do you mean?", intel=[],
+                      still_scam=True, confidence=.8, summary="sensitive response")
+        if mode == "wrong_shape":
+            del answer["intel"]
+        body = completion(answer, completion_tokens=901 if mode == "overrun" else 50)
+        body["model"] = data["model"]
+        return httpx.Response(200, json=body)
+
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **kw: httpx.MockTransport(handler))
+    result = await provider_probe.probe(3, .49, include_persona=mode != "pair")
+    assert result["complete"] is (mode in {"pair", "ok"})
+    assert result["actual_requests"] == len(sent) == (2 if mode in {"pair", "detector_failed"} else 3)
+    assert result["reserved_usd"] == (.44 if mode == "pair" else .49)
+    assert sent.count("gpt-oss-120b") == int(mode not in {"pair", "detector_failed"})
+    assert not result["external_delivery"] and not result["turns"] and not result["report"]
+    assert runtime._runtime is None and conversation.get("synthetic") is None
+    assert "sensitive response" not in json.dumps(result) and "Which prize" not in json.dumps(result)
+    if mode == "ok":
+        summary = result["operations"]["cerebras.persona"]
+        assert summary["valid"] == 1 and summary["estimated_usd"] > 0
+        assert summary["reported_tokens"]["output_tokens"]["sum"] == 50
+        assert result["reserved_requests"] == {"cerebras.flag": 1, "openai.decisions": 1, "cerebras.persona": 1}
+    if mode == "overrun":
+        assert "reported usage" in result["stopped"]

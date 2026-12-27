@@ -1,7 +1,7 @@
 """Shared preflight and HTTP accounting for explicitly enabled synthetic evaluation.
 
 Prices, permitted endpoints and request limits are documented in
-docs/evaluation/provider-verification.md. Never use these estimates as invoices.
+docs/evaluation/provider-verification.md and docs/evaluation/models142.md. Never use these estimates as invoices.
 """
 from __future__ import annotations
 
@@ -24,10 +24,12 @@ CI_ENV_VARS = ("CI", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "CIRCLECI", "JE
 REQUIRED_KEYS = ("OPENAI_API_KEY", "CEREBRAS_API_KEY")
 LIVE_SUITES = ("detection", "verification")
 STEPS = ("cerebras.flag", "openai.decisions")
-MODELS = {"cerebras.flag": "qwen-3.8-27b", "openai.decisions": "gpt-6-luna", "cerebras.report": "gpt-oss-120b"}
+MODELS = {"cerebras.flag": "qwen-3.8-27b", "openai.decisions": "gpt-6-luna",
+          "cerebras.report": "gpt-oss-120b", "cerebras.persona": "gpt-oss-120b"}
 # Reserve the entire supported context before each call. Decisions has no output fee.
-USD_CEILING_PER_REQUEST = {"cerebras.flag": .14, "openai.decisions": .30, "cerebras.report": .05}
-OUTPUT_CAPS = {"cerebras.flag": 150, "cerebras.report": 1500}
+USD_CEILING_PER_REQUEST = {"cerebras.flag": .14, "openai.decisions": .30, "cerebras.report": .05,
+                           "cerebras.persona": .05}
+OUTPUT_CAPS = {"cerebras.flag": 150, "cerebras.report": 1500, "cerebras.persona": 900}
 MAX_BODY = 65536
 
 
@@ -94,7 +96,7 @@ class Budget:
             self.by_step[step] = self.by_step.get(step, 0) + 1
 
 
-def reserve(count, settings, max_requests, max_usd, *, suite="detection"):
+def reserve(count, settings, max_requests, max_usd, *, suite="detection", include_persona=False):
     check_live_allowed(suite, max_requests, max_usd)
     if settings.app_mode not in ("local_dev", "live") or settings.demo_mode or settings.offline_demo:
         raise LiveRefused("Require a non-demo environment")
@@ -103,12 +105,16 @@ def reserve(count, settings, max_requests, max_usd, *, suite="detection"):
             or settings.flag_model != MODELS[STEPS[0]] or settings.decisions_model != MODELS[STEPS[1]]
             or suite == "verification" and settings.persona_model != MODELS["cerebras.report"]):
         raise LiveRefused("Missing credentials or unpriced model or endpoint")
+    if include_persona and (suite != "detection" or count != 1 or settings.persona_model != MODELS["cerebras.persona"]):
+        raise LiveRefused("Persona verification requires one detector pair and the priced model")
     budget = Budget(max_requests, max_usd)
     for _ in range(count):
         for step in STEPS:
             budget.charge(step)
     if suite == "verification":
         budget.charge("cerebras.report")
+    if include_persona:
+        budget.charge("cerebras.persona")
     return budget
 
 
@@ -127,6 +133,7 @@ def _operation(request):
     """Reject changed endpoints, tools, premium options and unsupported schemas."""
     from app.detection import decisions, flag
     from app.report import REPORT_SCHEMA
+    from app.persona.persona import PERSONA_SCHEMA
 
     if request.method != "POST" or len(request.content) > MAX_BODY:
         return None
@@ -153,7 +160,8 @@ def _operation(request):
             and isinstance(m["content"], str) for m, role in zip(messages, ("system", "user")))):
         return None
     for step, name, schema, effort in (("cerebras.flag", "scam_flag", flag.FLAG_SCHEMA, "none"),
-                                       ("cerebras.report", "case_report", REPORT_SCHEMA, "low")):
+                                       ("cerebras.report", "case_report", REPORT_SCHEMA, "low"),
+                                       ("cerebras.persona", "persona_turn", PERSONA_SCHEMA, "low")):
         if (data.get("model") == MODELS[step] and data.get("max_completion_tokens") == OUTPUT_CAPS[step]
                 and data.get("reasoning_effort") == effort and data.get("response_format") == {
                     "type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": schema}}):
