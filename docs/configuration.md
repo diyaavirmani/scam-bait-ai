@@ -27,7 +27,7 @@ The [live template](../.env.example) belongs in a separate private environment. 
 | `APP_MODE=local_dev` | Default without a mode. Provider calls are enabled and channel credentials can activate real integrations. Keep it isolated on loopback. |
 | `APP_MODE=live` | Requires both access secrets, valid retention and applicable channel safeguards. Use separate persistent storage and a dedicated service. |
 
-Outside the offline demo, the legacy `DEMO_MODE=1` selects synthetic mode only when `APP_MODE` is empty. It does not disable provider calls. The offline flag defaults to off in [Settings](../app/config.py). The example file opts in explicitly.
+Outside the offline demo, the legacy `DEMO_MODE=1` selects synthetic mode only when `APP_MODE` is empty. It does not disable provider calls. The offline flag defaults to off in [Settings](../app/config.py). The live template explicitly disables offline mode.
 
 Offline startup refuses a disk `DB_PATH`, provider keys, Telegram credentials, Twilio credentials or sender settings, enabled external channels, recording and training reuse. Leave `DB_PATH` unset or use `:memory:`. An existing database always stays separate.
 
@@ -45,7 +45,12 @@ Set `OFFLINE_DEMO=0` only on a separately prepared service. The [startup checks]
 | Channel | Configuration |
 |---|---|
 | Telegram | Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` and the public HTTPS origin in `PUBLIC_BASE_URL`. Registration is a separate owner action. Application startup never registers a webhook. |
-| Twilio Voice | Set `VOICE_ENABLED=1`, `TWILIO_AUTH_TOKEN` and HTTPS `PUBLIC_BASE_URL`. Supply `TWILIO_ACCOUNT_SID` and `TWILIO_PHONE_NUMBER` for account and destination checks. `LIVE_MODEL` selects the voice model and `CALL_BATCH_SECONDS=20` sets the transcript batch interval. Explicitly set `VOICE_ENABLED=0` for text-only use because Twilio settings can enable it automatically. |
+| Twilio Voice | Set `VOICE_ENABLED=1`, `TWILIO_AUTH_TOKEN`, `TWILIO_ACCOUNT_SID`, the E.164 service number in `TWILIO_PHONE_NUMBER` and a trusted HTTPS backend origin. Set `VOICE_ENABLED=0` explicitly for text-only use because Twilio settings can enable voice automatically. |
+| `VOICE_TRANSPORT=gather` | Selected by the live template and Render blueprint. Requires consent and a notice version. Twilio supplies speech recognition and synthesis over HTTPS. Startup still checks the text models on both providers and skips the realtime model check. |
+| `VOICE_TRANSPORT=stream` | Default when the variable is absent. Requires Media Streams, WSS and access to `LIVE_MODEL`. `CALL_BATCH_SECONDS=20` sets the streaming transcript batch interval. |
+| `VOICE_DEMO_CALLER` | Optional, blank by default. Only for live Gather with one private verified E.164 participant number, distinct from the service number. Fictional role-play also requires separate keypad consent and a supported suspicious decision. Keep this number out of public configuration. |
+
+Follow [channel setup](CHANNEL_SETUP.md) for trial eligibility, consent keys and signed callback checks. Drain active calls before switching transport. Remove the practice setting when restoring streaming, then restart and verify the transport in `/health/voice`. There is no mid-call switch.
 
 The [bridge](../app/voice/bridge.py), [call state](../app/voice/state.py) and [optional local voice activity detector](../app/voice/vad.py) define advanced timing and speech thresholds. Keep their defaults unless testing a specific transport change.
 

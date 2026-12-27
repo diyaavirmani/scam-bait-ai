@@ -54,6 +54,8 @@ services:
         value: "5"
       - key: VOICE_ENABLED
         value: "1"
+      - key: VOICE_TRANSPORT
+        value: "gather"
       - key: TWILIO_ACCOUNT_SID
         sync: false
       - key: TWILIO_AUTH_TOKEN

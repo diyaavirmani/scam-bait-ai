@@ -94,7 +94,11 @@ def checks(s: Settings) -> dict[str, str]:
         check("PUBLIC_TELEGRAM_USERNAME", s.public_telegram_username == "auto" or
               BOT_USERNAME.fullmatch(s.public_telegram_username))
     check("DECISIONS_MODEL", s.decisions_model == "gpt-6-luna")
-    check("LIVE_MODEL", s.live_model in ("gpt-live-1", "gpt-live-1.1"))
+    check("VOICE_TRANSPORT", s.voice_transport in ("gather", "stream"))
+    if s.uses_stream:
+        check("LIVE_MODEL", s.live_model in ("gpt-live-1", "gpt-live-1.1"))
+    if s.voice_demo_caller:
+        check("VOICE_DEMO_CALLER", s.gather_checks()["demo_caller_valid"])
     for key in ("PERSONA_MODEL", "FLAG_MODEL"):
         check(key, re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]*", getattr(s, key.lower())))
     for key in ("CEREBRAS_RPM_OSS", "CEREBRAS_RPM_QWEN", "CALL_BATCH_SECONDS", "RETENTION_DAYS",
@@ -119,7 +123,7 @@ async def catalog_checks(s: Settings) -> dict[str, str]:
     primary, secondary = build_clients(s)
     try:
         for client, roles in ((primary, ("PERSONA_MODEL", "FLAG_MODEL")),
-                              (secondary, ("DECISIONS_MODEL", "LIVE_MODEL"))):
+                              (secondary, ("DECISIONS_MODEL", "LIVE_MODEL") if s.uses_stream else ("DECISIONS_MODEL",))):
             try:
                 models = await client.available_models()
             except ProviderError as exc:
