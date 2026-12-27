@@ -201,7 +201,7 @@ export interface Health {
   providers?: import('./health').Providers;
   channels?: { telegram: boolean; voice: boolean; sms?: boolean };
   channel_status?: Partial<Record<'telegram' | 'voice' | 'sms', {
-    state: 'disabled' | 'configured' | 'not_configured' | 'degraded';
+    state: 'disabled' | 'configured' | 'not_configured' | 'degraded' | 'awaiting_first_event' | 'verified' | 'stale';
     pending: number;
   }>>;
   health_freshness_seconds?: number;

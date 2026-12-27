@@ -97,8 +97,10 @@ def checks(s: Settings) -> dict[str, str]:
     check("VOICE_TRANSPORT", s.voice_transport in ("gather", "stream"))
     if s.uses_stream:
         check("LIVE_MODEL", s.live_model in ("gpt-live-1", "gpt-live-1.1"))
+    if s.telegram_demo_user_ids:
+        check("TELEGRAM_DEMO_USER_IDS", bool(s.telegram_testers))
     if s.voice_demo_caller:
-        check("VOICE_DEMO_CALLER", s.gather_checks()["demo_caller_valid"])
+        check("VOICE_DEMO_CALLER", s.demo_caller_valid)
     for key in ("PERSONA_MODEL", "FLAG_MODEL"):
         check(key, re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]*", getattr(s, key.lower())))
     for key in ("CEREBRAS_RPM_OSS", "CEREBRAS_RPM_QWEN", "CALL_BATCH_SECONDS", "RETENTION_DAYS",

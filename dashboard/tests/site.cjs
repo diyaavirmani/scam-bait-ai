@@ -34,6 +34,7 @@ async function main() {
       await p.goto(base);
       await p.locator('h1').waitFor();
       await p.evaluate(() => document.fonts.ready);
+      await p.waitForFunction(() => window.lcp > 0);
       await p.waitForTimeout(500);
       metrics[name] = await p.evaluate(() => ({
         fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
@@ -78,7 +79,10 @@ async function main() {
           await p.keyboard.press('Escape');
           assert.ok(await tryIt.evaluate(e => document.activeElement === e));
           assert.equal(await options.isVisible(), false);
-          assert.equal(await p.locator('.headline :is(a,button),.closing :is(a,button),.mobile-dial').count(), 0);
+          assert.equal(await p.locator('.headline button:disabled').count(), 2);
+          assert.equal(await p.locator('.headline a,.mobile-dial').count(), 0);
+          assert.equal(await p.locator('#process li').count(), 4);
+          assert.match(await p.locator('h1').innerText(), /Scammers talk.[\s]*Our AI listens./);
           assert.equal(await p.locator('.call figcaption').getByText('ScamBait AI').count(), 0);
         }
         assert.equal(await p.locator('.brand svg,.brand img,.brand-mark,.headline .kicker').count(), 0);
@@ -117,7 +121,7 @@ async function main() {
     await p.getByRole('navigation', {name:'Main'}).getByText('Channels').click();
     await p.waitForFunction(() => Math.abs(document.querySelector('#channels').getBoundingClientRect().top) < 2);
     await p.locator('#channels').screenshot({path:out+'/channels.png'});
-    assert.equal(await p.locator('summary').count(),12);
+    assert.equal(await p.locator('summary').count(),14);
     await p.locator('summary').first().focus();
     const start=await p.evaluate(()=>performance.now());
     await p.keyboard.press('Enter');
@@ -162,6 +166,16 @@ async function main() {
     await p.locator('.headline').waitFor();
     assert.deepEqual(await p.locator('#channels a').evaluateAll(els=>els.map(e=>e.href)),
                      ['tel:+12025550101','https://t.me/example_fixture_bot']);
+    await p.evaluate(() => document.fonts.ready);
+    for (const [width,height] of [[320,640],[375,667],[390,844],[1024,720],[1366,768],[1440,900]]) {
+      await p.setViewportSize({width,height});
+      await p.evaluate(() => scrollTo({top:0,behavior:'instant'}));
+      assert.deepEqual(await p.locator('.headline a').evaluateAll(els => els.map(e=>e.href)),
+        ['tel:+12025550101','https://t.me/example_fixture_bot']);
+      assert.ok(await p.locator('.headline a').evaluateAll(els=>els.every(e=>e.getBoundingClientRect().bottom <= innerHeight)));
+      assert.ok(await p.evaluate(()=> document.documentElement.scrollWidth === innerWidth));
+      if ([390,1440].includes(width)) await p.screenshot({path:out+'/published-'+width+'.png',animations:'disabled'});
+    }
     await p.getByText('Copy number').first().click();
     await p.getByText('Number copied').waitFor();
     assert.equal(await p.evaluate(()=>window.copied),'+12025550101');
@@ -183,6 +197,18 @@ async function main() {
     await p.locator('.site-head .cta').click();
     assert.equal(await options.isVisible(), false);
     assert.equal(await p.locator('.mobile-dial').count(), 0);
+    await p.unroute(base+'/');
+    await p.route(base+'/',async route=>{
+      const response=await route.fetch();
+      const html=(await response.text()).replace('id="root"','id="root" data-telegram="example_fixture_bot"');
+      await route.fulfill({response,body:html});
+    });
+    await p.goto(base);
+    await p.locator('.headline').waitFor();
+    assert.equal(await p.locator('.headline button:disabled').count(),1);
+    assert.equal(await p.locator('.headline a').getAttribute('href'),'https://t.me/example_fixture_bot');
+    assert.equal(await p.locator('a[href^="tel:"]').count(),0);
+    await p.screenshot({path:out+'/message-only.png'});
     assert.deepEqual(errors,[]);
   } finally {
     await fs.writeFile(out+'/site.json', JSON.stringify(metrics,null,2));

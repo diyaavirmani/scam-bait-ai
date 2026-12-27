@@ -3,7 +3,7 @@
 SCAM-BAIT AI wastes scammers' time and collects evidence. When a scam message or call comes in, it:
 
 1. detects the scam,
-2. plays a believable, confused victim ("Meena") who keeps the scammer talking for 15 to 20 messages,
+2. can engage as a fictional victim ("Meena") in an authorised, consented practice session,
 3. pulls out the intel every turn (UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs, names),
 4. keeps a 1 to 2 line case summary,
 5. stores everything in SQLite and exports a CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) for the authorities.
@@ -15,14 +15,14 @@ Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live p
 | What | Link |
 |---|---|
 | Live website | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com/) |
-| Telegram bot (try it) | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) |
+| Telegram bot | [Published contact options](https://scam-bait-ai-api.onrender.com/#channels) (private text only) |
 | Voice demo | Controlled Twilio trial, verified callers only |
 | Operator dashboard | [/dashboard](https://scam-bait-ai-api.onrender.com/dashboard) (sign-in required) |
 | Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
-| Health check | [/health](https://scam-bait-ai-api.onrender.com/health) |
-| API docs (OpenAPI) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
-| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/overview), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
-| Live event stream (SSE) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
+| Health checks | [/health](https://scam-bait-ai-api.onrender.com/health), [/health/ready](https://scam-bait-ai-api.onrender.com/health/ready), [/health/voice](https://scam-bait-ai-api.onrender.com/health/voice) |
+| API docs (sign-in required) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
+| Dashboard pages (sign-in required) | [Overview](https://scam-bait-ai-api.onrender.com/dashboard), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
+| Live event stream (sign-in required) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
 | Screenshots | [Telegram](#telegram) · [Dashboard](#dashboard) |
 | Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
 | Deploy guide | [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) |
@@ -39,7 +39,7 @@ The backend runs on Render's free plan, so the first request after about 15 idle
 
 1. **Scammer sends a message.** It arrives as a Telegram chat, a `POST /api/v1/honeypot` request or a live call on the Twilio number. The message is stored before anything else happens.
 2. **Safety check.** A fast regex prefilter, the Cerebras `qwen-3.8-27b` scam flag and OpenAI Decisions judge the opening messages together. Legitimate messages (an OTP, a meeting reminder) are not flagged.
-3. **The LLM takes over.** Every conversation starts neutral: on a call, a disclosed automated assistant asks who is calling and why. Only when the case is suspected fraud does the persona "Meena" (Cerebras `gpt-oss-120b` on chats, GPT-Live on calls) take over, play a confused victim and keep the scammer talking, remembering what was said without asking twice. A person who reports a loss gets help (1930 and the cybercrime portal) instead, and a recorded or automated call is observed, not baited. One resolver decides the case state, and the dashboard shows only what the database has committed.
+3. **The LLM takes over.** Calls start with disclosure and consent. The agent starts neutral and can ask a clarifying question. Only an authorised exercise with suspicious evidence can activate the fictional persona on Telegram or a Gather call. People reporting a loss receive help. The dashboard shows committed findings.
 4. **Extracting secrets.** Every scammer message is mined for UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs and names, and each item is validated before it is saved. A value a model reports counts as evidence only when a message from the sender contains it; otherwise it is kept apart as an unverified suggestion.
 5. **Report to authorities.** When the chat or call ends, a case report and a 1 to 2 line summary are written, and the CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) is ready to file. The transcript, CSV, PDF and a manifest of their hashes are generated together as one package per version of the case, so every download of an unchanged case returns the same files.
 
@@ -53,22 +53,22 @@ How the boxes map to the code:
 |---|---|
 | Agent 1: Detection | Regex prefilter + Cerebras `qwen-3.8-27b` flag + OpenAI Decisions, combined by the E2 rule (`app/detection`) |
 | Multi-agent | The orchestrator: stores each message first, runs detection, persona and extraction per turn, and decides when the case ends (`app/orchestrator`) |
-| Agent 2: Persona | Meena on Cerebras `gpt-oss-120b` for chats, GPT-Live `gpt-live-1` for calls (`app/persona`, `app/voice`) |
+| Agent 2: Persona | Meena on Cerebras `gpt-oss-120b` for authorised Telegram and Gather practice (`app/persona`, `app/voice`) |
 | Agent 3: Extraction | Token-split regex and validators, merged with the intel the persona call returns (`app/extraction`) |
 | Intelligence database | SQLite: cases, messages, intel items, events and evidence hashes (`app/store`) |
-| Response to scammer | The persona reply, sent back on Telegram, the API or the call |
+| Response to scammer | An approved reply through the originating channel, subject to consent and engagement policy |
 | Callback to law enforcement | In this build nothing is sent automatically: the case report and the CSV + PDF evidence pack are produced for the user to file on 1930 / NCRP (`app/report`, `app/web/export.py`) |
 
 ## Cerebras + OpenAI split
 
 | Step | Provider and model | Why |
 |---|---|---|
-| Instant scam flag (opening messages) | Cerebras `qwen-3.8-27b`, strict JSON, reasoning off | Fastest answer; starts the persona before slower checks finish; its own rate-limit bucket |
+| Instant scam flag (opening messages) | Cerebras `qwen-3.8-27b`, strict JSON, reasoning off | Fastest answer; supports early detection within the existing policy, its own rate-limit bucket |
 | Persona reply + intel + rolling summary (chats) | Cerebras `gpt-oss-120b`, one strict-JSON call per scammer turn, pinned for the whole chat | One round trip per turn at high speed; the model never switches mid-conversation |
 | Call transcript batches (verdict, intel, summary) | Cerebras `qwen-3.8-27b`, every `CALL_BATCH_SECONDS` | Intel appears while the caller is still talking |
 | Case report | Cerebras `gpt-oss-120b`, background | Same fast provider; waits for spare budget |
 | Second detection opinion | OpenAI Decisions `gpt-6-luna` | Typed probabilities; decides the borderline band of the E2 rule |
-| Voice persona | OpenAI GPT-Live `gpt-live-1` on Twilio Media Streams | Speech in and out with built-in turn-taking; Cerebras does not offer audio |
+| Streaming voice | OpenAI GPT-Live `gpt-live-1` on Twilio Media Streams | An optional transport. Trial speech turns use Twilio Gather and Say |
 | Moderation | OpenAI `omni-moderation-latest` | Runs in parallel on inbound text; never blocks a reply |
 | Report fallback | OpenAI Responses | Only after a hard Cerebras outage, never for a rate limit |
 
@@ -118,11 +118,11 @@ cp .env.example .env    # fill in values yourself; never commit .env
 ./scripts/run.sh        # one command: creates .venv on first run, then starts one uvicorn worker on 127.0.0.1:8000
 ```
 
-Only `OPENAI_API_KEY` and `CEREBRAS_API_KEY` are required. The dashboard is open, with no login, unless `DASHBOARD_TOKEN` is set; an open dashboard is for synthetic demo data only (see [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md#before-any-real-conversation)). The app refuses to start if a required setting is missing or a pinned Cerebras model is not served (startup self-test). `GET /health` reports the database, the model self-test and Decisions availability.
+Use the [live settings and deployment checks](docs/DEPLOY_RENDER.md) or the isolated [offline configuration](docs/configuration.md). Live mode requires dashboard and API credentials. Startup checks model listings. The authenticated System page distinguishes these from inference and delivery.
 
 ### Dashboard setup
 
-The dashboard is a React app in `dashboard/` (the original SCAM-BAIT design) built into `app/web/dist`, which FastAPI serves on the same origin as the API at `/`, `/chats`, `/calls`, `/intel`, `/networks`, `/cases` and `/system`. Live updates come from the SSE stream. The build is committed, so the server needs no Node. To rebuild (Node 20 or newer):
+The dashboard is a React app in `dashboard/` (the original SCAM-BAIT design) built into `app/web/dist`, which FastAPI serves on the same origin as the API at `/dashboard`, `/chats`, `/calls`, `/intel`, `/networks`, `/cases` and `/system`. Live updates come from the SSE stream. Render rebuilds the committed assets with Node 22. To rebuild locally:
 
 ```bash
 cd dashboard && npm ci && npm run build
@@ -135,7 +135,7 @@ The dashboard opens with one request, `GET /api/v1/dashboard`: totals over every
 - Identifiers the scammers wrote (in confirmed scam cases), next to the number of model-only suggestions, which are marked "model only, not evidence" wherever they appear.
 - Active engagements, victim reports and persona replies the channel did not deliver (each reply is marked sending, not delivered or delivery unknown).
 
-A person reviews a case on the Cases page (`POST /api/v1/cases/{id}/review`): confirm scam (verdict scam; an open case is engaged and the persona baits from the next message), not a scam (verdict not_scam; the case closes and leaves networks and suspect fields) or needs more information (recorded only). Each decision is stored with the reviewer's name and note, goes into the evidence package (manifest `review_status`, a CSV `human_review` column and a Human review section in the PDF) and wins over later automatic verdicts: no detector turns a reviewed not-scam back into a scam, and a recheck does not close a confirmed scam as legitimate.
+A person reviews a case on the Cases page (`POST /api/v1/cases/{id}/review`): confirm scam (verdict scam; engagement still requires permission), not a scam (verdict not_scam; the case closes and leaves networks and suspect fields) or needs more information (recorded only). Each decision is stored with the reviewer's name and note, goes into the evidence package (manifest `review_status`, a CSV `human_review` column and a Human review section in the PDF) and wins over later automatic verdicts: no detector turns a reviewed not-scam back into a scam, and a recheck does not close a confirmed scam as legitimate.
 
 ### Environment variables
 
@@ -147,13 +147,13 @@ A person reviews a case on the Cases page (`POST /api/v1/cases/{id}/review`): co
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | Phone line; the auth token verifies `X-Twilio-Signature` |
 | `PUBLIC_BASE_URL` | Your public https URL (ngrok); every webhook and stream URL is built from it |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram bot and its webhook secret header |
-| `DEMO_MODE` | `1` during the judged demo: blocks eval runs |
-| `API_KEY` | Optional `x-api-key` for `POST /api/v1/honeypot`; empty leaves the route open |
-| `DASHBOARD_TOKEN` | Optional; when set, the dashboard, case APIs, SSE stream and exports need it (HTTP Basic password or Bearer). Needed before any real case data |
+| `DEMO_MODE` | Keep at `0` for the live service. Practice is separately authorised per channel |
+| `API_KEY` | Required in live mode for the `x-api-key` check on `POST /api/v1/honeypot` |
+| `DASHBOARD_TOKEN` | Required in live mode for the dashboard, case APIs, SSE and exports (HTTP Basic password or Bearer) |
 | `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS`, `DB_PATH` | Optional; defaults in `.env.example` |
 | `APP_MODE` | `synthetic_demo`, `local_dev` or `live`; `live` refuses to start without `DASHBOARD_TOKEN`, `API_KEY` and, with voice on, `TWILIO_AUTH_TOKEN` and an https `PUBLIC_BASE_URL` |
 | `RETENTION_DAYS`, `RECORDING_ENABLED`, `TRAINING_REUSE_ENABLED`, `CONSENT_*` | Data protection settings, see [PRIVACY.md](docs/foundation/PRIVACY.md) |
-| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | Optional (60, 24): a case closes, with its report, this long after the sender's goodbye at any message count, or after any other last message. A later message opens a new case |
+| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | Recovery and inactivity limits. Send `/stop` to finish Telegram practice immediately. See [channel setup](docs/CHANNEL_SETUP.md) |
 
 ## Scammer networks
 

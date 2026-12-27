@@ -113,6 +113,8 @@ async def voice_incoming(request: Request) -> Response:
         if not version:
             return _twiml("<Hangup/>")
         if "consent" not in request.query_params:
+            if not state.get_call(call_sid) and state.ended_case(call_sid) is None:
+                rt.channels.call(call_sid, "inbound")
             if turns:
                 return _twiml(gather.disclosure(settings, form))
             action = settings.public_base_url + "/voice/incoming?" + urlencode({"consent": version})
@@ -127,6 +129,7 @@ async def voice_incoming(request: Request) -> Response:
                     if not state.get_call(call_sid):
                         state.remember_ended(call_sid)
             return _twiml("<Hangup/>")
+        rt.channels.call(call_sid, "consent")
         notice = {"consent": "granted", "consent_notice_version": version}
 
     async with _locks.setdefault(call_sid, asyncio.Lock()):
@@ -198,6 +201,8 @@ async def _status_callback(request: Request, path: str) -> Response:
     if call_sid:
         async with _locks.setdefault(call_sid, asyncio.Lock()):
             await _apply_callback(call_sid, path, form)
+            if path == "/voice/status" and form.get("CallStatus") in state.TERMINAL_CALL_STATUSES:
+                get_runtime().channels.call(call_sid, "completed" if form["CallStatus"] == "completed" else "failed")
     return Response(status_code=204)
 
 

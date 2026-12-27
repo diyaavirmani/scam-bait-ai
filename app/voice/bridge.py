@@ -1129,6 +1129,8 @@ class CallBridge:
                 self._orch_error_reported = True
                 await self._error(f"orchestrator failed: {type(exc).__name__}")
             return
+        if line.speaker == "caller" or delivery == "played":
+            get_runtime().channels.call(self.call_sid, "speech" if line.speaker == "caller" else "response")
         self.lines_submitted += 1
         if nudge and isinstance(nudge, str) and not self._closing and self._investigating:
             await self._send_live(lp.instructions_append(nudge, self._event_id("nudge")))

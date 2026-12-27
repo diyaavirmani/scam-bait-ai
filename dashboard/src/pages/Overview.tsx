@@ -43,7 +43,7 @@ export const Overview = ({ store }: { store: Store }) => {
   const channels = snapshot?.totals.channel_counts;
   return (
     <div className="space-y-4">
-      <PageHeader title="Dashboard Overview" subtitle={liveOnly ? "Counts and charts exclude synthetic cases. The activity feed includes practice calls." : "Monitor incoming messages, case assessments and evidence across all channels."} connected={store.connected} />
+      <PageHeader title="Dashboard Overview" subtitle={liveOnly ? "Counts and charts exclude synthetic cases. The activity feed includes fictional practice." : "Monitor incoming messages, case assessments and evidence across all channels."} connected={store.connected} />
       <StatsHeader snapshot={snapshot} />
       <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
         {snapshot && <Panel title="Message Volume">

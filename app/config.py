@@ -96,6 +96,8 @@ class Settings:
     publish_voice: bool = field(default_factory=lambda: _flag("PUBLISH_VOICE"))
     publish_sms: bool = field(default_factory=lambda: _flag("PUBLISH_SMS"))
     public_telegram_username: str = field(default_factory=lambda: os.getenv("PUBLIC_TELEGRAM_USERNAME", "").strip())
+    telegram_demo_user_ids: str = field(default_factory=lambda: os.getenv("TELEGRAM_DEMO_USER_IDS", "").strip(), repr=False)
+    public_contact_email: str = field(default_factory=lambda: os.getenv("PUBLIC_CONTACT_EMAIL", "").strip(), repr=False)
     telegram_bot_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", ""))
     telegram_webhook_secret: str = field(default_factory=lambda: os.getenv("TELEGRAM_WEBHOOK_SECRET", ""))
     api_key: str = field(default_factory=lambda: os.getenv("API_KEY", ""))
@@ -159,7 +161,7 @@ class Settings:
             problems.append("OFFLINE_DEMO requires DB_PATH=:memory: or unset")
         forbidden = ("openai_api_key", "cerebras_api_key", "telegram_bot_token", "telegram_webhook_secret",
                      "twilio_account_sid", "twilio_auth_token", "twilio_phone_number", "twilio_sms_enabled",
-                     "twilio_sms_number", "twilio_messaging_service_sid", "voice_demo_caller", "voice_enabled", "recording_enabled",
+                     "twilio_sms_number", "twilio_messaging_service_sid", "telegram_demo_user_ids", "voice_demo_caller", "voice_enabled", "recording_enabled",
                      "training_reuse_enabled")
         present = [name.upper() for name in forbidden if getattr(self, name)]
         if present:
@@ -180,14 +182,26 @@ class Settings:
     def uses_stream(self) -> bool:
         return bool(self.voice_enabled and self.voice_transport == "stream")
 
+    @property
+    def telegram_testers(self) -> frozenset[int]:
+        if not self.telegram_demo_user_ids:
+            return frozenset()
+        values = [item.strip() for item in self.telegram_demo_user_ids.split(",")]
+        if any(not re.fullmatch(r"[1-9][0-9]{0,15}", v) or int(v) >= 2**52 for v in values):
+            return frozenset()
+        return frozenset(map(int, values))
+
+    @property
+    def demo_caller_valid(self) -> bool:
+        return bool(PHONE_NUMBER.fullmatch(self.voice_demo_caller)
+                    and self.voice_demo_caller != self.twilio_phone_number)
+
     def gather_checks(self) -> dict[str, bool]:
         return {
             "consent_configured": bool(self.consent_required and self.consent_notice_version),
             "twilio_account_sid_present": bool(self.twilio_account_sid),
             "twilio_number_valid": bool(re.fullmatch(r"\+[1-9][0-9]{7,14}", self.twilio_phone_number)),
-            "demo_caller_valid": not self.voice_demo_caller or bool(
-                re.fullmatch(r"\+[1-9][0-9]{7,14}", self.voice_demo_caller)
-                and self.voice_demo_caller != self.twilio_phone_number),
+            **({"demo_caller_valid": self.demo_caller_valid} if self.voice_demo_caller else {}),
         }
 
     def live_problems(self) -> list[str]:
@@ -197,6 +211,9 @@ class Settings:
             return [f"APP_MODE must be one of {', '.join(APP_MODES)}"]
         if self.voice_transport not in ("stream", "gather"):
             return ["VOICE_TRANSPORT must be stream or gather"]
+        if self.telegram_demo_user_ids and not (
+                self.is_live and self.telegram_bot_token and self.telegram_testers and self.consent_required):
+            return ["TELEGRAM_DEMO_USER_IDS requires valid numeric IDs, live Telegram and consent"]
         if self.voice_demo_caller and not (self.is_live and self.voice_enabled and self.voice_transport == "gather"):
             return ["VOICE_DEMO_CALLER requires live Gather voice"]
         if not self.is_live:

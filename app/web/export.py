@@ -200,6 +200,8 @@ def transcript_text(case: dict, messages: list[dict], events: list) -> str:
     lines = [f"Transcript of case {case['id']} ({case.get('channel')})"]
     if case.get("synthetic") and case.get("channel") == "call":
         lines.append("Synthetic call exercise. Fictional scenario.")
+    if case.get("synthetic") and case.get("channel") == "telegram":
+        lines.append("Synthetic Telegram exercise. Fictional scenario.")
     if messages:
         from app.models import MAX_TEXT_CHARS
         for m in messages:
@@ -391,12 +393,13 @@ def communication_lines(stats: dict) -> list[str]:
         return [f"Imported lines from sender {stats['imported_sender']}, assistant {stats['imported_assistant']}. "
                 "No messages exchanged through this service."]
     lines = [f"Incoming {stats['incoming']}. Outgoing responses recorded {stats['outgoing']}, including unsent ones."]
+    if stats.get("practice"):
+        lines.append("Synthetic practice. Fictional scenario only.")
     duration = stats["duration_seconds"]
     if "playback_source" in stats:
         if stats.get("voice_transport") == "gather":
             lines.append("Twilio speech turns. Returning a reply does not confirm playback.")
-        if stats.get("practice"):
-            lines.append("Synthetic practice. Fictional scenario only.")
+
         lines.append(f"Final transcript segments {stats['final_transcript_segments']}. "
                      + (f"Provider-reported call duration {duration} s." if duration is not None
                         else "Call duration unavailable."))

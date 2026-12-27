@@ -11,6 +11,10 @@ export interface Provider {
   fallback_used?: boolean;
   operation?: string;
   decisions_state?: ProviderState;
+  catalog_state?: ProviderState;
+  models_listed?: boolean;
+  inference_state?: ProviderState | 'degraded';
+  operations?: Record<string, { state: ProviderState; observed_at?: string; error?: string }>;
 }
 export interface Providers { openai: Provider; cerebras: Provider; }
 
@@ -21,9 +25,9 @@ export function aggregateHealth(health: Health, connected: boolean): SystemStatu
   }
   const { cerebras, openai } = health.providers || {};
   if (!connected || Object.values(health.channel_status || {}).some(c => c?.state === 'degraded')
-      || [cerebras, openai].some(p => p?.state === 'unavailable' || p?.state === 'not_configured')
+      || [cerebras, openai].some(p => p?.inference_state === 'degraded' || p?.state === 'unavailable' || p?.state === 'not_configured')
       || openai?.decisions_state === 'unavailable') return 'Degraded';
-  if (!cerebras || !openai || [cerebras, openai].some(p => p.state !== 'healthy')) return 'Unknown';
+  if (!cerebras || !openai || [cerebras, openai].some(p => p.state !== 'healthy' || (p.inference_state && p.inference_state !== 'healthy'))) return 'Unknown';
   if (health.status === 'degraded' || health.checks.models?.ok === false) return 'Degraded';
   return health.status === 'ok' && health.checks.database ? 'Operational' : 'Unknown';
 }
