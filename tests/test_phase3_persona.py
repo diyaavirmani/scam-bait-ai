@@ -124,3 +124,11 @@ async def test_non_demo_prompt_does_not_roleplay(tmp_path):
         assert "Never roleplay" in prompt and "Never request" in prompt
     finally:
         await runtime.store.close()
+
+
+
+def test_neutral_prompt_does_not_confirm_unverified_schedule():
+    prompt = persona.build_messages([sender("Is tomorrow's meeting still at 11 AM?")], [], "en", "neutral", [])[0]["content"]
+    assert "Do not confirm a meeting, schedule, appointment or other external fact you cannot verify" in prompt
+    assert "confirm with the organiser or responsible person" in prompt
+    assert "Do not bait" in prompt
