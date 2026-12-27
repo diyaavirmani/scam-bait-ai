@@ -15,6 +15,7 @@ SCAM-BAIT AI wastes scammers' time and collects evidence. When a scam message or
 | What | Link |
 |---|---|
 | Live website | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com/) |
+| Demo video | [ScamBait AI final demo (1:46)](https://drive.google.com/file/d/1a1ZxiSpLlRHGBuKSVyvBjzFi9zOkGbh1/view?usp=drivesdk) |
 | API docs (sign-in required) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
 | Screenshots | [SMS (via Telegram)](#sms-via-telegram) · [Dashboard](#dashboard) |
 | Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
