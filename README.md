@@ -1,85 +1,204 @@
-# ScamBait AI
+# SCAM-BAIT AI
 
-A caller says, "Pay a fee or your account will be blocked." Someone else forwards those words and asks, "Is this real?" ScamBait AI helps a reviewer distinguish the demand from a request for help, follow the evidence across calls and messages, and see what changed after a correction.
+SCAM-BAIT AI wastes scammers' time and collects evidence. When a scam message or call comes in, it:
 
-**[See the product](docs/demo.md)** · [Deploy on Render](docs/DEPLOY_RENDER.md) · [Channel setup](docs/CHANNEL_SETUP.md) · [How it works](docs/architecture.md) · [Evaluation and limitations](docs/evaluation/challenge-v9-results.md)
+1. detects the scam,
+2. plays a believable, confused victim ("Meena") who keeps the scammer talking for 15 to 20 messages,
+3. pulls out the intel every turn (UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs, names),
+4. keeps a 1 to 2 line case summary,
+5. stores everything in SQLite and exports a CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) for the authorities.
 
-The public website offers Twilio Voice and private Telegram text when the operator enables and publishes each destination. The [Render blueprint](docs/DEPLOY_RENDER.md) requires explicit credentials. The local instructions below disable external communication. Public hosting and real-world delivery have not been verified.
+Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live phone calls arrive on a Twilio number. A live dashboard shows it all as it happens.
 
-![ScamBait AI homepage with an example call about an upfront job fee](docs/images/phase14/desktop.png)
+## Links
 
-## From conversation to case
+| What | Link |
+|---|---|
+| Telegram bot (try it) | [@SCAMBAIT_BOT](https://t.me/SCAMBAIT_BOT) |
+| Live dashboard | [scam-bait-ai-dashboard.onrender.com](https://scam-bait-ai-dashboard.onrender.com) |
+| Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
+| Health check | [/health](https://scam-bait-ai-api.onrender.com/health) |
+| API docs (OpenAPI) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
+| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
+| Live event stream (SSE) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
+| Screenshots | [Telegram](#telegram) · [Dashboard](#dashboard) |
+| Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
+| Deploy guide | [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) |
+| Evaluation | [Offline harness](#evaluation) · [Detection results](docs/EVAL_RESULTS.md) |
+| Audit of the old app and fixes | [docs/AUDIT.md](docs/AUDIT.md), [docs/CHANGES.md](docs/CHANGES.md) |
+| Hackathon | [DevDay Exchange Community Hackathon, New Delhi](https://luma.com/6t5uk4lo) |
+| Cerebras inference | [cerebras.ai](https://www.cerebras.ai) |
+| OpenAI platform | [platform.openai.com](https://platform.openai.com) |
 
-* **Understand the speaker.** Revisit intent as messages arrive in English, Hindi, Romanised Hindi or Hinglish. Separate direct instructions from reports, verification questions and possible losses. Handle requests for help with protective guidance.
-* **Decide what is permitted.** The agent uses bounded conversation history, fraud and speaker observations, prior decisions and a context-specific checklist. An explicit stop, withdrawn consent or a reviewer restriction takes precedence. An open objective never authorizes additional contact.
-* **Check the evidence.** Follow a proposed amount or identifier to the sender's message. Confirm, reject or correct it against another supported observation. Review shared identifiers and similar scripts as leads. A match cannot prove common ownership.
-* **Keep a record.** Closing an eligible case schedules a report. Material changes can supersede it. Compare versions and export PDF or structured data. Amounts requested and payments reported by a participant have different meanings.
+The backend runs on Render's free plan, so the first request after about 15 idle minutes can take up to a minute while it wakes.
 
-## How the agent works
+## How it works
 
-```mermaid
-flowchart TD
-    A["Twilio Voice · Telegram text"] --> C["FastAPI · channel and access controls"]
-    B["Authenticated HTTP · transcript import"] --> C
-    C --> D["Redacted context · sender intent · assessment"]
-    D --> E["Investigation policy and lifecycle"]
-    E --> F["SQLite · messages, decisions and evidence"]
-    F --> G["Checklist and permitted next action"]
-    F --> H["Evidence review and related cases"]
-    H --> I["Versioned reports and exports"]
-    F --> J["React dashboard and live updates"]
-    G --> J
-    I --> J
+![How it works: scammer sends message, safety check, LLM takes over, extracting secrets, report to authorities](docs/images/how-it-works.jpeg)
+
+1. **Scammer sends a message.** It arrives as a Telegram chat, a `POST /api/v1/honeypot` request or a live call on the Twilio number. The message is stored before anything else happens.
+2. **Safety check.** A fast regex prefilter, the Cerebras `qwen-3.8-27b` scam flag and OpenAI Decisions judge the opening messages together. Legitimate messages (an OTP, a meeting reminder) are not flagged.
+3. **The LLM takes over.** Every conversation starts neutral: on a call, a disclosed automated assistant asks who is calling and why. Only when the case is suspected fraud does the persona "Meena" (Cerebras `gpt-oss-120b` on chats, GPT-Live on calls) take over, play a confused victim and keep the scammer talking, remembering what was said without asking twice. A person who reports a loss gets help (1930 and the cybercrime portal) instead, and a recorded or automated call is observed, not baited. One resolver decides the case state, and the dashboard shows only what the database has committed.
+4. **Extracting secrets.** Every scammer message is mined for UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs and names, and each item is validated before it is saved. A value a model reports counts as evidence only when a message from the sender contains it; otherwise it is kept apart as an unverified suggestion.
+5. **Report to authorities.** When the chat or call ends, a case report and a 1 to 2 line summary are written, and the CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) is ready to file. The transcript, CSV, PDF and a manifest of their hashes are generated together as one package per version of the case, so every download of an unchanged case returns the same files.
+
+## Architecture
+
+![Architecture: detection, multi-agent orchestrator, persona and extraction agents, intelligence database](docs/images/readme/architecture.png)
+
+How the boxes map to the code:
+
+| Box | In this build |
+|---|---|
+| Agent 1: Detection | Regex prefilter + Cerebras `qwen-3.8-27b` flag + OpenAI Decisions, combined by the E2 rule (`app/detection`) |
+| Multi-agent | The orchestrator: stores each message first, runs detection, persona and extraction per turn, and decides when the case ends (`app/orchestrator`) |
+| Agent 2: Persona | Meena on Cerebras `gpt-oss-120b` for chats, GPT-Live `gpt-live-1` for calls (`app/persona`, `app/voice`) |
+| Agent 3: Extraction | Token-split regex and validators, merged with the intel the persona call returns (`app/extraction`) |
+| Intelligence database | SQLite: cases, messages, intel items, events and evidence hashes (`app/store`) |
+| Response to scammer | The persona reply, sent back on Telegram, the API or the call |
+| Callback to law enforcement | In this build nothing is sent automatically: the case report and the CSV + PDF evidence pack are produced for the user to file on 1930 / NCRP (`app/report`, `app/web/export.py`) |
+
+## Cerebras + OpenAI split
+
+| Step | Provider and model | Why |
+|---|---|---|
+| Instant scam flag (opening messages) | Cerebras `qwen-3.8-27b`, strict JSON, reasoning off | Fastest answer; starts the persona before slower checks finish; its own rate-limit bucket |
+| Persona reply + intel + rolling summary (chats) | Cerebras `gpt-oss-120b`, one strict-JSON call per scammer turn, pinned for the whole chat | One round trip per turn at high speed; the model never switches mid-conversation |
+| Call transcript batches (verdict, intel, summary) | Cerebras `qwen-3.8-27b`, every `CALL_BATCH_SECONDS` | Intel appears while the caller is still talking |
+| Case report | Cerebras `gpt-oss-120b`, background | Same fast provider; waits for spare budget |
+| Second detection opinion | OpenAI Decisions `gpt-6-luna` | Typed probabilities; decides the borderline band of the E2 rule |
+| Voice persona | OpenAI GPT-Live `gpt-live-1` on Twilio Media Streams | Speech in and out with built-in turn-taking; Cerebras does not offer audio |
+| Moderation | OpenAI `omni-moderation-latest` | Runs in parallel on inbound text; never blocks a reply |
+| Report fallback | OpenAI Responses | Only after a hard Cerebras outage, never for a rate limit |
+
+## Telegram
+
+Screenshots from the original Telegram run.
+
+| Conversation | Follow-up |
+|---|---|
+| ![Look-alike messages and the opening of the scam](docs/images/live/tg-01-lookalikes-and-opening.png) | ![Persona asks for the phone number again](docs/images/live/tg-02-asks-phone.png) |
+| Look-alike messages, then the scam opens | Persona asks for the phone number again |
+| ![Persona asks for the bank details again](docs/images/live/tg-03-asks-bank.png) | ![Bot check and prompt injection](docs/images/live/tg-04-bot-check-and-injection.png) |
+| Persona asks for the bank details again | Bot check and prompt injection handled |
+| ![GOLD77 recall](docs/images/live/tg-05-gold77-recall.png) | ![End of the conversation](docs/images/live/tg-06-goodbye.png) |
+| Recalls the GOLD77 referral code | End of the conversation |
+
+## Dashboard
+
+The dashboard below uses sample cases.
+
+![Dashboard overview with voice calls, Telegram chats and recent activity](docs/images/phase14/overview-1440.png)
+
+*See active calls, Telegram chats and cases waiting for review.*
+
+![Investigation transcript with the source message selected](docs/images/phase14/source.png)
+
+*Open a case and click a finding to see the exact message it came from.*
+
+![Evidence review with confirm, reject and correct controls](docs/images/phase14/evidence.png)
+
+*Check the amount, UPI ID or link against the conversation. Confirm, correct or reject it.*
+
+![Related investigations with a link to the matching case](docs/images/phase14/related.png)
+
+*Follow a shared identifier to another case and compare the two conversations.*
+
+![Case report with previous versions and CSV and PDF downloads](docs/images/phase14/report.png)
+
+*Review the report, compare versions and download the CSV or PDF.*
+
+## Setup
+
+Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), an ngrok (or other public HTTPS) URL for Telegram and Twilio webhooks.
+
+```bash
+cp .env.example .env    # fill in values yourself; never commit .env
+./scripts/run.sh        # one command: creates .venv on first run, then starts one uvicorn worker on 127.0.0.1:8000
 ```
 
-In provider-backed text mode, Cerebras supplies the primary assessment and OpenAI can check ambiguous or sensitive decisions. Voice uses a low-latency stream with separate transcript checks. Provider failure can leave a decision unresolved. A deterministic policy controls the response. The checklist, evidence grounding and relationship matching need no planning-model request. Persona demonstrations are confined to the synthetic environment. Imported transcripts cannot initiate replies.
+Only `OPENAI_API_KEY` and `CEREBRAS_API_KEY` are required. The dashboard is open, with no login, unless `DASHBOARD_TOKEN` is set; an open dashboard is for synthetic demo data only (see [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md#before-any-real-conversation)). The app refuses to start if a required setting is missing or a pinned Cerebras model is not served (startup self-test). `GET /health` reports the database, the model self-test and Decisions availability.
 
-One Python worker serves the public site and a protected React, TypeScript and Tailwind dashboard. SQLite stores messages and decisions. In-process locks, call state, report scheduling and event streaming require **one worker**. The public call illustration has no connection to live case data.
+### Dashboard setup
 
-## Quickstart
+The dashboard is a React app in `dashboard/` (the original SCAM-BAIT design) built into `app/web/dist`, which FastAPI serves on the same origin as the API at `/`, `/chats`, `/calls`, `/intel`, `/networks`, `/cases` and `/system`. Live updates come from the SSE stream. The build is committed, so the server needs no Node. To rebuild (Node 20 or newer):
 
-Use Python 3.12 on macOS or Linux. In a clean checkout with repository access, run these commands from a terminal without provider or channel environment variables.
-
-```sh
-git clone https://github.com/diyaavirmani/scam-bait-ai.git
-cd scam-bait-ai
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m pip check
-PYTHON_DOTENV_DISABLED=1 APP_MODE=synthetic_demo OFFLINE_DEMO=1 DB_PATH=:memory: \
-  .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+```bash
+cd dashboard && npm ci && npm run build
 ```
 
-Open [the local website](http://127.0.0.1:8000/) and check [readiness](http://127.0.0.1:8000/health/ready). The public page and its example require no credentials. A separately configured dashboard token opens [the operator workspace](http://127.0.0.1:8000/dashboard). See the [offline checks](docs/demo.md) to reproduce review and reporting with fictional data.
+The dashboard opens with one request, `GET /api/v1/dashboard`: totals over every case (computed in SQL), the newest 100 cases with their counts, the identifiers of those cases and the newest messages. "Load more" pages through older cases with a cursor (`before`, `before_id`), and a case's full record (`GET /api/v1/cases/{id}`) is loaded only when a page opens it; a failed load is shown with a retry, never dropped. Each figure has its definition on hover:
 
-Use only fictional data. The command above disables live providers and external channels. The tracked configuration template is for the separate live service. Restarting clears the in-memory demo. This command ignores the private file. See [isolated startup and configuration](docs/configuration.md) if you have existing credentials in your shell.
+- Confirmed scams, with the number that need review (sender messages but no verdict; the persona only gives neutral replies) and the number judged legitimate.
+- Scammer replies to the persona: sender messages that answered a persona message in a confirmed scam case, and the reply time summed, leaving out waits over 10 minutes. This replaces "Scammer Minutes Wasted", which was first-to-last message time and counted the hours a sender was away. It is a lower bound on the sender's time spent, not money or victims saved.
+- Identifiers the scammers wrote (in confirmed scam cases), next to the number of model-only suggestions, which are marked "model only, not evidence" wherever they appear.
+- Active engagements, victim reports and persona replies the channel did not deliver (each reply is marked sending, not delivered or delivery unknown).
 
-### Development and tests
+A person reviews a case on the Cases page (`POST /api/v1/cases/{id}/review`): confirm scam (verdict scam; an open case is engaged and the persona baits from the next message), not a scam (verdict not_scam; the case closes and leaves networks and suspect fields) or needs more information (recorded only). Each decision is stored with the reviewer's name and note, goes into the evidence package (manifest `review_status`, a CSV `human_review` column and a Human review section in the PDF) and wins over later automatic verdicts: no detector turns a reviewed not-scam back into a scam, and a recheck does not close a confirmed scam as legitimate.
 
-FastAPI serves the committed assets in `app/web/dist`. Rebuild after frontend changes with Node.js 22. For development, `npm run dev` in `dashboard/` starts Vite on port 5173 with the backend on port 8000.
+### Environment variables
 
-Run tests in a separate shell without external credentials.
+| Name | Purpose |
+|---|---|
+| `OPENAI_API_KEY` | Decisions, GPT-Live, moderation, report fallback |
+| `CEREBRAS_API_KEY` | Persona, scam flag, call batches, report |
+| `CEREBRAS_RPM_OSS`, `CEREBRAS_RPM_QWEN` | Requests per minute per model (Free Trial: 5) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | Phone line; the auth token verifies `X-Twilio-Signature` |
+| `PUBLIC_BASE_URL` | Your public https URL (ngrok); every webhook and stream URL is built from it |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram bot and its webhook secret header |
+| `DEMO_MODE` | `1` during the judged demo: blocks eval runs |
+| `API_KEY` | Optional `x-api-key` for `POST /api/v1/honeypot`; empty leaves the route open |
+| `DASHBOARD_TOKEN` | Optional; when set, the dashboard, case APIs, SSE stream and exports need it (HTTP Basic password or Bearer). Needed before any real case data |
+| `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS`, `DB_PATH` | Optional; defaults in `.env.example` |
+| `APP_MODE` | `synthetic_demo`, `local_dev` or `live`; `live` refuses to start without `DASHBOARD_TOKEN`, `API_KEY` and, with voice on, `TWILIO_AUTH_TOKEN` and an https `PUBLIC_BASE_URL` |
+| `RETENTION_DAYS`, `RECORDING_ENABLED`, `TRAINING_REUSE_ENABLED`, `CONSENT_*` | Data protection settings, see [PRIVACY.md](docs/foundation/PRIVACY.md) |
+| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | Optional (60, 24): a case closes, with its report, this long after the sender's goodbye at any message count, or after any other last message. A later message opens a new case |
 
-```sh
-export PYTHON_DOTENV_DISABLED=1
-(cd dashboard && npm ci && npm run build)
-.venv/bin/python -m pytest -q -p no:cacheprovider
-.venv/bin/python -B scripts/eval_offline.py
-.venv/bin/python -m evals.run --suite offline --out out/evals
-.venv/bin/python scripts/sim_calls.py --sessions 1 5 10 25
+## Scammer networks
+
+Cases are linked when they share an identical identifier, so one fraud ring shows up as one network instead of many separate chats and calls. It is exact matching only, no embeddings or ML:
+
+- Only cases with a confirmed scam verdict take part. A legitimate or undecided chat is never put in a network, and its export fills no suspect field, whatever identifiers it shares. A network is a lead for review: each shared identifier lists the case and message it came from.
+- Every intel item is stored with a normalised value: UPI IDs lowercased and trimmed, phone numbers reduced to their last 10 digits, bank account and card numbers to digits only, links to lowercase host plus path (no query string, so one scam campaign links up across victims). On big shared platforms (Google, Zoom, WhatsApp, Telegram, Microsoft and similar) the query is kept, minus tracking parameters, and a bare host never links.
+- Cases sharing at least one (field, normalised value) are grouped with union-find, so if case A shares a UPI ID with B and B shares a phone with C, all three form one network. Only groups of 2 or more cases count. Generic fields (names, organisations, amounts, IFSC codes) never link cases.
+- `GET /api/networks` returns each network with its case ids, the shared identifiers with how many cases share each and the source message of each, first and last seen times, scam types and `status: "lead"`. Every `intel.extracted` event triggers a recompute, and a changed network is announced live as a `network.updated` SSE event.
+- The Network Leads page (`/networks`) shows one card per network, marked as an unreviewed lead, with the case count, shared identifiers masked except the last 4 characters, the case and message each one was written in, scam types and links to each case; a card flashes when its network changes.
+- The CSV export carries the `network_id` of the case, and the PDF has a Scammer networks section with the full shared identifiers.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest -q        # all model, Telegram and Twilio calls are mocked
+./scripts/prepush_check.sh           # pytest on a clean checkout, style, secrets, no co-author trailers
+.venv/bin/python -m evals.run --suite offline     # whole-conversation replay with fake providers, no keys, no cost
+.venv/bin/python scripts/sim_calls.py --sessions 1 5 10 25   # concurrent synthetic calls through the voice bridge
 ```
 
-In the first independent V9 comparison, final intent matched 219 of 480 labelled cases. Later observed results reuse the same cases. See the [paired results](docs/evaluation/challenge-v9-results.md) for language, assistance, evidence and cross-channel differences. These offline results do not establish live provider accuracy.
+CI (`.github/workflows/ci.yml`) runs the tests, the dashboard build check, the offline evaluation and the call simulation on every push.
 
-## Operating boundaries
+## Evaluation
 
-* Use [the API guide](docs/api.md) for the authenticated dashboard, imports and exports. Keep all access tokens and provider keys server-side.
-* [Channel setup](docs/CHANNEL_SETUP.md) covers inbound Twilio Voice and Telegram private text. Live delivery needs separate configuration, consent and verification.
-* [Deployment and recovery](docs/operations.md) covers the isolated demo, persistent operator storage, retention and rollback. Keep demo and operational services separate.
-* Automated masking can miss private data. A suspicion, a reported loss and a human-reviewed extraction are different claims. The application does not file complaints, guarantee recovery or verify account ownership.
+The [v3 harness](docs/foundation/EVALUATION.md) runs nine offline checks with scripted providers. It includes 167 synthetic conversations and needs no API keys.
 
-## Provenance and attribution
+| Suite | What it checks |
+| --- | --- |
+| `leakage` | Do the same or nearly identical examples appear in different splits? |
+| `dataset` | Are the scenarios valid and the splits complete? |
+| `detection` | Can local rules distinguish a scam from a legitimate look-alike? |
+| `automation` | Can the system tell when a recorded message gives way to a human caller? |
+| `extraction` | Do the extracted identifiers match the written or spoken source? |
+| `lifecycle` | Does each conversation reach the expected verdict, mode and end state? |
+| `privacy` | Do sensitive codes stay out of storage, logs, events and provider requests? |
+| `failure` | How does the agent respond when the detection providers fail? |
+| `requests` | How many provider requests does each type of conversation trigger? |
 
-This work builds on an existing application. [Migration notes](MIGRATION.md) describe the imported foundation, removed external material and synthetic lexical replacements used by older benchmarks. Subsequent work extended investigation decisions, channels, isolated test tools, evidence review, matching, reports and the dashboard. [Implementation notes](docs/evaluation/routing-through-reporting.md) trace these changes through the code.
+### Recorded results
 
-The attributed synthetic dataset subset by [bhavya2910](https://huggingface.co/datasets/bhavya2910/indian-scam-sms-synthetic-audited) uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its terms cover that material. The repository has no separate project-wide licence grant.
+| Offline check | Baseline | Follow-up |
+| --- | ---: | ---: |
+| [Complete conversations passing all lifecycle checks](docs/evaluation/lifecycle-results.md) | 12/167 | 138/167 |
+| [Correct final intent in the blind V9 comparison](docs/evaluation/challenge-v9-results.md) | 207/480 | 219/480 |
+
+The lifecycle comparison covers migration through Phase 3. A later Phase 14 run scored 316/480 on the same V9 cases. That repeat run measures regression performance, not fresh validation.
+
+`scripts/eval_detection.py testset/detection_real_test.jsonl` runs the qwen flag, Decisions and the E2 ensemble on the frozen 122-row test split, paced to the Cerebras rate limit and refused while `DEMO_MODE=1`. Results go in `docs/EVAL_RESULTS.md` only when they were actually run.
