@@ -258,6 +258,23 @@ class _Line:
     details: bool = False
     self_introduction: bool = False
     transfer_notice: bool = False
+    directive: bool = False
+    escalation: bool = False
+    advisory: bool = False
+
+
+# A second, distinct instruction after an opening pitch can be a reply even
+# without a greeting. Neither a subject (KYC, payment) nor a URL is a reply.
+_DIRECTIVE = re.compile(
+    r"\b(?:call|contact|fill|install|forward|deposit|send|whatsapp|pay to|share|join|register|"
+    r"kijiye|daaliye|bhejo|karo|jama|karni hogi)\b|कॉल कर|संपर्क कर|करवाइए|भेजें|जमा कर", re.I)
+_ESCALATION = re.compile(
+    r"\b(?:otherwise|unless|only \d+|last warning|screenshot|receipt|on the page|to me here|"
+    r"before midnight|pehle|hata diya|lagega|assistant ko|mujhe|step by step|waapas|manager)\b"
+    r"|वरना|देर करने|हमेशा के लिए|नहीं किया तो", re.I)
+_ADVISORY = re.compile(
+    r"\b(?:hang up|cut the call|call kaat|report karo|warn your|tell your family)\b"
+    r"|कॉल काट|रिपोर्ट कर|को ज़रूर बता", re.I)
 
 
 def _context(line: _Line, words: set[str], joined: str, text: str, announced: bool) -> None:
@@ -354,6 +371,9 @@ def _lines(observations: Sequence[TurnObservation]) -> list[_Line]:
         line.trans = _found(words, joined, _TRANS_WORDS, _TRANS_PHRASES)
         line.service = _found(words, joined, _SERVICE_WORDS, _SERVICE_PHRASES)
         _context(line, words, joined, text, bool(lines and lines[-1].transfer_notice))
+        line.directive = bool(_DIRECTIVE.search(text))
+        line.escalation = bool(_ESCALATION.search(text))
+        line.advisory = bool(_ADVISORY.search(text))
         short = len(tokens) <= SHORT_LINE_WORDS
         line.short_question = short and ("?" in text or tokens[0] in _QUESTION_STARTS)
         if not line.broadcast and persona_words is not None and len(tokens) <= 25 and o.overlapped_persona is not True:
@@ -405,6 +425,9 @@ def _score(lines: list[_Line]) -> _Segment:
     ivr, announce, live = union("ivr"), union("announce"), union("live")
     words = sum(len(ln.tokens) for ln in lines)
     short_q = sum(ln.short_question for ln in lines)
+    # A document title by itself is not evidence of a recorded speaker.
+    if announce == {"notice from"} and not any(ln.notification or ln.broadcast or ln.ivr for ln in lines):
+        announce.clear()
     # automated side
     if ivr:
         sig.append(("ivr_instructions", _listed(ivr), 0.4 if len(ivr) >= 2 else 0.25,
@@ -475,6 +498,17 @@ def _score(lines: list[_Line]) -> _Segment:
     # identical text, even with gaps, should never produce this signal.
     if (personal or address or responds or len(live) >= 2) and len(set(substantive)) >= 2:
         sig.append(("dialogue_progression", True, -0.2, "distinct turns with conversational context"))
+    if not (ivr or broadcasts or options or repeats or over) and not any(ln.transfer_notice for ln in lines):
+        if address and any(ln.address and ln.escalation and ln.gap_ms is not None for ln in lines):
+            sig.append(("addressed_followup", True, -0.3, "addressed reply with a conditional consequence"))
+        if len(set(substantive)) >= 2 and not notices:
+            later = lines[1:]
+            if any(ln.directive for ln in later) and any(ln.escalation for ln in later):
+                sig.append(("direct_followup", True, -0.35, "follow-up includes a concrete instruction"))
+                sig.append(("conditional_followup", True, -0.35, "later consequence or requested confirmation"))
+            elif sum(ln.advisory for ln in lines) >= 2:
+                sig.append(("peer_warning", True, -0.3, "advice to disengage"))
+                sig.append(("warning_followup", True, -0.3, "distinct follow-up advice"))
     answered = sum(ln.answered for ln in lines)
     if answered:
         sig.append(("answers_persona", answered, -(0.4 if answered >= 2 else 0.3),
