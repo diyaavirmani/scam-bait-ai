@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUpRight, Check, ChevronDown, Copy, FileText, Globe2, Link2,
+  ArrowUp, ArrowUpRight, Check, ChevronDown, Copy, FileText, Globe2, Link2,
   LockKeyhole, Menu, MessageSquareMore, Network, Phone, Scan, Send, Wallet, X,
 } from 'lucide-react';
 import { Brand } from './components/Brand';
@@ -49,6 +49,54 @@ function ChannelDetails({ type }: { type: Channel }) {
   </div>;
 }
 
+function TryIt() {
+  const [expanded, setExpanded] = useState(false);
+  const group = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const messaging = destinations.telegram ? 'telegram' : 'sms';
+
+  useEffect(() => {
+    if (!expanded) return;
+    function dismiss(event: Event) {
+      if (!group.current?.contains(event.target as Node)) setExpanded(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setExpanded(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [expanded]);
+
+  return <div ref={group} className="try-it">
+    <button ref={trigger} type="button" className="cta" aria-expanded={expanded}
+      aria-controls="try-options" onClick={() => setExpanded(!expanded)}>
+      Try it! <ArrowUp size={19} aria-hidden />
+    </button>
+    <div id="try-options" hidden={!expanded} role="group" aria-label="Contact options">
+      {(['voice', messaging] as const).map(type => {
+        const call = type === 'voice';
+        const Icon = call ? Phone : MessageSquareMore;
+        const value = destinations[type];
+        const hint = call ? 'Calling rates may apply' : type === 'telegram' ? 'Open Telegram' : 'SMS rates may apply';
+        const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : 'Message'}
+          <small>{value ? hint : 'Currently unavailable'}</small></span></>;
+        return value
+          ? <a key={type} href={channels[type].scheme + value} onClick={() => setExpanded(false)}>{content}</a>
+          : <button key={type} type="button" disabled>{content}</button>;
+      })}
+    </div>
+  </div>;
+}
+
 function Header() {
   const menu = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -63,7 +111,7 @@ function Header() {
     <a className="skip" href="#content">Skip to content</a>
     <div className="wrap"><Brand />
       <nav aria-label="Main">{items}</nav>
-      <a className="cta" href="/#channels">Try it, try it out</a>
+      <TryIt />
       <button type="button" className="menu" aria-expanded={open} aria-controls="site-nav" aria-label="Navigation menu"
         onClick={() => { menu.current?.showModal(); setOpen(true); }}><Menu /></button>
     </div>

@@ -22,11 +22,11 @@
 .site .audio, .site .transcript, .call dl div, .call dt, .channel h3, .site .number button, .care a {
   display: flex; align-items: center; gap: .65rem;
 }
-.site-head > div { justify-content: space-between; min-height: 5.25rem; }
+.site-head > div { position: relative; justify-content: space-between; min-height: 5.25rem; }
 @media (min-width: 52rem) {
   .site-head > div { display: grid; grid-template-columns: 1fr auto 1fr; }
   .site-head .brand { justify-self: start; margin-left: clamp(1rem, 20vw - 10rem, 8.5rem); }
-  .site-head .cta { justify-self: end; }
+  .site-head .try-it { justify-self: end; }
 }
 .site nav { gap: clamp(1.1rem, 2.8vw, 2.5rem); font-size: 1rem; color: var(--body); font-weight: 650; }
 .site nav a { padding-block: .75rem; }
@@ -54,6 +54,19 @@ html:has(#site-nav[open]) { overflow: hidden; }
 .site .cta:not(:disabled):active { background: #1e40af; }
 .site .outline-link:not(:disabled):hover { border-color: var(--blue); color: var(--hover); }
 .site-head .cta { min-height: 3rem; padding: .65rem 1.3rem; }
+#try-options {
+  position: absolute; right: 0; top: calc(100% - .25rem); z-index: 4;
+  width: min(16rem, 100%); padding: .45rem; border-radius: 1rem;
+  background: white; border: 1px solid var(--stroke); box-shadow: 0 12px 36px #21396121;
+}
+#try-options :is(a, button) {
+  display: flex; align-items: center; gap: .85rem; width: 100%; padding: .8rem;
+  border-radius: .65rem; text-align: left; font-weight: 700;
+}
+#try-options svg { color: var(--blue); }
+#try-options small { margin-top: .12rem; font-size: .81rem; }
+#try-options a:is(:hover, :focus-visible) { background: var(--soft); }
+#try-options button:disabled { color: var(--body); cursor: not-allowed; }
 .atmosphere {
   position: relative; isolation: isolate;
   background: radial-gradient(ellipse at 48% 118%, #caffed 0%, #ddfcf5aa 34%, transparent 58%),
@@ -164,7 +177,8 @@ html:has(#site-nav[open]) { overflow: hidden; }
   .site-head > div { min-height: 4.35rem; }
   .site-head > div nav { display: none; }
   .site-head > div { gap: .3rem; flex-wrap: wrap; }
-  .site-head .cta { margin-left: auto; min-height: 2.75rem; font-size: clamp(.82rem,3.5vw,.95rem); padding: .6rem clamp(.55rem,2.8vw,1rem); }
+  .site-head .try-it { margin-left: auto; }
+  .site-head .cta { min-height: 2.75rem; font-size: clamp(.82rem,3.5vw,.95rem); padding: .6rem clamp(.55rem,2.8vw,1rem); }
   .site-head .brand { font-size: clamp(1.15rem,5.5vw,1.42rem); }
   .site footer .brand { font-size: 1.42rem; }
   .site .menu { display: grid; place-items: center; min-width: 2.9rem; min-height: 2.9rem; border-radius: .55rem; }

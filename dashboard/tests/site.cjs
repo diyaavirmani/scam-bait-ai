@@ -64,8 +64,20 @@ async function main() {
         if (slug === '/') {
           const tryIt = p.locator('.site-head .cta');
           assert.ok(await tryIt.evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight && e.offsetWidth > 0));
-          assert.equal(await tryIt.innerText(), 'Try it, try it out');
-          assert.equal(await tryIt.locator('svg').count(), 0);
+          assert.equal((await tryIt.innerText()).trim(), 'Try it!');
+          assert.equal(await tryIt.locator('svg.lucide-arrow-up').count(), 1);
+          await tryIt.click();
+          assert.equal(await tryIt.getAttribute('aria-expanded'), 'true');
+          const options = p.locator('#try-options');
+          assert.equal(await options.locator('button:disabled').count(), 2);
+          assert.ok(await options.evaluate(e => {
+            const rect = e.getBoundingClientRect();
+            return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth;
+          }));
+          if ([390,1440].includes(width)) await p.screenshot({path:out+'/try-'+width+'.png'});
+          await p.keyboard.press('Escape');
+          assert.ok(await tryIt.evaluate(e => document.activeElement === e));
+          assert.equal(await options.isVisible(), false);
           assert.equal(await p.locator('.headline :is(a,button),.closing :is(a,button),.mobile-dial').count(), 0);
           assert.equal(await p.locator('.call figcaption').getByText('ScamBait AI').count(), 0);
         }
@@ -102,6 +114,9 @@ async function main() {
     assert.equal(await bar.evaluate(e=>getComputedStyle(e).animationPlayState), 'paused');
     await p.getByRole('button',{name:'Resume animation'}).click();
     await p.locator('.site-head .cta').click();
+    await p.locator('h1').click();
+    assert.equal(await p.locator('#try-options').isVisible(), false);
+    await p.getByRole('navigation', {name:'Main'}).getByText('Channels').click();
     await p.waitForFunction(() => Math.abs(document.querySelector('#channels').getBoundingClientRect().top) < 2);
     await p.locator('#channels').screenshot({path:out+'/channels.png'});
     assert.equal(await p.locator('summary').count(),12);
@@ -144,7 +159,16 @@ async function main() {
     await p.emulateMedia({reducedMotion:'reduce'});
     await p.evaluate(()=>scrollTo(0,0));
     await p.locator('.site-head .cta').click();
-    await p.waitForFunction(() => location.hash === '#channels');
+    const options = p.locator('#try-options');
+    assert.deepEqual(await options.locator('a').evaluateAll(els=>els.map(e=>e.href)),
+      ['tel:+12025550101', 'https://t.me/example_fixture_bot']);
+    await p.keyboard.press('Tab');
+    assert.ok(await options.locator('a').first().evaluate(e => e === document.activeElement));
+    await p.keyboard.press('Escape');
+    assert.equal(await options.isVisible(), false);
+    await p.locator('.site-head .cta').click();
+    await p.locator('.site-head .cta').click();
+    assert.equal(await options.isVisible(), false);
     assert.equal(await p.locator('.mobile-dial').count(), 0);
     assert.deepEqual(errors,[]);
   } finally {
