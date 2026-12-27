@@ -10,6 +10,7 @@ import re
 from difflib import SequenceMatcher
 from typing import Optional, Sequence
 
+from app.persona.boundary import private_output
 from app.persona.safety import mentions_secret, safe_reply
 
 MAX_REPLY_CHARS = 350
@@ -276,7 +277,7 @@ def reply_guard(text: str, language: str = "en", *, recent: Sequence[str] = (), 
     if _EMOJI_RE.search(text):
         flags.append("emoji")
     text = _strip_style(text)
-    if _LEAK_RE.search(text):
+    if _LEAK_RE.search(text) or private_output(text):
         flags.append("leak")
         return deflection(language, recent), flags
     if mentions_secret(text):
