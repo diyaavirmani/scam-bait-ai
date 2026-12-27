@@ -1,13 +1,13 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Brand } from './Brand';
 import type { SystemStatus } from '../lib/health';
-import { LayoutDashboard, MessagesSquare, PhoneCall, ShieldAlert, Network, FolderArchive, Cpu, ChevronLeft, ChevronRight, Inbox, Info, AlertTriangle, AlertCircle } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, PhoneCall, Fingerprint, Network, FolderArchive, Cpu, ChevronLeft, ChevronRight, Inbox, Info, AlertTriangle, AlertCircle } from 'lucide-react';
 
 export const NAV = [
   { path: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { path: '/chats', label: 'Live Chats', icon: MessagesSquare },
   { path: '/calls', label: 'Calls', icon: PhoneCall },
-  { path: '/intel', label: 'Intelligence', icon: ShieldAlert },
+  { path: '/intel', label: 'Intelligence', icon: Fingerprint },
   { path: '/networks', label: 'Network Leads', icon: Network },
   { path: '/cases', label: 'Cases and Export', icon: FolderArchive },
   { path: '/system', label: 'System Status', icon: Cpu },

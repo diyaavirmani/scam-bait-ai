@@ -64,6 +64,16 @@ async function main() {
         if (slug === '/') {
           assert.ok(await p.locator('.headline .cta').evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight));
         }
+        assert.equal(await p.locator('.brand svg,.brand img,.brand-mark,.headline .kicker').count(), 0);
+        assert.equal(await p.getByText(/AI scam investigation/i).count(), 0);
+        if (slug === '/' && width >= 1280) {
+          const {left, right, gap} = await p.evaluate(() => {
+            const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+            return {left: bounds('.headline').left, right: innerWidth - bounds('.call').right,
+              gap: bounds('.call').left - bounds('.headline').right};
+          });
+          assert.ok(left < width * .06 && right < width * .06 && gap > width * .06);
+        }
         assert.equal(await p.getByText(/playground/i).count(),0);
         assert.equal(await p.locator('[href*="playground"]').count(),0);
         assert.deepEqual(await p.locator('.site button,.site .cta,.site .outline-link,.site summary').evaluateAll(

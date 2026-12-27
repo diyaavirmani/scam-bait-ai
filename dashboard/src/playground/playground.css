@@ -4,7 +4,6 @@
   @apply text-sm;
 }
 .pg :where(svg) { width: 18px; height: 18px; flex-shrink: 0; }
-.pg .brand-mark svg { width: 22px; height: 22px; }
 .pg :where(button):disabled { opacity: .6; cursor: not-allowed; }
 .pg-top { @apply bg-white border-b border-slate-200; }
 .pg-top-inner, .pg-alerts, .pg-welcome {
@@ -168,9 +167,7 @@ textarea.pg-input { @apply w-full resize-y; }
 }
 @media (max-width: 680px) {
   .pg-top-inner { @apply py-2 px-3 gap-x-2 gap-y-1; }
-  .pg-top-inner .brand { @apply text-sm gap-1.5 mr-auto; }
-  .pg-top-inner .brand-mark { @apply w-7 h-7; }
-  .pg-top-inner .brand-mark svg { @apply w-[18px] h-[18px]; }
+  .pg-top-inner .brand { @apply text-base mr-auto; }
   .pg-flags { @apply gap-1; }
   .pg-top-inner .pg-tag { @apply px-1.5 text-[11px]; }
   .pg-actions { @apply w-full justify-end; }

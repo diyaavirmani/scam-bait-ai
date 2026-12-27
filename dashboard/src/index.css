@@ -39,8 +39,8 @@
 }
 
 @layer components {
-  .brand { @apply inline-flex shrink-0 items-center gap-2.5 text-lg font-bold tracking-tight text-slate-800; }
-  .brand-mark { @apply grid place-items-center w-9 h-9 bg-blue-600 rounded-lg text-white; }
+  .brand { @apply inline-block shrink-0 whitespace-nowrap text-xl font-extrabold tracking-tight text-slate-800; }
+  .brand span { @apply text-blue-600; }
   .surface { @apply min-w-0 rounded-xl bg-white shadow-sm border; border-color: var(--line); }
   .eyebrow { @apply text-xs font-semibold tracking-wider uppercase text-slate-600; }
   .action, .filter-btn, .secondary {
@@ -95,8 +95,7 @@
   .operator { grid-template-columns: 100%; grid-template-rows: auto minmax(0, 1fr); }
   .operator-nav .nav-item { @apply gap-2 text-[13px] px-2.5 min-h-10; }
   .operator-nav .nav-item svg { width: 16px; }
-  .operator-nav .brand { @apply text-base; }
-  .operator-nav .brand-mark { @apply w-8 h-8; }
+  .operator-nav .brand { @apply text-lg; }
 }
 @media (max-height: 480px) and (max-width: 1023px) {
   .operator { height: auto; }

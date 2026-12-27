@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUpRight, AudioLines, Check, ChevronDown, AlertCircle, Copy, FileText, Globe2, Link2,
-  LockKeyhole, Menu, MessageSquareMore, Network, Phone, Scan, Send, ShieldCheck, UserRound, Wallet, X,
+  ArrowUpRight, Check, ChevronDown, AlertCircle, Copy, FileText, Globe2, Link2,
+  LockKeyhole, Menu, MessageSquareMore, Network, Phone, Scan, Send, Wallet, X,
 } from 'lucide-react';
 import { Brand } from './components/Brand';
 import './site.css';
@@ -103,8 +103,7 @@ function Waves() {
 
 function Example() {
   return <figure className="call">
-    <figcaption><span className="sound"><AudioLines size={24} aria-hidden /></span>
-      <strong>ScamBait AI</strong><span className="example">Example call</span></figcaption>
+    <figcaption><strong>ScamBait AI</strong><span className="example">Example call</span></figcaption>
     <div className="audio">
       <svg viewBox="0 0 388 66" aria-hidden>
         {Array.from({ length: 77 }, (_,i) => {
@@ -115,10 +114,10 @@ function Example() {
       <time dateTime="PT42S">00:42</time>
     </div>
     <div className="transcript"><strong>Transcript</strong><span><Globe2 size={15} aria-hidden /> English</span></div>
-    <div className="utterance"><UserRound size={18} aria-hidden /><div><strong>You</strong>
-      <p>They want <mark>₹2,500</mark> to confirm my job offer. Is that normal?</p></div></div>
-    <div className="utterance agent"><AudioLines size={18} aria-hidden /><div><strong>ScamBait AI</strong>
-      <p>An upfront fee is a warning sign. Have you already paid?</p></div></div>
+    <div className="utterance"><strong>You</strong>
+      <p>They want <mark>₹2,500</mark> to confirm my job offer. Is that normal?</p></div>
+    <div className="utterance agent"><strong>ScamBait AI</strong>
+      <p>An upfront fee is a warning sign. Have you already paid?</p></div>
     <dl>{([[Scan, 'Pattern', 'Possible job scam'], [Wallet, 'Evidence', 'Fee request']] as const).map(([Icon, label, value]) =>
       <div key={label}><dt><Icon size={17} aria-hidden />{label}</dt><dd>{value}</dd></div>)}</dl>
   </figure>;
@@ -156,7 +155,6 @@ function Home() {
       <Waves />
       <div className="wrap hero">
         <div className="headline">
-          <span className="kicker"><Scan size={19} aria-hidden />AI Scam Investigation</span>
           <h1>Think it’s a scam?<em>Talk to our AI.</em></h1>
           <p>Call or message ScamBait AI. Tell us what happened and get help spotting warning signs before you send money.</p>
           <Actions />
@@ -190,7 +188,7 @@ function Home() {
       </figure>
     </section>
     <section className="care"><div className="wrap">
-      <ShieldCheck aria-hidden size={36} /><h2>Keep sensitive details private.</h2>
+      <h2>Keep sensitive details private.</h2>
       <p>Calls are transcribed. Messages, transcripts and findings can be stored for review. Never share passwords, PINs or one-time codes. AI can make mistakes.</p>
       <a href="/privacy">How your information is handled <ArrowUpRight aria-hidden size={16} /></a>
     </div></section>

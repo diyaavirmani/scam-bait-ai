@@ -1,4 +1,4 @@
-import { MessageSquare, ShieldAlert, User } from 'lucide-react';
+import { MessageSquare, AlertTriangle, User } from 'lucide-react';
 import { caseLabel, isLead, cn, deliveryNote, formatDateTime, formatTime, seconds } from '../lib/utils';
 import type { Msg } from '../lib/types';
 import { Empty } from './Layout';
@@ -57,7 +57,7 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
             <div className={cn('w-8 h-8 rounded-full hidden sm:flex items-center justify-center shrink-0 border',
               isScammer ? 'bg-white border-red-200 text-red-700' : isSender ? 'bg-slate-50 border-slate-200 text-slate-600'
                 : 'bg-white border-blue-200 text-blue-700')}>
-              {isScammer ? <ShieldAlert size={14} /> : isSender ? <MessageSquare size={14} /> : <User size={14} />}
+              {isScammer ? <AlertTriangle size={14} /> : isSender ? <MessageSquare size={14} /> : <User size={14} />}
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-xs mb-1 flex flex-wrap items-center gap-2">
