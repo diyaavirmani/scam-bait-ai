@@ -127,3 +127,16 @@ async def test_completed_view_timing_and_pdf(tmp_path):
         assert web.practice_pdf("call", data).startswith(b"%PDF-")
     finally:
         await store.close()
+
+
+def test_bounded_browser_starts_and_turns(monkeypatch):
+    now = [100.]
+    monkeypatch.setattr(practice, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    viewers = practice.Viewers()
+    assert all(viewers.allow("alice", start=True) for _ in range(5))
+    assert not viewers.allow("alice", start=True)
+    assert viewers.allow("bob", start=True)
+    assert all(viewers.allow("alice") for _ in range(15))
+    assert not viewers.allow("alice")
+    now[0] += 601
+    assert viewers.allow("alice", start=True) and viewers.allow("alice")

@@ -164,3 +164,55 @@ async def test_unrelated_control_instruction_is_not_a_persona_turn(chat):
     await send("/stop")
     case, = await rt.store.list_cases()
     assert case["status"] == "closed" and case["synthetic"]
+
+
+async def test_public_demo_private_consent_code_and_stop(chat):
+    client, rt, send, sink = chat
+    rt.settings = replace(rt.settings, telegram_demo_user_ids="")
+    await send("/start demo", 73, sender=72)
+    assert not sink.deliver_message.called
+    await send("/start demo", 73, sender=73)
+    assert "Fictional" in sink.deliver_message.call_args.args[1]
+    await send(OFFER, 73, sender=73)
+    assert not await rt.store.list_cases()
+    await send("/agree", 73, sender=73)
+    await send("a" * 401, 73, sender=73)
+    assert not await rt.store.list_cases()
+    await send(OFFER, 73, sender=73)
+    case, = await rt.store.list_cases()
+    assert case["synthetic"]
+    await send("/track", 73, sender=73)
+    code, = rt.viewers.codes
+    headers = {"X-Practice-Channel": "telegram", "X-Practice-Code": code}
+    token = (await client.post("/practice/view", headers=headers)).json()["token"]
+    await send("/stop", 73, sender=73)
+    headers = {"X-Practice-Channel": "telegram", "X-Practice-View": token}
+    result = (await client.post("/practice/view", headers=headers)).json()
+    assert result["closed"] and result["messages"]
+
+
+async def test_browser_exercise_without_twilio_and_scoped_turns(practice):
+    client, rt, _ = practice
+    rt.settings = replace(rt.settings, voice_demo_caller="", voice_enabled=False)
+
+    async def post(action="", token="", channel="browser", **payload):
+        return await client.post("/practice/view", json=payload, headers={
+            "X-Practice-Action": action, "X-Practice-View": token, "X-Practice-Channel": channel})
+
+    assert (await post("start", consent=False)).status_code == 403
+    assert (await post("turn", turn=1, text=OFFER)).status_code == 403
+    token = (await post("start", consent=True)).json()["token"]
+    assert (await post(token=token, channel="call")).status_code == 403
+    assert (await post("turn", token, turn=1, text="x" * 401)).status_code == 400
+    assert (await post("turn", token, turn=1, text=OFFER, model="other")).status_code == 400
+    assert (await post("turn", token, turn=1, text=OFFER)).json()["speech"]
+    assert (await post("turn", token, turn=1, text=OFFER)).status_code == 409
+    await post("end", token)
+    await drain()
+    data = (await post(token=token)).json()
+    assert data["closed"] and data["ended"] and data["messages"]
+    assert (await post("turn", token, turn=2, text=OFFER)).json() == {"closed": True}
+    other = (await post("start", consent=True)).json()["token"]
+    assert not (await post(token=other)).json()["messages"]
+    await post("end", other)
+    await drain()

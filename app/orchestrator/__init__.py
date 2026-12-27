@@ -696,6 +696,21 @@ async def _end_text(st: CaseState, decision: completion.Completion) -> Reply:
                  turn=st.scammer_count, verdict=st.verdict, scam_type=st.scam_type)
 
 
+async def start_browser() -> str:
+    """Create a fresh synthetic exercise, never attach to an existing phone call."""
+    import secrets
+    rt = get_runtime()
+    if not rt.settings.is_live:
+        raise ValueError("live practice required")
+    case = await rt.store.new_case("call", "browser:" + secrets.token_hex(16), synthetic=True)
+    st = await _state(case["id"], "call")
+    st.gather_limit = min(8, rt.settings.max_turns)
+    st.fictional_practice = True
+    await _apply(st, Plan(changes=[Change("transport", "live", "call_live", "consented browser voice")]),
+                 "transport", reconcile=False)
+    return case["id"]
+
+
 async def start_gather(case_id: str, *, practice: bool, limit: int) -> None:
     """Bind one newly consented call to the shared request/reply path, never the streaming batch path."""
     rt = get_runtime()

@@ -78,7 +78,7 @@ const faq = [
   ['What does ScamBait AI do?', 'It screens phone calls and private Telegram messages, organises evidence and prepares investigation reports for authorised reviewers.'],
   ['How does the detection agent work?', 'It considers the conversation so far, who made each request and signs of pressure. It can ask for clarification or offer guidance when someone reports a scam.'],
   ['What is a persona demonstration?', 'An authorised tester acts out a fictional scenario. After explicit consent, the AI can play a character if the detector finds a suspicious request. Use invented details only.'],
-  ['How can I call the AI agent?', 'Select Try it, then Call. Use the published number and follow the script. Trial access is limited to verified callers. International calling rates may apply.'],
+  ['How can I call the AI agent?', 'Select Try it, then Call. Use your browser microphone and follow the script. The optional Twilio phone line is limited to verified trial callers. International calling rates may apply.'],
   [`How can I use ${channelLabels.telegram}?`, `Select Try it, then Messages. Tap Start bot and follow the instructions. This feature uses Telegram text messages. If you paste a message, say who sent it and leave out sensitive details.`],
   ['What evidence can be identified?', 'Examples include payment demands, claimed identities, suspicious links and volunteered contact details. A request for money does not prove a payment took place.'],
   ['Which languages are supported?', 'The agent is designed for English, Hindi and Hinglish. Speech recognition and interpretation can vary. Correct the agent if it misunderstands you.'],
@@ -150,7 +150,7 @@ function Information({path}: {path:string}) {
   </>;
   if (path === '/privacy') return <>
     <h1>Privacy Policy</h1><p>Share only what is needed to understand the request. Avoid sending passwords, one-time codes, payment credentials and unnecessary personal information. Automatic masking can miss details.</p>
-    <h2>Calls and messages</h2><p>Twilio handles phone calls. When you choose {channelLabels.telegram}, Telegram processes your messages in a private bot chat. Calls are transcribed without saving a recording in this application. The service uses channel identifiers to route replies and keep conversations separate.</p>
+    <h2>Calls and messages</h2><p>Browser voice uses your browser’s speech service, which may process audio remotely. We receive the transcript for AI analysis and storage. Twilio handles phone calls. When you choose {channelLabels.telegram}, Telegram processes your messages in a private bot chat. Calls are transcribed without saving a recording in this application. The service uses channel identifiers to route replies and keep conversations separate.</p>
     <h2>Analysis and review</h2><p>OpenAI and Cerebras can process conversation context on enabled installations. Audio is sent for speech processing. Authorised operators can inspect case records, review evidence, compare related investigations and export reports. This site uses no advertising or visitor analytics.</p>
     <h2>Retention and deletion</h2><p>The deployment template sets a seven-day retention period. Actual retention depends on the operator’s configuration and cleanup schedule. Exports and provider records can have separate lifetimes. Stopping a conversation does not delete records. Ask the service operator about access or deletion using a private channel.</p>
   </>;

@@ -15,8 +15,8 @@ SCAM-BAIT AI wastes scammers' time and collects evidence. When a scam message or
 | What | Link |
 |---|---|
 | Live website | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com/) |
-| SMS (via Telegram) | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) (private text only) · [published contact options](https://scam-bait-ai-api.onrender.com/#channels) |
-| Voice demo | Controlled Twilio trial, verified callers only |
+| SMS (via Telegram) | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) (private text only) · [Guided practice](https://scam-bait-ai-api.onrender.com/try/telegram) using /demo |
+| Voice demo | [Browser microphone](https://scam-bait-ai-api.onrender.com/try/call) or Twilio trial for verified callers |
 | Operator dashboard | [/dashboard](https://scam-bait-ai-api.onrender.com/dashboard) (sign-in required) |
 | Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
 | Health checks | [/health](https://scam-bait-ai-api.onrender.com/health), [/health/live](https://scam-bait-ai-api.onrender.com/health/live), [/health/ready](https://scam-bait-ai-api.onrender.com/health/ready), [/health/voice](https://scam-bait-ai-api.onrender.com/health/voice) |

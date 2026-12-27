@@ -1,4 +1,8 @@
-"""Read-only snapshot. Never take an operator case ID from the client."""
+"""Scoped practice sessions. Never take an operator case ID from the client."""
+import asyncio
+import json
+import re
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
@@ -21,7 +25,7 @@ async def snapshot(store, grant):
     cid = grant.case_id
     async with store.snapshot():
         case = await store.get_case(cid)
-        if not case or not case["synthetic"] or case["channel"] != grant.channel:
+        if not case or not case["synthetic"] or case["channel"] != ("call" if grant.channel == "browser" else grant.channel):
             return None
         messages = [m for m in await store.list_messages(cid) if m["role"] in ("scammer", "persona")]
         items = await store.list_intel(cid)
@@ -46,15 +50,90 @@ async def snapshot(store, grant):
     }
 
 
+async def browser_action(rt, request, action, grant):
+    from app import orchestrator
+
+    if action not in ("start", "turn", "end") or request.headers.get("content-type") != "application/json":
+        return response({}, 400)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 2048:
+            return response({}, 413)
+        body.extend(chunk)
+    try:
+        payload = json.loads(body)
+    except (ValueError, RecursionError):
+        return response({}, 400)
+    if not isinstance(payload, dict):
+        return response({}, 400)
+    viewers = rt.viewers
+    identity = "web:" + (request.client.host if request.client else "local")
+    if action == "start":
+        if set(payload) != {"consent"} or payload["consent"] is not True:
+            return response({}, 403)
+        if not viewers.allow(identity, start=True):
+            return response({}, 429)
+        cid = await orchestrator.start_browser()
+        # Close abandoned calls even if the participant closes the tab.
+        async def expire():
+            case = await rt.store.get_case(cid)
+            if case and case["status"] != "closed":
+                await orchestrator.end_call(cid, reason="practice_timeout")
+        asyncio.get_running_loop().call_later(600, lambda: orchestrator.state.spawn(expire()))
+        return response({"token": viewers.browser(cid)})
+    if not grant or grant.channel != "browser":
+        return response({}, 403)
+    cid = grant.case_id
+    if cid in viewers.busy:
+        return response({}, 409)
+    viewers.busy.add(cid)
+    try:
+        case = await rt.store.get_case(cid)
+        if not case or not case["synthetic"] or case["channel"] != "call" or not case["external_id"].startswith("browser:"):
+            return response({}, 403)
+        if case["status"] == "closed":
+            return response({"closed": True})
+        if action == "end":
+            await orchestrator.end_call(cid)
+            return response({"closed": True})
+        text = payload.get("text")
+        if (set(payload) != {"text", "turn"} or not isinstance(text, str) or not text.strip()
+                or len(text) > 400 or type(payload["turn"]) is not int):
+            return response({}, 400)
+        count = await rt.store.count_messages(cid, "scammer")
+        if count >= 8 or payload["turn"] != count + 1:
+            return response({}, 409)
+        if not viewers.allow(identity):
+            return response({}, 429)
+        reply = await orchestrator.handle_message(cid, "call", text.strip())
+
+        def suppressed():
+            return (orchestrator.reply_superseded(reply) or
+                    reply.mode == "bait" and orchestrator.current_mode(cid) != "persona")
+
+        unsafe = bool(re.search(r"[{}]|\b(?:c_[a-f0-9]{12}|traceback|[a-z]+_[a-z_]+|HTTP [45]\d\d)\b",
+                                reply.text, re.I))
+        if reply.message_id is not None:
+            await orchestrator.record_delivery(cid, "call", reply.message_id,
+                                               "failed" if unsafe or suppressed() else "returned")
+        spoken = "" if unsafe or suppressed() else display(reply.text)
+        closed = reply.closed or reply.coalesced or not spoken or count >= 7
+        if closed:
+            await orchestrator.end_call(cid, failed=unsafe)
+        return response({"speech": spoken, "closed": closed})
+    finally:
+        viewers.busy.discard(cid)
+
+
 @router.post("/practice/view", include_in_schema=False)
 async def view(request: Request):
     rt = get_runtime()
     channel = request.headers.get("x-practice-channel")
-    if not rt.settings.is_live or channel not in ("call", "telegram"):
+    if not rt.settings.is_live or channel not in ("call", "telegram", "browser"):
         return response({}, 403)
     viewers = rt.viewers
     code = request.headers.get("x-practice-code")
-    if code:
+    if code and channel != "browser":
         try:
             token = viewers.exchange(channel, code)
         except OverflowError:
@@ -63,6 +142,9 @@ async def view(request: Request):
     viewers.prune()
     token = request.headers.get("x-practice-view", "")
     grant = viewers.sessions.get(token)
+    action = request.headers.get("x-practice-action")
+    if action and channel == "browser":
+        return await browser_action(rt, request, action, grant)
     if not grant or grant.channel != channel:
         return response({}, 403)
     if request.headers.get("x-practice-close") == "1":
@@ -105,7 +187,7 @@ def practice_pdf(channel, data):
                        new_x="LMARGIN", new_y="NEXT")
 
     line("ScamBait AI / Practice report", True)
-    line("Twilio call" if channel == "call" else "Telegram messages")
+    line("Browser voice" if channel == "browser" else "Twilio call" if channel == "call" else "Telegram messages")
     line("Start: " + data["started"])
     line("End: " + (data["ended"] or "Not recorded"))
     line(f"Assessment: {data['assessment']} / {data['pattern']}")
