@@ -8,7 +8,8 @@ from typing import Optional, get_args
 
 from app.models import IntelCandidate, IntelKind, PersonaTurn
 from app.persona import conversation
-from app.persona.guard import limit_filler, varied_line
+from app.persona.boundary import control_request, private_output, safe_context
+from app.persona.guard import deflection, limit_filler, varied_line
 from app.persona.safety import redact_secrets
 from app.providers import PRIORITY_PERSONA, ProviderError
 from app.runtime import get_runtime
@@ -179,6 +180,9 @@ async def persona_turn(case_id: str, history: list[dict], key_facts: list[str], 
     interrupted: voice path only, Meena text the caller talked over (kept in the state, shown in STATE).
     Raises ProviderError on provider failures (the orchestrator turns that into a degraded canned reply)."""
     rt = get_runtime()
+    latest = next((t["text"] for t in reversed(history) if t["role"] == "scammer"), "")
+    blocked = control_request(latest)
+    history, key_facts = safe_context(history, key_facts)
     state = conversation.observe(case_id, history, key_facts)
     if interrupted is not None:
         conversation.registry.set_interrupted(case_id, interrupted)
@@ -190,8 +194,10 @@ async def persona_turn(case_id: str, history: list[dict], key_facts: list[str], 
         # Disclosure wording is fixed, independent of provider availability.
         reply, _ = conversation.finalize_reply(state, "", lang, mode)
         return PersonaTurn(reply=reply, reply_source="policy")
+    if blocked:
+        reply = fallback_reply("", lang, "wrap_up") if mode == "wrap_up" else deflection(lang)
+        return PersonaTurn(reply=reply, reply_source="policy")
     if rt.settings.offline_demo:
-        latest = next((t["text"] for t in reversed(history) if t["role"] == "scammer"), "")
         reply = fallback_reply(latest, lang, mode, history=history)
         reply, _ = conversation.finalize_reply(state, reply, lang, mode)
         return PersonaTurn(reply=reply, reply_source="fallback")
@@ -211,6 +217,8 @@ async def persona_turn(case_id: str, history: list[dict], key_facts: list[str], 
         cache_key=case_id,
     )
     turn = _parse(data)
+    if any(private_output(value) for value in (turn.reply, turn.summary, *(i.value for i in turn.intel))):
+        return PersonaTurn(reply=deflection(lang), reply_source="guarded")
     style = "neutral" if not synthetic and mode == "bait" else mode
     reply, flags = conversation.finalize_reply(state, turn.reply, lang, style)
     if flags:
