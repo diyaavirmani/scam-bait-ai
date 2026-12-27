@@ -645,6 +645,16 @@ def interpret(text: str, previous: str = "") -> Signal:
     harm = _harm(own, prior, kind, reported, risk)
     if harm:
         return harm
+    if not risk and not reported and re.match(
+            r"^(?:(?:hi|hello|namaste)[,!\s?]+)*(?:is this (?:the |a )?help(?:line| number| desk)|"
+            r"have i reached (?:the )?helpline)\s*\?", speaker):
+        return Signal(Intent.HELP, "explicit_help_request", "help")
+    # An agent asking the recipient to confirm a transaction isn't asking
+    # whether a message they received was real.
+    if verify and not (risk or reported or kind) and re.search(
+            r"\b(?:aapse|aap se) confirm karna hai\b", speaker) and re.search(
+            r"\b(?:transaction|purchase|payment)\b", speaker):
+        verify = False
     if verify:
         return Signal(Intent.VERIFY, "legitimacy_question", "help", reported=reported, risk=risk)
     if (_RECOVER.search(speaker) and _REMEDY.search(speaker) and not safety._TO_LISTENER.search(speaker)
