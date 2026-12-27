@@ -62,34 +62,33 @@ async function main() {
         await p.setViewportSize({width,height:width === 320 ? 640 : width < 768 ? 844 : width < 1440 ? 720 : 900});
         const dims = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
         assert.deepEqual(dims,[width,width],slug + ' at ' + width + ' ' + dims);
+        const tryIt = p.locator('.site-head .cta');
+        assert.ok(await tryIt.evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight && e.offsetWidth > 0));
+        assert.equal((await tryIt.innerText()).trim(), 'Try it!');
+        assert.equal(await tryIt.locator('svg.lucide-arrow-down').count(), 1);
+        await tryIt.click();
+        assert.equal(await tryIt.getAttribute('aria-expanded'), 'true');
+        const options = p.locator('#try-options');
+        assert.equal(await options.locator('button:disabled').count(), 2);
+        assert.match(await options.locator('button').last().innerText(), /^SMS \(via Telegram\)\s+Messaging unavailable$/);
+        assert.ok(await options.evaluate(e => {
+          const rect = e.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth;
+        }));
+        if (slug === '/' && [390,1440].includes(width)) await p.screenshot({path:out+'/try-'+width+'.png'});
+        await p.keyboard.press('Escape');
+        assert.ok(await tryIt.evaluate(e => document.activeElement === e));
+        assert.equal(await options.isVisible(), false);
         if (slug === '/') {
-          const tryIt = p.locator('.site-head .cta');
-          assert.ok(await tryIt.evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight && e.offsetWidth > 0));
-          assert.equal((await tryIt.innerText()).trim(), 'Try it!');
-          assert.equal(await tryIt.locator('svg.lucide-arrow-down').count(), 1);
-          await tryIt.click();
-          assert.equal(await tryIt.getAttribute('aria-expanded'), 'true');
-          const options = p.locator('#try-options');
-          assert.equal(await options.locator('button:disabled').count(), 2);
-          assert.match(await options.locator('button').last().innerText(), /^SMS \(via Telegram\)\s+Messaging unavailable$/);
           assert.equal(await p.locator('#channels h3').last().innerText(), 'SMS (via Telegram)');
           assert.match(await p.locator('#channels .channel').last().getByText(/not carrier SMS/).innerText(), /through Telegram, not carrier SMS/);
           assert.match(await p.locator('.headline button').last().innerText(), /^SMS \(via Telegram\)\s+Unavailable$/);
-          assert.ok(await options.evaluate(e => {
-            const rect = e.getBoundingClientRect();
-            return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth;
-          }));
-          if ([390,1440].includes(width)) await p.screenshot({path:out+'/try-'+width+'.png'});
-          await p.keyboard.press('Escape');
-          assert.ok(await tryIt.evaluate(e => document.activeElement === e));
-          assert.equal(await options.isVisible(), false);
           assert.equal(await p.locator('.headline button:disabled').count(), 2);
           assert.equal(await p.locator('.headline a,.mobile-dial').count(), 0);
           assert.equal(await p.locator('#process li').count(), 4);
           assert.match(await p.locator('h1').innerText(), /Scammers talk.[\s]*Our AI listens./);
           assert.equal(await p.locator('.call figcaption').getByText('ScamBait AI').count(), 0);
         }
-        if (slug !== '/') assert.equal(await p.getByText('SMS (via Telegram)', {exact:false}).count(), 0);
         assert.equal(await p.locator('.brand svg,.brand img,.brand-mark,.headline .kicker').count(), 0);
         assert.equal(await p.getByText(/AI scam investigation/i).count(), 0);
         if (slug === '/' && width >= 1280) {

@@ -27,9 +27,9 @@ const noExposure = async p => {
 
 test('All-channel totals come from the server even with only three rows loaded', async t => {
   const p = await open(t, channels(), '/dashboard');
-  for (const [name, value] of [['Investigations', 97], ['Current calls', 2], ['Incoming SMS', 31],
-      ['Telegram chats', 14], ['Available reports', 55]]) {
-    const label = p.getByText(name, { exact: true });
+  for (const [name, value] of [['Investigations', 97], ['Current calls', 2], ['Incoming Twilio SMS', 31],
+      ['SMS (via Telegram)', 14], ['Available reports', 55]]) {
+    const label = p.getByRole('region', { name: 'Investigation totals' }).getByText(name, { exact: true });
     await label.waitFor();
     assert.match(await label.locator('..').innerText(), new RegExp('\\b' + value + '\\b'));
   }
@@ -65,7 +65,7 @@ test('SMS delivery advances monotonically and a manual finish targets the visibl
   await p.getByText(/manual review/).waitFor();
   assert.deepEqual(finished, [[A,'POST']]);
   await p.setViewportSize({ width: 390, height: 844 });
-  await button(p, 'Telegram').click();
+  await button(p, 'SMS (via Telegram)').click();
   await seen(p, 'Reply telegram');
   await seen(p, 'Telegram accepted');
   assert.doesNotMatch(await p.locator('body').innerText(), /Reply sms|\bDelivered\b/);
@@ -82,6 +82,7 @@ test('Cases channel filtering keeps deep links and browser history aligned', asy
   const p = await open(t, f, '/cases?case=' + B + '&message=102');
   await shown(p, B);
   await seen(p, 'Linked message');
+  await button(p, 'SMS (via Telegram)').waitFor();
   await button(p, 'Twilio SMS').click();
   await shown(p, A);
   assert.equal(new URL(p.url()).searchParams.get('case'), A);
@@ -93,6 +94,7 @@ test('Cases channel filtering keeps deep links and browser history aligned', asy
   await p.goBack();
   await shown(p, B);
   await seen(p, 'Linked message');
+  await button(p, 'SMS (via Telegram)').waitFor();
   await button(p, 'Twilio Voice').click();
   await seen(p, 'No matching cases loaded');
   await button(p, 'Load more').waitFor();
@@ -129,6 +131,7 @@ test('System shows configuration separately from recent failures and pending ope
   };
   const p = await open(t, f, '/system');
   await seen(p, 'Twilio SMS');
+  await seen(p, 'SMS (via Telegram)');
   await seen(p, '3 pending');
   await seen(p, 'Disabled');
   await seen(p, 'Configured');

@@ -1,3 +1,4 @@
+import { channelLabels } from '../lib/channels';
 import { useEffect, useState } from 'react';
 import { RefreshCw, Database, Cpu, BrainCircuit, Radio, Server, PhoneCall, MessagesSquare, MessageSquare, type LucideIcon } from 'lucide-react';
 import type { Health } from '../lib/types';
@@ -157,7 +158,7 @@ export const System = ({ store }: { store: Store }) => {
         {h?.dashboard_auth && !diagnostics && <p role="status" className="mb-3 text-sm">{error ? 'Diagnostics unavailable. Refresh to retry.' : 'Checking channel details...'}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <ChannelCard icon={PhoneCall} label="Twilio Voice" channel="voice" health={h} diagnostics={diagnostics} />
-          <ChannelCard icon={MessagesSquare} label="Telegram" channel="telegram" health={h} diagnostics={diagnostics} />
+          <ChannelCard icon={MessagesSquare} label={channelLabels.telegram} channel="telegram" health={h} diagnostics={diagnostics} />
           {(h?.channel_status?.sms?.state === 'degraded' || !!h?.channel_status?.sms?.pending) &&
             <StatusCard icon={MessageSquare} label="Twilio SMS" value="Legacy delivery issue">
               <p>{h?.channel_status?.sms?.pending} pending</p>

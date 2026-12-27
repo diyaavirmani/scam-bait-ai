@@ -1,3 +1,4 @@
+import { channelLabels } from '../lib/channels';
 import { useMemo, useState, useEffect } from 'react';
 import type { Store } from '../lib/store';
 import { isGrounded, isLead } from '../lib/utils';
@@ -51,7 +52,7 @@ export const Overview = ({ store }: { store: Store }) => {
           {channels && <div className="mt-2 pt-3 border-t flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
             <b>Investigations by channel</b>
             <span>Twilio Voice {channels.call ?? 0}</span><span>Twilio SMS {channels.sms ?? 0}</span>
-            <span>Telegram {channels.telegram ?? 0}</span><span>HTTP API {channels.api ?? 0}</span>
+            <span>{channelLabels.telegram} {channels.telegram ?? 0}</span><span>HTTP API {channels.api ?? 0}</span>
           </div>}
         </Panel>}
         {snapshot && <Assessments snapshot={snapshot} />}

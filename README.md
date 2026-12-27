@@ -8,24 +8,24 @@ SCAM-BAIT AI wastes scammers' time and collects evidence. When a scam message or
 4. keeps a 1 to 2 line case summary,
 5. stores everything in SQLite and exports a CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) for the authorities.
 
-Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live phone calls arrive on a Twilio number. A live dashboard shows it all as it happens.
+**SMS (via Telegram)** opens a private text chat with the bot over the internet. It uses no carrier SMS credits. Twilio handles phone calls. The existing `POST /api/v1/honeypot` API also accepts text. Operators can follow investigations on the dashboard.
 
 ## Links
 
 | What | Link |
 |---|---|
 | Live website | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com/) |
-| Telegram bot | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) (private text only); [published contact options](https://scam-bait-ai-api.onrender.com/#channels) |
+| SMS (via Telegram) | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) (private text only) · [published contact options](https://scam-bait-ai-api.onrender.com/#channels) |
 | Voice demo | Controlled Twilio trial, verified callers only |
 | Operator dashboard | [/dashboard](https://scam-bait-ai-api.onrender.com/dashboard) (sign-in required) |
 | Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
 | Health checks | [/health](https://scam-bait-ai-api.onrender.com/health), [/health/live](https://scam-bait-ai-api.onrender.com/health/live), [/health/ready](https://scam-bait-ai-api.onrender.com/health/ready), [/health/voice](https://scam-bait-ai-api.onrender.com/health/voice) |
-| Telegram webhook (POST) | `https://scam-bait-ai-api.onrender.com/telegram/webhook` |
+| SMS (via Telegram) webhook (POST) | `https://scam-bait-ai-api.onrender.com/telegram/webhook` |
 | Twilio voice webhook (POST) | `https://scam-bait-ai-api.onrender.com/voice/incoming` |
 | API docs (sign-in required) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
 | Dashboard pages (sign-in required) | [Overview](https://scam-bait-ai-api.onrender.com/dashboard), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
 | Live event stream (sign-in required) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
-| Screenshots | [Telegram](#telegram) · [Dashboard](#dashboard) |
+| Screenshots | [SMS (via Telegram)](#sms-via-telegram) · [Dashboard](#dashboard) |
 | Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
 | Deploy guide | [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) |
 | Evaluation | [Offline harness](#evaluation) · [Detection results](docs/EVAL_RESULTS.md) |
@@ -39,9 +39,9 @@ The backend runs on Render's free plan, so the first request after about 15 idle
 
 ![How it works: scammer sends message, safety check, LLM takes over, extracting secrets, report to authorities](docs/images/how-it-works.jpeg)
 
-1. **Scammer sends a message.** It arrives as a Telegram chat, a `POST /api/v1/honeypot` request or a live call on the Twilio number. The message is stored before anything else happens.
+1. **Scammer sends a message.** It arrives through SMS (via Telegram), the `POST /api/v1/honeypot` API or a live call on the Twilio number. The message is stored before anything else happens.
 2. **Safety check.** A fast regex prefilter, the Cerebras `qwen-3.8-27b` scam flag and OpenAI Decisions judge the opening messages together. Legitimate messages (an OTP, a meeting reminder) are not flagged.
-3. **The LLM takes over.** Calls start with disclosure and consent. The agent starts neutral and can ask a clarifying question. Only an authorised exercise with suspicious evidence can activate the fictional persona on Telegram or a Gather call. People reporting a loss receive help. The dashboard shows committed findings.
+3. **The LLM takes over.** Calls start with disclosure and consent. The agent starts neutral and can ask a clarifying question. For SMS (via Telegram) and Gather calls, the fictional persona activates only in authorised exercises with suspicious evidence. People reporting a loss receive help. The dashboard shows committed findings.
 4. **Extracting secrets.** Every scammer message is mined for UPI IDs, phone numbers, bank accounts, IFSC codes, links, APKs and names, and each item is validated before it is saved. A value a model reports counts as evidence only when a message from the sender contains it; otherwise it is kept apart as an unverified suggestion.
 5. **Report to authorities.** When the chat or call ends, a case report and a 1 to 2 line summary are written, and the CSV + PDF evidence pack (SHA-256 hashed, NCRP / 1930 fields) is ready to file. The transcript, CSV, PDF and a manifest of their hashes are generated together as one package per version of the case, so every download of an unchanged case returns the same files.
 
@@ -55,7 +55,7 @@ How the boxes map to the code:
 |---|---|
 | Agent 1: Detection | Regex prefilter + Cerebras `qwen-3.8-27b` flag + OpenAI Decisions, combined by the E2 rule (`app/detection`) |
 | Multi-agent | The orchestrator: stores each message first, runs detection, persona and extraction per turn, and decides when the case ends (`app/orchestrator`) |
-| Agent 2: Persona | Meena on Cerebras `gpt-oss-120b` for authorised Telegram and Gather practice (`app/persona`, `app/voice`) |
+| Agent 2: Persona | Meena on Cerebras `gpt-oss-120b` for authorised practice with SMS (via Telegram) and Gather (`app/persona`, `app/voice`) |
 | Agent 3: Extraction | Token-split regex and validators, merged with the intel the persona call returns (`app/extraction`) |
 | Intelligence database | SQLite: cases, messages, intel items, events and evidence hashes (`app/store`) |
 | Response to scammer | An approved reply through the originating channel, subject to consent and engagement policy |
@@ -74,9 +74,11 @@ How the boxes map to the code:
 | Moderation | OpenAI `omni-moderation-latest` | Runs in parallel on inbound text; never blocks a reply |
 | Report fallback | OpenAI Responses | Only after a hard Cerebras outage, never for a rate limit |
 
-## Telegram
+<a id="telegram"></a>
 
-Screenshots from the original Telegram run.
+## SMS (via Telegram)
+
+Open the [Telegram bot](https://t.me/ScamBaitInvestigationBot) and send `/start` in a private text chat. The screenshots below show the original session.
 
 | Conversation | Follow-up |
 |---|---|
@@ -91,9 +93,9 @@ Screenshots from the original Telegram run.
 
 The dashboard below uses sample cases.
 
-![Dashboard overview with voice calls, Telegram chats and recent activity](docs/images/phase14/overview-1440.png)
+![Dashboard overview with voice calls, SMS (via Telegram) and recent activity](docs/images/phase14/overview-1440.png)
 
-*See active calls, Telegram chats and cases waiting for review.*
+*See active calls, SMS (via Telegram) and cases waiting for review.*
 
 ![Investigation transcript with the source message selected](docs/images/phase14/source.png)
 
@@ -155,7 +157,7 @@ A person reviews a case on the Cases page (`POST /api/v1/cases/{id}/review`): co
 | `PERSONA_MODEL`, `FLAG_MODEL`, `DECISIONS_MODEL`, `LIVE_MODEL`, `CALL_BATCH_SECONDS`, `DB_PATH` | Optional; defaults in `.env.example` |
 | `APP_MODE` | `synthetic_demo`, `local_dev` or `live`; `live` refuses to start without `DASHBOARD_TOKEN`, `API_KEY` and, with voice on, `TWILIO_AUTH_TOKEN` and an https `PUBLIC_BASE_URL` |
 | `RETENTION_DAYS`, `RECORDING_ENABLED`, `TRAINING_REUSE_ENABLED`, `CONSENT_*` | Data protection settings, see [PRIVACY.md](docs/foundation/PRIVACY.md) |
-| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | Recovery and inactivity limits. Send `/stop` to finish Telegram practice immediately. See [channel setup](docs/CHANNEL_SETUP.md) |
+| `GOODBYE_CLOSE_MINUTES`, `IDLE_CLOSE_HOURS` | Recovery and inactivity limits. Send `/stop` to finish an SMS (via Telegram) practice session immediately. See [channel setup](docs/CHANNEL_SETUP.md) |
 
 ## Scammer networks
 
