@@ -104,6 +104,8 @@ class Settings:
     offline_demo: bool = field(default_factory=lambda: _flag("OFFLINE_DEMO"))
     # The isolated offline demo requires an explicit APP_MODE.
     app_mode: str = field(default_factory=lambda: os.getenv("APP_MODE", "").strip().lower())
+    voice_transport: str = field(default_factory=lambda: os.getenv("VOICE_TRANSPORT", "stream").strip().lower())
+    voice_demo_caller: str = field(default_factory=lambda: os.getenv("VOICE_DEMO_CALLER", "").strip(), repr=False)
     # None = auto: voice counts as enabled when any Twilio setting is present
     voice_enabled: Optional[bool] = field(default_factory=lambda: _optional_flag("VOICE_ENABLED"))
     health_freshness_seconds: int = field(default_factory=lambda: max(1, _int("HEALTH_FRESHNESS_SECONDS", 300)))
@@ -157,7 +159,7 @@ class Settings:
             problems.append("OFFLINE_DEMO requires DB_PATH=:memory: or unset")
         forbidden = ("openai_api_key", "cerebras_api_key", "telegram_bot_token", "telegram_webhook_secret",
                      "twilio_account_sid", "twilio_auth_token", "twilio_phone_number", "twilio_sms_enabled",
-                     "twilio_sms_number", "twilio_messaging_service_sid", "voice_enabled", "recording_enabled",
+                     "twilio_sms_number", "twilio_messaging_service_sid", "voice_demo_caller", "voice_enabled", "recording_enabled",
                      "training_reuse_enabled")
         present = [name.upper() for name in forbidden if getattr(self, name)]
         if present:
@@ -174,11 +176,29 @@ class Settings:
     def is_live(self) -> bool:
         return self.app_mode == "live"
 
+    @property
+    def uses_stream(self) -> bool:
+        return bool(self.voice_enabled and self.voice_transport == "stream")
+
+    def gather_checks(self) -> dict[str, bool]:
+        return {
+            "consent_configured": bool(self.consent_required and self.consent_notice_version),
+            "twilio_account_sid_present": bool(self.twilio_account_sid),
+            "twilio_number_valid": bool(re.fullmatch(r"\+[1-9][0-9]{7,14}", self.twilio_phone_number)),
+            "demo_caller_valid": not self.voice_demo_caller or bool(
+                re.fullmatch(r"\+[1-9][0-9]{7,14}", self.voice_demo_caller)
+                and self.voice_demo_caller != self.twilio_phone_number),
+        }
+
     def live_problems(self) -> list[str]:
         """Why this configuration must not run (names and reasons only, never values). Checked at startup: an
         unknown APP_MODE always, the rest only in live mode, where an open route would expose real case data."""
         if self.app_mode not in APP_MODES:
             return [f"APP_MODE must be one of {', '.join(APP_MODES)}"]
+        if self.voice_transport not in ("stream", "gather"):
+            return ["VOICE_TRANSPORT must be stream or gather"]
+        if self.voice_demo_caller and not (self.is_live and self.voice_enabled and self.voice_transport == "gather"):
+            return ["VOICE_DEMO_CALLER requires live Gather voice"]
         if not self.is_live:
             return []
         problems = []
@@ -187,7 +207,7 @@ class Settings:
         if not (self.db_path or "").strip() or self.db_path.strip().lower().startswith((":memory:", "file:")):
             problems.append("DB_PATH must name an SQLite file in live mode")
         for name in ("persona_model", "flag_model", "decisions_model", "live_model"):
-            if name == "live_model" and not self.voice_enabled:
+            if name == "live_model" and not self.uses_stream:
                 continue
             if not getattr(self, name).strip():
                 problems.append(f"{name.upper()} cannot be blank")
@@ -201,6 +221,8 @@ class Settings:
         if not self.api_key.strip():
             problems.append("API_KEY is empty (POST /api/v1/honeypot would be open)")
         if self.voice_enabled:
+            if self.voice_transport == "gather":
+                problems.extend("Gather requires " + name for name, ok in self.gather_checks().items() if not ok)
             if not self.twilio_auth_token:
                 problems.append("TWILIO_AUTH_TOKEN is empty while voice is enabled (no webhook signature check)")
             if not valid_origin(self.public_base_url):

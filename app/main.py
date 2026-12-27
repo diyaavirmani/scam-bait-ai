@@ -165,12 +165,19 @@ def voice_check(settings: Settings) -> dict:
     X-Twilio-Signature (auth token and public URL both set); without them every webhook is refused."""
     checks = {
         "openai_api_key_present": bool(settings.openai_api_key),
-        "live_model_set": bool(settings.live_model),
+        "transport_valid": settings.voice_transport in ("stream", "gather"),
         "public_base_url_https": valid_origin(settings.public_base_url),
         "twilio_auth_token_present": bool(settings.twilio_auth_token),
         "signature_validation_enabled": bool(settings.twilio_auth_token and valid_origin(settings.public_base_url)),
     }
+    if settings.voice_transport == "gather":
+        checks.update(settings.gather_checks(), cerebras_api_key_present=bool(settings.cerebras_api_key))
+    else:
+        checks["live_model_set"] = bool(settings.live_model)
     return {"configured": all(checks.values()), "voice_enabled": bool(settings.voice_enabled), "checks": checks,
+            "transport": settings.voice_transport if checks["transport_valid"] else "invalid",
+            "realtime_audio": "unverified" if settings.uses_stream else "not_required",
+            "human_forwarding": "unavailable",
             "missing": [name for name, ok in checks.items() if not ok], "scope": VOICE_SCOPE}
 
 

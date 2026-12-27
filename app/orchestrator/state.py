@@ -85,6 +85,8 @@ class CaseState:
     call_batch_task: Optional[asyncio.Task] = None
     last_batch_at: Optional[float] = None  # monotonic time of the last batch; None: no batch yet (due at once)
     caller_turns: int = 0
+    gather_limit: int = 0  # only set by the signed, consented turn-based voice adapter
+    gather_practice: bool = False
     call_ended: bool = False  # end_call sealed the call: later lines are stored, never investigated
     end_task: Optional[asyncio.Task] = None  # end_call's closing work (survives a cancelled caller)
     call_end_done: bool = False  # end_call finished: case closed and transport ended

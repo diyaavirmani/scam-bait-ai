@@ -49,7 +49,7 @@ class OpenAIClient:
 
     async def self_test(self) -> dict:
         roles = {"DECISIONS_MODEL": self.settings.decisions_model}
-        if self.settings.voice_enabled:
+        if self.settings.uses_stream:
             roles["LIVE_MODEL"] = self.settings.live_model
         return require_models("OpenAI", await self.available_models(), **roles)
 

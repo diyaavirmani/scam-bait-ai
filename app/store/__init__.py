@@ -311,12 +311,12 @@ class Store:
                 raise
         return case_id
 
-    async def new_case(self, channel: str, external_id: str) -> dict:
+    async def new_case(self, channel: str, external_id: str, *, synthetic: bool = False) -> dict:
         case_id = "c_" + secrets.token_hex(6)
         now = utc_now()
         await self._write(
-            "INSERT INTO cases (id, channel, external_id, status, created_at, updated_at) VALUES (?,?,?,?,?,?)",
-            (case_id, channel, external_id, "watching", now, now))
+            "INSERT INTO cases (id, channel, external_id, status, created_at, updated_at, synthetic) "
+            "VALUES (?,?,?,?,?,?,?)", (case_id, channel, external_id, "watching", now, now, int(synthetic)))
         return await self.get_case(case_id)
 
     async def latest_detection(self, case_id: str) -> Optional[dict]:
@@ -405,9 +405,14 @@ class Store:
         return await self._all("SELECT * FROM cases WHERE status != 'closed' ORDER BY updated_at DESC LIMIT ?",
                                (limit,))
 
-    async def state_counts(self) -> dict:
-        """Cases per value of each v3 dimension (fraud, mode, interaction), over every case."""
+    @staticmethod
+    def _analytics_cases(live_only: bool) -> str:
+        return "WITH cases AS (SELECT * FROM main.cases WHERE synthetic=0) " if live_only else ""
+
+    async def state_counts(self, *, live_only: bool = False) -> dict:
+        """Cases per value of each v3 dimension in the dashboard's analytics scope."""
         rows = await self._all(
+            self._analytics_cases(live_only) +
             "SELECT 'fraud' AS d, fraud_assessment AS v, COUNT(*) AS n FROM cases GROUP BY fraud_assessment "
             "UNION ALL SELECT 'mode', conversation_mode, COUNT(*) FROM cases GROUP BY conversation_mode "
             "UNION ALL SELECT 'interaction', interaction_type, COUNT(*) FROM cases GROUP BY interaction_type")
@@ -431,17 +436,19 @@ class Store:
             "(SELECT MAX(m.ts) FROM messages m WHERE m.case_id = c.id) AS last_message_at "
             f"FROM cases c {where}ORDER BY c.updated_at DESC, c.id DESC LIMIT ?", params)
 
-    async def dashboard_totals(self, reply_gap_s: float) -> dict:
-        """Counts over every case. sender_replies: sender messages that answered a persona message (one the channel
-        did not reject) in a suspected or confirmed case outside assistance; reply_seconds adds the time from
+    async def dashboard_totals(self, reply_gap_s: float, *, live_only: bool = False) -> dict:
+        """Live analytics exclude synthetic cases. The operator list still includes them.
+        sender_replies counts sender messages answering a persona message the channel did not reject in a suspected or confirmed case outside assistance; reply_seconds adds the time from
         each such persona message to the answer, leaving out gaps over reply_gap_s (counted in long_gaps)."""
+        scope = self._analytics_cases(live_only)
         cases = await self._one(
-            "SELECT (SELECT json_group_object(channel,n) FROM (SELECT channel, COUNT(*) AS n FROM cases "
+            scope + "SELECT (SELECT COUNT(*) FROM main.cases) AS listed_cases, "
+            "(SELECT json_group_object(channel,n) FROM (SELECT channel, COUNT(*) AS n FROM cases "
             "GROUP BY channel)) AS channel_counts, "
             "(SELECT COUNT(*) FROM messages m JOIN cases c ON c.id=m.case_id "
             "WHERE c.channel='sms' AND m.role='scammer') AS incoming_sms, "
             "COALESCE(SUM(channel='call' AND status!='closed' AND transport_status IN ('connecting','live')),0) AS active_calls, "
-            "(SELECT COUNT(DISTINCT case_id) FROM events WHERE type='case.summary' "
+            "(SELECT COUNT(DISTINCT case_id) FROM events JOIN cases c ON c.id=events.case_id WHERE type='case.summary' "
             "AND json_extract(data,'$.report') IS NOT NULL) AS available_reports, "
             "COUNT(*) AS cases, COALESCE(SUM(fraud_assessment = 'confirmed' AND victim_report=0), 0) AS confirmed_scams, "
             "COALESCE(SUM(fraud_assessment = 'suspected' AND victim_report=0), 0) AS suspected_scams, "
@@ -453,13 +460,14 @@ class Store:
             "COALESCE(SUM(fraud_assessment IN ('unknown','needs_review') AND victim_report = 0 AND EXISTS (SELECT 1 FROM messages m "
             "WHERE m.case_id = cases.id AND m.role = 'scammer')), 0) AS needs_review FROM cases")
         intel = await self._one(
-            f"SELECT COALESCE(SUM({SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report=0 "
+            scope + f"SELECT COALESCE(SUM({SUPPORTED_ITEM} AND c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report=0 "
             "AND CASE WHEN i.kind='amount' THEN supports_amount(i.value, (SELECT text FROM messages m WHERE m.id=i.message_id "
             "AND m.case_id=i.case_id AND m.role='scammer')) ELSE 1 END), 0) AS identifiers_from_sender, "
             "COALESCE(SUM(i.grounded = 0 AND er.source_message_id IS NULL AND COALESCE(er.decision,'')!='rejected'), 0) AS model_only_suggestions "
             f"FROM intel_items i JOIN cases c ON c.id = i.case_id {REVIEW_JOIN}")
         replies = await self._one(
-            "WITH seq AS (SELECT m.role, m.ts, LAG(m.role) OVER w AS prev_role, LAG(m.ts) OVER w AS prev_ts, "
+            (scope.rstrip() + ", " if scope else "WITH ") +
+            "seq AS (SELECT m.role, m.ts, LAG(m.role) OVER w AS prev_role, LAG(m.ts) OVER w AS prev_ts, "
             "LAG(m.delivery) OVER w AS prev_delivery FROM messages m JOIN cases c ON c.id = m.case_id "
             "WHERE c.fraud_assessment IN ('suspected','confirmed') AND c.victim_report = 0 AND c.imported=0 WINDOW w AS (PARTITION BY m.case_id ORDER BY m.id)), "
             "gaps AS (SELECT (julianday(ts) - julianday(prev_ts)) * 86400.0 AS gap FROM seq "
@@ -468,7 +476,8 @@ class Store:
             "COALESCE(SUM(CASE WHEN gap >= 0 AND gap <= ? THEN gap ELSE 0 END), 0) AS reply_seconds, "
             "COALESCE(SUM(gap > ?), 0) AS long_gaps FROM gaps", (reply_gap_s, reply_gap_s))
         undelivered = await self._one(
-            "SELECT COUNT(*) AS n FROM messages WHERE role = 'persona' AND delivery IN ('failed', 'unknown')")
+            scope + "SELECT COUNT(*) AS n FROM messages m JOIN cases c ON c.id=m.case_id "
+            "WHERE role = 'persona' AND delivery IN ('failed', 'unknown')")
         cases["channel_counts"] = json.loads(cases["channel_counts"])
         cases["telegram_conversations"] = cases["channel_counts"].get("telegram", 0)
         return {**cases, **intel, **replies, "undelivered_replies": undelivered["n"]}
@@ -524,9 +533,10 @@ class Store:
             "FROM messages m JOIN cases c ON c.id = m.case_id ORDER BY m.id DESC LIMIT ?", (limit,))
         return rows[::-1]
 
-    async def message_times(self, role: str, since: str, limit: int) -> list[str]:
-        rows = await self._all("SELECT ts FROM messages WHERE role = ? AND ts >= ? ORDER BY id DESC LIMIT ?",
-                               (role, since, limit))
+    async def message_times(self, role: str, since: str, limit: int, *, live_only: bool = False) -> list[str]:
+        rows = await self._all(self._analytics_cases(live_only) +
+                               "SELECT m.ts FROM messages m JOIN cases c ON m.case_id=c.id "
+                               "WHERE m.role = ? AND m.ts >= ? ORDER BY m.id DESC LIMIT ?", (role, since, limit))
         return [r["ts"] for r in reversed(rows)]
 
     # ---------- messages ----------

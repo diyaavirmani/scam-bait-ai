@@ -20,11 +20,14 @@ import secrets
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from app import orchestrator
 from app.models import Event
 from app.runtime import get_runtime
+
+if TYPE_CHECKING:
+    from app.voice.gather import Session
 
 log = logging.getLogger("scambait.voice")
 
@@ -68,6 +71,7 @@ class CallEntry:
     failed: bool = False
     created_at: float = field(default_factory=time.monotonic)
     ended_at: Optional[float] = None
+    gather: Optional[Session] = None
 
 
 _calls: dict[str, CallEntry] = {}
@@ -77,6 +81,9 @@ _ended: "OrderedDict[str, str]" = OrderedDict()  # tombstones: call_sid -> case_
 
 def reset() -> None:
     """Tests only."""
+    for entry in _calls.values():
+        if entry.gather:
+            entry.gather.stop()
     _calls.clear()
     _tokens.clear()
     _ended.clear()
@@ -202,7 +209,9 @@ async def _finalize(entry: CallEntry) -> None:
     lookup = getattr(get_runtime().store, "get_case", None)
     for attempt in (1, 2):
         try:
-            if entry.failed:
+            if entry.gather and entry.gather.reason:
+                await orchestrator.end_call(entry.case_id, failed=entry.failed, reason=entry.gather.reason)
+            elif entry.failed:
                 await orchestrator.end_call(entry.case_id, failed=True)
             else:
                 await orchestrator.end_call(entry.case_id)
@@ -224,6 +233,8 @@ async def finish_call(call_sid: str, metrics: Optional[dict[str, Any]] = None) -
     if entry is None or entry.ended:
         return False
     entry.ended = True  # set before any await so concurrent callers return at once
+    if entry.gather:
+        entry.gather.stop()
     for token, (sid, _) in list(_tokens.items()):
         if call_sid == sid:
             del _tokens[token]
@@ -269,7 +280,9 @@ async def recover_interrupted_calls() -> int:
         "SELECT c.id, c.external_id, c.transport_status, "
         "(SELECT json_extract(data, '$.transport') FROM events WHERE case_id=c.id AND type='call.status' "
         "AND json_extract(data, '$.transport') IN ('ended','failed') ORDER BY id LIMIT 1) AS terminal "
-        "FROM cases c WHERE channel='call' AND synthetic=0 AND imported=0 AND external_id LIKE 'call:%' "
+        "FROM cases c WHERE channel='call' AND imported=0 AND external_id LIKE 'call:%' "
+        "AND (synthetic=0 OR EXISTS (SELECT 1 FROM events e WHERE e.case_id=c.id AND e.type='call.status' "
+        "AND json_extract(e.data, '$.practice')=1)) "
         "AND (status!='closed' OR transport_status IN ('created','connecting','live','disconnecting'))")
     recovered = 0
     for row in rows:

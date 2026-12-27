@@ -1256,7 +1256,7 @@ async def _close_quietly(ws: Any, code: int) -> None:
 async def voice_stream(websocket: WebSocket) -> None:
     settings = get_runtime().settings
     signature = websocket.headers.get("x-twilio-signature", "")
-    if (not settings.voice_enabled or settings.app_mode == "synthetic_demo" or not settings.twilio_auth_token
+    if (not settings.uses_stream or settings.app_mode == "synthetic_demo" or not settings.twilio_auth_token
             or not settings.public_base_url or not signature or websocket.url.query):
         await websocket.close(code=POLICY_VIOLATION)
         return

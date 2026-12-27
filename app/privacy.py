@@ -151,12 +151,9 @@ def install_store_hooks(store) -> None:
         return
     original_new_case, original_add_review = store.new_case, store.add_review
 
-    async def new_case(channel: str, external_id: str) -> dict:
-        case = await original_new_case(channel, external_id)
-        if case and is_synthetic_mode():
-            await store._write("UPDATE cases SET synthetic=1 WHERE id=?", (case["id"],))
-            case = {**case, "synthetic": 1}
-        return case
+    async def new_case(channel: str, external_id: str, *, synthetic: bool = False) -> dict:
+        # Set scope in the INSERT so a practice case is never visible as real evidence.
+        return await original_new_case(channel, external_id, synthetic=synthetic or is_synthetic_mode())
 
     async def add_review(case_id: str, decision: str, note: str = "", reviewer: str = "") -> dict:
         row = await original_add_review(case_id, decision, note, reviewer)

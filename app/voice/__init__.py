@@ -2,7 +2,8 @@
 
 Routes (full paths, include with app.include_router(app.voice.router)):
 - GET  /voice/incoming       plain readiness text
-- POST /voice/incoming       signed Twilio Voice webhook, answers <Connect><Stream> TwiML
+- POST /voice/incoming       signed Twilio Voice webhook, selects stream or speech input
+- POST /voice/gather         signed final speech result (turn-based calls only)
 - POST /voice/status         signed call status callback (set on the number in the Twilio console)
 - POST /voice/stream-status  signed <Stream statusCallback>
 - WS   /voice/stream         Media Streams bridge (app/voice/bridge.py)
@@ -19,9 +20,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
 from twilio.request_validator import RequestValidator
 
+from app import orchestrator
 from app.privacy import redact_text
 from app.runtime import get_runtime
-from app.voice import state
+from app.voice import gather, state
 from app.voice.bridge import ACTIVE, router as _bridge_router
 
 log = logging.getLogger("scambait.voice")
@@ -50,6 +52,8 @@ async def _validated_form(request: Request, path: str) -> dict[str, str]:
     if not signature or not RequestValidator(settings.twilio_auth_token).validate(url, form, signature):
         log.warning("voice webhook rejected: bad X-Twilio-Signature on %s", path)
         raise HTTPException(status_code=403, detail="forbidden")
+    if settings.voice_transport == "gather" and len(form) != len(form.multi_items()):
+        raise HTTPException(status_code=400, detail="duplicate voice fields")
     if settings.twilio_account_sid and form.get("AccountSid") != settings.twilio_account_sid:
         raise HTTPException(status_code=403, detail="forbidden")
     return dict(form)
@@ -80,7 +84,8 @@ _locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictio
 
 
 def _twiml(content: str) -> Response:
-    return Response(content=f"<Response>{content}</Response>", media_type="application/xml")
+    return Response(content=f"<Response>{content}</Response>", media_type="application/xml",
+                    headers={"Cache-Control": "no-store"})
 
 
 @router.post("/voice/incoming")
@@ -94,19 +99,33 @@ async def voice_incoming(request: Request) -> Response:
     if settings.twilio_phone_number and form.get("To") != settings.twilio_phone_number:
         raise HTTPException(status_code=403, detail="forbidden")
     if form.get("CallStatus") in state.TERMINAL_CALL_STATUSES:
+        async with _locks.setdefault(call_sid, asyncio.Lock()):
+            await _apply_callback(call_sid, "/voice/status", form)
         return _twiml("<Hangup/>")
     notice = {}
+    turns = settings.voice_transport == "gather"
+    if turns and not all(settings.gather_checks().values()):
+        return _twiml(gather.HANGUP)
+    digit = form.get("Digits")
+    practice = turns and digit in ("2", "4") and gather.practice_allowed(settings, form)
     if settings.consent_required:
         version = settings.consent_notice_version
         if not version:
             return _twiml("<Hangup/>")
         if "consent" not in request.query_params:
+            if turns:
+                return _twiml(gather.disclosure(settings, form))
             action = settings.public_base_url + "/voice/incoming?" + urlencode({"consent": version})
             return _twiml(
                 f'<Gather input="dtmf" numDigits="1" action={quoteattr(action)} method="POST">'
                 '<Say>This is an automated AI assistant. We use AI to check for fraud and save a transcript. '
                 'This service does not store call audio. Press one to agree or hang up.</Say></Gather><Hangup/>')
-        if request.query_params["consent"] != version or form.get("Digits") != "1":
+        accepted = digit == "1" or (turns and digit == "3") or practice
+        if request.query_params["consent"] != version or not accepted:
+            if turns and request.query_params["consent"] == version:
+                async with _locks.setdefault(call_sid, asyncio.Lock()):
+                    if not state.get_call(call_sid):
+                        state.remember_ended(call_sid)
             return _twiml("<Hangup/>")
         notice = {"consent": "granted", "consent_notice_version": version}
 
@@ -116,21 +135,65 @@ async def voice_incoming(request: Request) -> Response:
         if state.ended_case(call_sid) is not None:
             return _twiml("<Hangup/>")
         previous = await rt.store.latest_case("call", f"call:{call_sid}")
+        if turns:
+            language = "hi-IN" if digit in ("3", "4") else "en-IN"
+            if previous:
+                entry = state.get_call(call_sid)
+                if (previous["status"] != "closed" and entry and not entry.ended and entry.gather
+                        and not entry.gather.stopped and entry.gather.hops_used == 1 and not entry.gather.pending
+                        and (entry.gather.language, entry.gather.practice) == (language, practice)):
+                    return _twiml(gather.greeting(entry.gather))
+                return _twiml(gather.HANGUP)
+            case = await rt.store.new_case("call", f"call:{call_sid}", synthetic=practice)
+            entry = state.register_call(call_sid, case["id"], state.mask_number(form.get("From")))
+            entry.gather = gather.Session(practice, language)
+            entry.gather.start_expiry(entry)
+            notice.update(voice_transport="gather", practice=practice, language=language,
+                          hops_used=1, hops_remaining=gather.MAX_HOPS - 1)
+            await state.emit_status(call_sid, "ringing", extra=notice)
+            await orchestrator.start_gather(entry.case_id, practice=practice, limit=gather.MAX_TURNS)
+            await state.emit_status(call_sid, "live")
+            return _twiml(gather.greeting(entry.gather))
         if previous and (previous["status"] == "closed" or previous.get("synthetic")):
             return _twiml("<Hangup/>")
         case = previous or await rt.store.get_or_create_case("call", f"call:{call_sid}")
         entry = state.register_call(call_sid, case["id"], state.mask_number(form.get("From")))
-        if entry.ended or entry.bridge_active:
+        if entry.ended or entry.bridge_active or entry.gather:
             return _twiml("<Hangup/>")
         if not previous:
-            await state.emit_status(call_sid, "ringing", extra=notice)
+            await state.emit_status(call_sid, "ringing", extra={**notice, "voice_transport": "stream"})
         token = state.issue_token(call_sid)
         return Response(content=stream_twiml(settings.public_base_url, token, case["id"]),
                         media_type="application/xml")
 
 
+@router.post("/voice/gather")
+async def voice_gather(request: Request) -> Response:
+    form = await _validated_form(request, "/voice/gather")
+    settings = get_runtime().settings
+    if settings.voice_transport != "gather" or form.get("To") != settings.twilio_phone_number:
+        raise HTTPException(status_code=403, detail="forbidden")
+    sid = form.get("CallSid", "").strip()
+    entry = state.get_call(sid)
+    if not entry or not entry.gather or entry.ended:
+        return _twiml(gather.HANGUP)
+    if entry.gather.practice and not gather.practice_allowed(settings, form):
+        raise HTTPException(status_code=403, detail="forbidden")
+    if form.get("CallStatus") in state.TERMINAL_CALL_STATUSES:
+        async with _locks.setdefault(sid, asyncio.Lock()):
+            await _apply_callback(sid, "/voice/status", form)
+        return _twiml(gather.HANGUP)
+    if len(request.query_params.getlist("turn")) != 1:
+        return _twiml(gather.HANGUP)
+    return _twiml(await gather.turn(entry, request.query_params["turn"], form.get("SpeechResult", ""),
+                                    form.get("Confidence"), request.headers["X-Twilio-Signature"]))
+
+
 async def _status_callback(request: Request, path: str) -> Response:
     form = await _validated_form(request, path)
+    settings = get_runtime().settings
+    if settings.voice_transport == "gather" and form.get("To") and form["To"] != settings.twilio_phone_number:
+        raise HTTPException(status_code=403, detail="forbidden")
     call_sid = form.get("CallSid", "").strip()
     if call_sid:
         async with _locks.setdefault(call_sid, asyncio.Lock()):
@@ -159,6 +222,8 @@ async def _apply_callback(call_sid: str, path: str, form: dict[str, str]) -> Non
 
     ended = not entry or entry.ended
     if path == "/voice/stream-status":
+        if entry and entry.gather:
+            return
         stream_sid = form.get("StreamSid")
         status = form.get("StreamEvent")
         if ended or status not in ("stream-started", "stream-stopped", "stream-error"):
@@ -179,7 +244,9 @@ async def _apply_callback(call_sid: str, path: str, form: dict[str, str]) -> Non
     else:
         status = form.get("CallStatus", "")
         terminal = status in state.TERMINAL_CALL_STATUSES
-        if not terminal and (ended or entry.bridge_active or status not in ("ringing", "in-progress", "queued", "initiated")):
+        if terminal and entry and entry.gather:
+            entry.gather.stop()
+        if not terminal and (ended or entry.bridge_active or entry.gather or status not in ("ringing", "in-progress", "queued", "initiated")):
             return
         if status in ("failed", "busy", "no-answer"):
             state.mark_failed(call_sid)

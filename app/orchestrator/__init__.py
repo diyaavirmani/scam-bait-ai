@@ -363,11 +363,15 @@ def _start_reply(st: CaseState, mode: str, request) -> asyncio.Task:
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
                        missing: list[str]) -> tuple[Optional[PersonaTurn], Optional[str]]:
     """Returns (turn, error_kind). Never raises."""
-    # The session may record suspicion, but external prompts must never
-    # include roleplay strategy or a list of private facts to ask for.
-    if mode == "bait" and get_runtime().settings.app_mode != "synthetic_demo":
+    # Only a consented synthetic exercise may use the fictional persona on a phone.
+    practice = (_states.get(st.case_id) is st and st.gather_practice and not st.call_ended
+                and mode == "bait" and st.snap.mode == "persona"
+                and st.snap.fraud in ("suspected", "confirmed") and _persona_possible(st))
+    if mode == "bait" and get_runtime().settings.app_mode != "synthetic_demo" and not practice:
         mode, missing = "neutral", []
     try:
+        if practice:
+            return await persona_turn(st.case_id, history, key_facts, language, mode, [], practice=True), None
         return await persona_turn(st.case_id, history, key_facts, language, mode, missing), None
     except asyncio.CancelledError:
         raise
@@ -669,6 +673,13 @@ async def _end_text(st: CaseState, decision: completion.Completion) -> Reply:
     """Never enter the persona for a stop. A natural farewell may receive one brief acknowledgment."""
     reason = decision.reason
     text = "Goodbye." if reason == "goodbye" and st.channel == "api" else ""
+    if st.gather_limit and reason == "legit_close":
+        # A future authorized handoff would replace this closure at the transport boundary.
+        text = ("धन्यवाद। इस लाइन पर किसी व्यक्ति से नहीं जोड़ सकती। नमस्ते।" if st.last_language == "hi"
+                else "Thank you. I can't connect you to a person on this line. Goodbye.")
+    elif st.gather_limit and reason in ("turn_limit", "trial_turn_limit"):
+        text = ("इस कॉल की सीमा पूरी हुई। नमस्ते।" if st.last_language == "hi"
+                else "We've reached the call limit. Thank you for calling. Goodbye.")
     mid = None
     if text:
         mid = await _remember(st, "persona", text, delivery="pending")
@@ -680,10 +691,27 @@ async def _end_text(st: CaseState, decision: completion.Completion) -> Reply:
                  turn=st.scammer_count, verdict=st.verdict, scam_type=st.scam_type)
 
 
+async def start_gather(case_id: str, *, practice: bool, limit: int) -> None:
+    """Bind one newly consented call to the shared request/reply path, never the streaming batch path."""
+    rt = get_runtime()
+    st = await _state(case_id, "call")
+    if st.channel != "call" or st.closed or st.call_ended or rt.settings.voice_transport != "gather":
+        raise ValueError("inactive voice session")
+    if practice and not (rt.settings.is_live and rt.settings.voice_demo_caller
+                         and (await rt.store.get_case(case_id))["synthetic"]):
+        raise ValueError("practice requires a scoped synthetic call")
+    st.gather_limit = min(limit, rt.settings.max_turns)
+    st.gather_practice = practice
+    await _apply(st, Plan(changes=[Change("transport", "live", "call_live", "consented voice turns")]),
+                 "transport", reconcile=False)
+
+
 async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     masking, context = await _sender_contexts(case_id)
     stored, text, received = _inbound(text, masking)  # OTPs and PINs never reach the store or a model
     st = await _state(case_id, channel)
+    if st.gather_limit and (st.closed or st.call_ended or st.termination_pending):
+        return await _suppress_reply(st)
     ending = completion.termination(text)
     if ending and st.closed:
         return Reply(case_id=case_id, text="", closed=True, turn=st.scammer_count,
@@ -715,6 +743,8 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
         for f in opening_facts(text):
             memory.add_key_fact(case_id, f)
     received_data = {"role": "scammer", "text": stored, "message_id": mid, "turn": my_turn}
+    if st.gather_practice:
+        received_data["practice"] = True
     if len(stored) > len(text) or received > len(stored):
         received_data.update(analysed_chars=len(text), stored_chars=len(stored), received_chars=received)
     if not st.closed and not ending:
@@ -841,7 +871,7 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
         await _emit_detection(st, _verdict_data(fv))
         # Do not speculate on a band estimate, regex fallback or the
         # listener's reply to an earlier turn. Wait for adjudication.
-        if (fv.verdict == "scam" and (fv.p_cerebras or 0) >= ensemble.load_config()["hi"]
+        if (not st.gather_limit and fv.verdict == "scam" and (fv.p_cerebras or 0) >= ensemble.load_config()["hi"]
                 and "task" not in early and mid == st.last_scammer_mid and _persona_possible(st)
                 and not st.termination_pending and not assistance_pending(st.case_id)):
             early["task"] = _start_reply(st, "bait", start_bait)
@@ -890,6 +920,8 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
     def persona_args(mode: str) -> tuple:
         return (list(mem["history"]), list(mem["key_facts"]), language, mode, _missing(st))
 
+    if st.gather_limit and decision.complete:
+        return await _end_text(st, decision)
     if decision.complete:
         if st.snap.mode == "automated_observation":
             return await _end_text(st, decision)
@@ -922,6 +954,11 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
         if early.get("help") and not st.termination_pending and not st.closed and not _reviewer_decided(st):
             return await _guidance_turn(st, latest, "help")
         return await _suppress_reply(st)
+    if st.gather_limit:
+        if st.snap.fraud == "legitimate":
+            return await _end_text(st, completion.Completion("legit_close"))
+        if st.scammer_count >= st.gather_limit:
+            return await _end_text(st, completion.Completion("trial_turn_limit"))
     if not decision.complete and st.snap.mode == "automated_observation":
         if task:
             task.cancel()
@@ -1490,7 +1527,7 @@ async def _wait_quietly(aws: set, timeout: float) -> int:
     return len(pending)
 
 
-async def end_call(case_id: str, *, failed: bool = False) -> None:
+async def end_call(case_id: str, *, failed: bool = False, reason: str = "") -> None:
     """Seal the call, wait (bounded) for in-flight transcript lines and decisions, run the final batch, then end
     the transport and close the case (one commit), write the report and look for a campaign. Idempotent: Twilio
     stop, socket close and status callbacks may all call it; a call while the work runs waits for it. A decision
@@ -1504,11 +1541,11 @@ async def end_call(case_id: str, *, failed: bool = False) -> None:
         return  # done, or called from inside the closing work itself (a listener told "closed")
     task = st.end_task
     if task is None or task.done():
-        task = st.end_task = _spawn(_end_call(st, failed))
+        task = st.end_task = _spawn(_end_call(st, failed, reason))
     await asyncio.shield(task)
 
 
-async def _end_call(st: CaseState, failed: bool = False) -> None:
+async def _end_call(st: CaseState, failed: bool = False, reason: str = "") -> None:
     case_id = st.case_id
     state.in_end_call.set(case_id)  # this task's own context: commits and listeners below inherit it
     st.call_ended = True
@@ -1529,7 +1566,7 @@ async def _end_call(st: CaseState, failed: bool = False) -> None:
             if await _wait_quietly({st.call_batch_task}, CALL_BATCH_WAIT_S):
                 log.warning("final call batch for %s still running at close", case_id)
         changes = []
-        reason = "call_failed" if failed else "call_ended"
+        reason = reason or ("call_failed" if failed else "call_ended")
         if st.snap.transport not in ("ended", "failed"):
             changes.append(Change("transport", "failed" if failed else "ended", reason, "the call ended"))
         closing = not st.closed

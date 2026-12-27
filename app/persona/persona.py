@@ -170,7 +170,7 @@ def _parse(data: dict) -> PersonaTurn:
 
 async def persona_turn(case_id: str, history: list[dict], key_facts: list[str], language: str,
                        mode: str, missing_intel: list[str], *, auto_disengage: bool = False,
-                       interrupted: Optional[str] = None) -> PersonaTurn:
+                       interrupted: Optional[str] = None, practice: bool = False) -> PersonaTurn:
     """mode: neutral | bait | wrap_up. history: [{role, text}] in order, full chat (the prompt uses a rolling
     summary plus a recent window of it). The reply that comes back has already passed the conversation rules
     (no re-asks, no repeats, filler limit, disclosure policy) and the reply guard.
@@ -195,7 +195,7 @@ async def persona_turn(case_id: str, history: list[dict], key_facts: list[str], 
         reply = fallback_reply(latest, lang, mode, history=history)
         reply, _ = conversation.finalize_reply(state, reply, lang, mode)
         return PersonaTurn(reply=reply, reply_source="fallback")
-    synthetic = rt.settings.app_mode == "synthetic_demo"
+    synthetic = rt.settings.app_mode == "synthetic_demo" or (practice and mode == "bait")
     messages = build_messages(history, key_facts, lang, mode, missing_intel, state=state,
                               disengage_reason=reason, synthetic=synthetic)
     data, _metrics = await rt.cerebras.chat_json(

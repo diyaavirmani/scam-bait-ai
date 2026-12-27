@@ -6,7 +6,7 @@ messages come in one answer; a page loads the full record (messages, events, evi
 is opened, and says so when that fails. GET /api/v1/dashboard?before=<updated_at>&before_id=<case id> of the
 last case shown is the next page.
 
-Totals cover every case in the database, not only the page returned. The engagement figure replaces
+In live mode, totals exclude synthetic cases. The operator list includes all cases. The engagement figure replaces
 "Scammer Minutes Wasted", which was the wall-clock time from first to last message and so counted the hours a
 sender was away: sender_replies counts sender messages that answered a persona message in a suspected or confirmed case,
 and reply_minutes adds up the time from each persona message to its answer, leaving out gaps longer than
@@ -21,6 +21,7 @@ from typing import Optional
 from fastapi import APIRouter
 
 from app.models import utc_now
+from app.runtime import get_runtime
 from app.web.api import max_turns
 
 router = APIRouter()
@@ -53,12 +54,11 @@ DEFINITIONS = {
                      "time spent, not money or victims saved.",
     "undelivered_replies": "Persona replies the channel rejected or did not confirm.",
     "state_counts": "Cases per value of each session dimension (fraud assessment, conversation mode, interaction "
-                    "type), over every case. The legacy verdict is derived from the fraud assessment.",
+                    "type) in the current analytics scope. The legacy verdict is derived from the fraud assessment.",
 }
 
 
 def _store():
-    from app.runtime import get_runtime
     return get_runtime().store
 
 
@@ -74,14 +74,16 @@ async def dashboard(limit: int = DEFAULT_PAGE, before: str = "", before_id: str 
     store = _store()
     limit = max(1, min(int(limit), MAX_PAGE))
     cursor = (before, before_id) if before and before_id else None
-    totals = await store.dashboard_totals(REPLY_GAP_LIMIT_S)
+    live_only = get_runtime().settings.is_live
+    totals = await store.dashboard_totals(REPLY_GAP_LIMIT_S, live_only=live_only)
+    listed = totals.pop("listed_cases")
     totals["reply_minutes"] = round(totals.pop("reply_seconds") / 60.0, 1)
     since = (datetime.now(timezone.utc) - timedelta(minutes=CHART_MINUTES)).isoformat()
     page = await case_page(limit, cursor)
     return {
-        "generated_at": utc_now(), "totals": totals, "definitions": DEFINITIONS, "total_cases": totals["cases"],
+        "generated_at": utc_now(), "totals": totals, "definitions": DEFINITIONS, "total_cases": listed, "live_only": live_only,
         "reply_gap_limit_s": REPLY_GAP_LIMIT_S, "max_turns": max_turns(), **page,
-        "state_counts": await store.state_counts() if hasattr(store, "state_counts") else {},
+        "state_counts": await store.state_counts(live_only=live_only) if hasattr(store, "state_counts") else {},
         "feed": await store.recent_messages(FEED_LIMIT),
-        "scammer_times": await store.message_times("scammer", since, CHART_LIMIT),
+        "scammer_times": await store.message_times("scammer", since, CHART_LIMIT, live_only=live_only),
     }
