@@ -22,6 +22,8 @@ def classify(*lines):
 def test_advice_needs_corroboration_and_cannot_excuse_a_demand(opening, followup):
     assert classify(opening).verdict == "unknown"
     assert classify(opening, followup).verdict == "not_scam"
+    assert classify(opening, followup, "Can we change the subject?").verdict != "not_scam"
+    assert classify(opening + " " + followup, opening + " " + followup).verdict == "unknown"
     for demand in ("Send me your PIN", "Pay now", "Open https://example.invalid", "Install an app"):
         assert classify(opening, followup, demand).verdict != "not_scam"
 
@@ -38,3 +40,12 @@ def test_distinct_followups_but_not_loops_or_ivr():
     assert assess([follow, follow]).interaction_type != "human"
     menu = TurnObservation(text="This is an automated call. Press 1 for sales or press 2 for support.")
     assert assess([menu, follow]).interaction_type != "human"
+
+
+def test_customs_update_keeps_followup_open_without_trusting_links():
+    status = "Shipment tracking number 123 456 is awaiting customs clearance."
+    assert classify(status).verdict == "unknown"
+    assert classify(status, "Pay now to avoid arrest.").verdict == "scam"
+    options = ("Pay at https://example.invalid or choose cash on delivery. "
+               "We never ask for payment to a personal account.")
+    assert classify(status, options).verdict == "unknown"

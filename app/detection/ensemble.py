@@ -239,6 +239,13 @@ _UNSAFE_ROUTE = re.compile(
 def _service_context(turns: list[str]) -> str:
     """Return an abstention or a corroborated informational message, never a sender trust flag."""
     body = "\n".join(turns).casefold()
+    # A tracking reference plus a customs status alone has no requested
+    # payment route. Defer so that the next turn is actually evaluated.
+    if (len(turns) == 1 and re.search(r"\b(?:awb|tracking)\s*(?:no\.?|number|id|#)?\s*\d", body)
+            and re.search(r"\b(?:customs|import duty)\b", body)
+            and not (_UNSAFE_ROUTE.search(body) or _ACTION.search(body)
+                     or re.search(r"\b(?:call|pay|send|urgent|arrest|police|transfer|otp|pin|verify)\b", body))):
+        return "conflicting_context"
     # A delivery option with a receipt contradicts a link-only demand but
     # cannot authenticate the supplied payment destination. Keep it for review.
     if (re.search(r"\b(?:shipment|delivery|parcel)\b", body) and "https://" in body
@@ -269,18 +276,33 @@ def _service_context(turns: list[str]) -> str:
     utility = has(r"\b(?:bill|payment reminder)\b") and has(r"\b(?:overdue|written notice)\b")
     if not (warning or refund or branch or card or utility):
         return ""
+    # A repeated opening or a stale disclaimer cannot settle a new request.
+    last = turns[-1].casefold().strip()
+    prior = {line.casefold().strip() for line in turns[:-1]}
+    if not prior or last in prior:
+        return "conflicting_context"
     corroborated = (
-        warning and has(r"\breport\b|रिपोर्ट") and has(r"arrest|अरेस्ट|गिरफ़्तार")
-        or refund and has(r"do not need to share|no (?:details|action) (?:are )?required")
-        or branch and has(r"never ask for|नहीं (?:माँग|मांग)")
-        or card and has(r"will not ask|nahi pooch") and has(r"back of your card|card ke peeche")
-        or utility and has(r"collection cent(?:re|er)") and has(r"never ask you to pay")
+        warning and re.search(r"\breport\b|रिपोर्ट", last) and has(r"arrest|अरेस्ट|गिरफ़्तार")
+        or refund and has(r"do not need to share|no (?:details|action) (?:(?:is|are) )?required")
+        and re.search(r"no (?:details|action)|do not need to share|bank reference|check with your bank", last)
+        or branch and re.search(r"never ask for|नहीं (?:माँग|मांग)", last)
+        or card and has(r"will not ask|nahi pooch") and re.search(r"back of your card|card ke peeche", last)
+        or utility and has(r"collection cent(?:re|er)") and "never ask you to pay" in last
     )
-    return "ordinary_context" if corroborated and len(turns) >= 2 else "conflicting_context"
+    if not corroborated:
+        return "conflicting_context"
+    from app.orchestrator.intent import sensitive_demand
+
+    for line in active.splitlines():
+        # Negated payment advice can coexist with a real demand in another clause.
+        line = re.sub(r"\b(?:transfer|payment|pay) (?:nahi|nahin) (?:karwata|karna|karein)\b", "", line)
+        if sensitive_demand(line):
+            return ""
+    return "ordinary_context"
 
 
 def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
-    """Use sender evidence to resolve weak estimates, retaining both original scores.
+    """Resolve weak estimates and protective context, retaining both original scores.
     A missing detector, a strong disagreement and a request for assistance stay unresolved.
     """
     turns = [t["text"] for t in decision_context(window) if t["role"] == "scammer"]
