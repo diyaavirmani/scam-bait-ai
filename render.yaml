@@ -1,24 +1,90 @@
+# Single live service for controlled evaluation. Free instance files are ephemeral.
+# Supply private values at creation. Publish each destination only after verification.
 services:
   - type: web
-    name: scambait-synthetic-demo
+    name: scambait-ai
+    branch: main
     runtime: python
     plan: free
     numInstances: 1
     autoDeployTrigger: "off"
-    buildCommand: test -s app/web/dist/index.html && python -m pip install -r requirements.txt
-    # Only behind Render's HTTPS proxy. Same-origin checks and Secure cookies need the original scheme.
+    buildCommand: >-
+      python -m pip install -r requirements.txt &&
+      npm --prefix dashboard ci --include=dev &&
+      npm --prefix dashboard run build
     startCommand: >-
-      python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+      python scripts/check_environment.py &&
+      exec python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
       --proxy-headers --forwarded-allow-ips '*' --no-access-log
-    healthCheckPath: /health/ready
+    healthCheckPath: /health/live
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.14"
+      - key: NODE_VERSION
+        value: "22.24.0"
       - key: PYTHON_DOTENV_DISABLED
         value: "1"
       - key: APP_MODE
-        value: synthetic_demo
+        value: "live"
       - key: OFFLINE_DEMO
+        value: "0"
+      - key: DEMO_MODE
+        value: "0"
+      - key: DASHBOARD_TOKEN
+        sync: false
+      - key: API_KEY
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: CEREBRAS_API_KEY
+        sync: false
+      - key: PERSONA_MODEL
+        value: "gpt-oss-120b"
+      - key: FLAG_MODEL
+        value: "qwen-3.8-27b"
+      - key: DECISIONS_MODEL
+        value: "gpt-6-luna"
+      - key: LIVE_MODEL
+        value: "gpt-live-1"
+      - key: CEREBRAS_RPM_OSS
+        value: "5"
+      - key: CEREBRAS_RPM_QWEN
+        value: "5"
+      - key: VOICE_ENABLED
         value: "1"
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: CALL_BATCH_SECONDS
+        value: "20"
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
       - key: DB_PATH
-        value: ":memory:"
+        value: "./data/scambait.db"
+      - key: REPORT_DIR
+        value: "./data/reports"
+      - key: EXPORT_DIR
+        value: "./data/exports"
+      - key: MAX_TURNS
+        value: "20"
+      - key: GOODBYE_CLOSE_MINUTES
+        value: "60"
+      - key: IDLE_CLOSE_HOURS
+        value: "24"
+      - key: HEALTH_FRESHNESS_SECONDS
+        value: "300"
+      - key: RETENTION_DAYS
+        value: "7"
+      - key: RECORDING_ENABLED
+        value: "0"
+      - key: TRAINING_REUSE_ENABLED
+        value: "0"
+      - key: CONSENT_REQUIRED
+        value: "1"
+      - key: CONSENT_NOTICE_VERSION
+        value: "v1"

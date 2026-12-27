@@ -184,7 +184,7 @@ async def test_import_and_interactive_use_only_visitor_scoped_sender_text(offlin
 
 def test_blueprint_is_an_offline_single_worker_without_live_keys():
     repo = Path(__file__).resolve().parents[1]
-    service, = yaml.safe_load((repo / "render.yaml").read_text())["services"]
+    service, = yaml.safe_load((repo / "deploy" / "render.offline.yaml").read_text())["services"]
     assert service["plan"] == "free" and service["numInstances"] == 1 and "disk" not in service
     assert service["autoDeployTrigger"] == "off" and service["healthCheckPath"] == "/health/ready"
     assert "uvicorn app.main:app" in service["startCommand"] and "--workers 1" in service["startCommand"]
