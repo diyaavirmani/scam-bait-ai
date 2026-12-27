@@ -14,12 +14,14 @@ Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live p
 
 | What | Link |
 |---|---|
-| Telegram bot (try it) | [@SCAMBAIT_BOT](https://t.me/SCAMBAIT_BOT) |
-| Live dashboard | [scam-bait-ai-dashboard.onrender.com](https://scam-bait-ai-dashboard.onrender.com) |
+| Live website | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com/) |
+| Telegram bot (try it) | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) |
+| Voice demo | Controlled Twilio trial, verified callers only |
+| Operator dashboard | [/dashboard](https://scam-bait-ai-api.onrender.com/dashboard) (sign-in required) |
 | Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
 | Health check | [/health](https://scam-bait-ai-api.onrender.com/health) |
 | API docs (OpenAPI) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
-| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
+| Dashboard pages | [Overview](https://scam-bait-ai-api.onrender.com/overview), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
 | Live event stream (SSE) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
 | Screenshots | [Telegram](#telegram) · [Dashboard](#dashboard) |
 | Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
