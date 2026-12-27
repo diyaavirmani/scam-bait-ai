@@ -15,11 +15,13 @@ Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live p
 | What | Link |
 |---|---|
 | Live website | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com/) |
-| Telegram bot | [Published contact options](https://scam-bait-ai-api.onrender.com/#channels) (private text only) |
+| Telegram bot | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) (private text only); [published contact options](https://scam-bait-ai-api.onrender.com/#channels) |
 | Voice demo | Controlled Twilio trial, verified callers only |
 | Operator dashboard | [/dashboard](https://scam-bait-ai-api.onrender.com/dashboard) (sign-in required) |
 | Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
-| Health checks | [/health](https://scam-bait-ai-api.onrender.com/health), [/health/ready](https://scam-bait-ai-api.onrender.com/health/ready), [/health/voice](https://scam-bait-ai-api.onrender.com/health/voice) |
+| Health checks | [/health](https://scam-bait-ai-api.onrender.com/health), [/health/live](https://scam-bait-ai-api.onrender.com/health/live), [/health/ready](https://scam-bait-ai-api.onrender.com/health/ready), [/health/voice](https://scam-bait-ai-api.onrender.com/health/voice) |
+| Telegram webhook (POST) | `https://scam-bait-ai-api.onrender.com/telegram/webhook` |
+| Twilio voice webhook (POST) | `https://scam-bait-ai-api.onrender.com/voice/incoming` |
 | API docs (sign-in required) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
 | Dashboard pages (sign-in required) | [Overview](https://scam-bait-ai-api.onrender.com/dashboard), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
 | Live event stream (sign-in required) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
@@ -31,7 +33,7 @@ Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live p
 | Cerebras inference | [cerebras.ai](https://www.cerebras.ai) |
 | OpenAI platform | [platform.openai.com](https://platform.openai.com) |
 
-The backend runs on Render's free plan, so the first request after about 15 idle minutes can take up to a minute while it wakes.
+The backend runs on Render's free plan, so the first request after about 15 idle minutes can take up to a minute while it wakes. The webhook endpoints accept authenticated provider POST requests, not public GET tests. Telegram registration is matched; the Twilio trial accepts only verified callers using Gather and Say. Fictional practice is restricted to authorised testers. Live conversation and report generation must be verified by an actual consented interaction. Free-tier SQLite and generated reports are not durable across instance replacement.
 
 ## How it works
 
