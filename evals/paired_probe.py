@@ -129,9 +129,9 @@ async def compare(rows, settings, meter: Meter) -> dict:
 
 async def run_pairs(settings, max_requests, max_usd):
     rows = list(samples())
+    budget = reserve(len(rows), settings, max_requests, max_usd)
     if len(rows) != 5 or runtime._runtime is not None:
         raise LiveRefused("Run the five synthetic pairs in a separate process")
-    budget = reserve(len(rows), settings, max_requests, max_usd)
     meter = Meter(httpx.AsyncHTTPTransport(retries=0, trust_env=False), budget.by_step)
     async with quiet_provider_logs():
         result = await compare(rows, settings, meter)
