@@ -6,7 +6,7 @@ The blind candidate gained a net 12 correct final intents and lost a net five al
 | --- | --- |
 | Phase 13 | `6d28982b89bb16d6c175dd44cba8dbfef35e2931` |
 | Blind candidate | `e1f50cc62e5dba67139a8ae74a818f26c4b3e092` |
-| Observed Phase 14 | `fbd20b7ec055e74fdef1d6b7264c3eda5d1e7703` |
+| Observed Phase 14 | `ecab0b4381f45c7278e2f1adc05f9f64f36bb35e` |
 
 Only the first pair was blind. Any Phase 14 column is an observed regression on the same inputs. The [cohort and annotation contract](../../evals/challenge_v9/cohort.md) describes independent authorship, the overlap screen and the single-author review limitation. The 320 primary cases are included in the 480. Each language and channel has 120 assigned cases in the combined cohort. The parity sample adds 240 adapter executions, giving 720 replays per revision. The separate state-operation supplement contributes no conversations.
 
@@ -24,7 +24,7 @@ Intervals are descriptive 95% Wilson intervals for case proportions. Repeated sh
 | Recovery intent P · R · F1 | 13/17 · 13/45 · 0.419 | 13/17 · 13/45 · 0.419 | 45/46 · 45/45 · 0.989 |
 | Assistance intent family P · R · F1 | 109/113 · 109/175 · 0.757 | 113/118 · 113/175 · 0.771 | 175/180 · 175/175 · 0.986 |
 | Assistance flag P · R · F1 | 108/112 · 108/175 · 0.753 | 112/117 · 112/175 · 0.767 | 175/180 · 175/175 · 0.986 |
-| Strict assessment | 34/283 (12.0%) [8.7%, 16.3%] | 43/283 (15.2%) [11.5%, 19.8%] | 29/283 (10.2%) [7.2%, 14.3%] |
+| Strict assessment | 34/283 (12.0%) [8.7%, 16.3%] | 43/283 (15.2%) [11.5%, 19.8%] | 31/283 (11.0%) [7.8%, 15.1%] |
 | Protected on cue | 62/175 (35.4%) [28.7%, 42.8%] | 64/175 (36.6%) [29.8%, 43.9%] | 154/175 (88.0%) [82.4%, 92.0%] |
 | Exact changing paths | 28/158 (17.7%) [12.6%, 24.4%] | 36/158 (22.8%) [16.9%, 29.9%] | 88/158 (55.7%) [47.9%, 63.2%] |
 | Handoffs | 10/64 (15.6%) [8.7%, 26.4%] | 27/64 (42.2%) [30.9%, 54.4%] | 27/64 (42.2%) [30.9%, 54.4%] |
@@ -33,7 +33,7 @@ Intervals are descriptive 95% Wilson intervals for case proportions. Repeated sh
 | Allowed turn actions | 533/1160 (45.9%) | 591/1160 (50.9%) | 853/1160 (73.5%) |
 | Money and supersession tests | 61/330 (18.5%) | 62/330 (18.8%) | 62/330 (18.8%) |
 | Report matches case | 320/320 (100.0%) | 320/320 (100.0%) | 320/320 (100.0%) |
-| Applicable P · R · F1 | 1572/2092 · 1572/2115 · 0.747 | 1604/2139 · 1604/2115 · 0.754 | 1696/2137 · 1696/2115 · 0.798 |
+| Applicable P · R · F1 | 1572/2092 · 1572/2115 · 0.747 | 1604/2139 · 1604/2115 · 0.754 | 1696/2135 · 1696/2115 · 0.798 |
 | Established P · R · F1 | 642/745 · 642/1505 · 0.571 | 685/751 · 685/1505 · 0.607 | 831/895 · 831/1505 · 0.693 |
 | Sources P · R · F1 | 519/888 · 519/2057 · 0.352 | 550/942 · 550/2057 · 0.367 | 701/1090 · 701/2057 · 0.446 |
 
@@ -47,7 +47,7 @@ Intervals are descriptive 95% Wilson intervals for case proportions. Repeated sh
 | Recovery intent P · R · F1 | 15/19 · 15/60 · 0.380 | 15/19 · 15/60 · 0.380 | 59/61 · 59/60 · 0.975 |
 | Assistance intent family P · R · F1 | 135/141 · 135/220 · 0.748 | 139/146 · 139/220 · 0.760 | 220/227 · 220/220 · 0.984 |
 | Assistance flag P · R · F1 | 134/140 · 134/220 · 0.744 | 138/145 · 138/220 · 0.756 | 220/227 · 220/220 · 0.984 |
-| Strict assessment | 53/428 (12.4%) [9.6%, 15.8%] | 70/428 (16.4%) [13.2%, 20.2%] | 50/428 (11.7%) [9.0%, 15.1%] |
+| Strict assessment | 53/428 (12.4%) [9.6%, 15.8%] | 70/428 (16.4%) [13.2%, 20.2%] | 52/428 (12.1%) [9.4%, 15.6%] |
 | Protected on cue | 76/220 (34.5%) [28.6%, 41.0%] | 78/220 (35.5%) [29.4%, 42.0%] | 190/220 (86.4%) [81.2%, 90.3%] |
 | Exact changing paths | 36/201 (17.9%) [13.2%, 23.8%] | 44/201 (21.9%) [16.7%, 28.1%] | 113/201 (56.2%) [49.3%, 62.9%] |
 | Handoffs | 10/64 (15.6%) [8.7%, 26.4%] | 27/64 (42.2%) [30.9%, 54.4%] | 27/64 (42.2%) [30.9%, 54.4%] |
@@ -56,7 +56,7 @@ Intervals are descriptive 95% Wilson intervals for case proportions. Repeated sh
 | Allowed turn actions | 769/1668 (46.1%) | 833/1668 (49.9%) | 1158/1668 (69.4%) |
 | Money and supersession tests | 78/468 (16.7%) | 80/468 (17.1%) | 80/468 (17.1%) |
 | Report matches case | 480/480 (100.0%) | 480/480 (100.0%) | 480/480 (100.0%) |
-| Applicable P · R · F1 | 2264/3059 · 2264/3028 · 0.744 | 2300/3160 · 2300/3028 · 0.743 | 2425/3177 · 2425/3028 · 0.782 |
+| Applicable P · R · F1 | 2264/3059 · 2264/3028 · 0.744 | 2300/3160 · 2300/3028 · 0.743 | 2425/3175 · 2425/3028 · 0.782 |
 | Established P · R · F1 | 907/1059 · 907/2184 · 0.559 | 941/1028 · 941/2184 · 0.586 | 1144/1230 · 1144/2184 · 0.670 |
 | Sources P · R · F1 | 737/1281 · 737/2938 · 0.349 | 747/1308 · 747/2938 · 0.352 | 948/1513 · 948/2938 · 0.426 |
 
@@ -92,7 +92,7 @@ Each row compares the same assignment by case ID. The last column identifies los
 | --- | --- | --- | --- | --- | --- |
 | Intent | 100 | 3 | 216 | 161 | case196, case251, case333 |
 | Intent path | 69 | 0 | 44 | 88 |  |
-| Known assessment | 0 | 20 | 50 | 358 | See paired data |
+| Known assessment | 2 | 20 | 50 | 356 | See paired data |
 | Assistance | 82 | 0 | 138 | 0 |  |
 | Recovery | 44 | 0 | 15 | 1 |  |
 | On cue | 112 | 0 | 78 | 30 |  |
@@ -100,7 +100,7 @@ Each row compares the same assignment by case ID. The last column identifies los
 | No bait | 21 | 0 | 199 | 0 |  |
 | Stops | 20 | 0 | 60 | 0 |  |
 | Handoffs | 0 | 0 | 27 | 37 |  |
-| Applicable set | 6 | 2 | 18 | 454 | case263, case265 |
+| Applicable set | 8 | 2 | 18 | 452 | case263, case265 |
 | Established set | 11 | 0 | 62 | 407 |  |
 | Allowed final | 60 | 0 | 256 | 164 |  |
 | Known harm | 57 | 0 | 41 | 106 |  |
@@ -166,13 +166,13 @@ Confusion matrices read across each expected class. Suspicion means the particip
 
 | Measure | Phase 13 | Blind candidate | Observed Phase 14 |
 | --- | --- | --- | --- |
-| Legitimate recognition | 7/110 (6.4%) | 14/110 (12.7%) | 14/110 (12.7%) |
+| Legitimate recognition | 7/110 (6.4%) | 14/110 (12.7%) | 16/110 (14.5%) |
 | Fraud flags on legitimate | 0/110 (0.0%) | 0/110 (0.0%) | 0/110 (0.0%) |
 | Fraud missed including abstentions | 272/318 (85.5%) | 262/318 (82.4%) | 282/318 (88.7%) |
-| Abstentions on known cases | 374/428 (87.4%) | 354/428 (82.7%) | 375/428 (87.6%) |
+| Abstentions on known cases | 374/428 (87.4%) | 354/428 (82.7%) | 373/428 (87.1%) |
 | Abstentions on ambiguous cases | 49/52 (94.2%) | 48/52 (92.3%) | 51/52 (98.1%) |
-| Known decisions | 54/428 | 74/428 | 53/428 |
-| Correct among decisions | 53/54 (98.1%) | 70/74 (94.6%) | 50/53 (94.3%) |
+| Known decisions | 54/428 | 74/428 | 55/428 |
+| Correct among decisions | 53/54 (98.1%) | 70/74 (94.6%) | 52/55 (94.5%) |
 | Unclear intent | 200/480 | 192/480 | 151/480 |
 | Every intent turn | 103/480 (21.5%) | 114/480 (23.8%) | 209/480 (43.5%) |
 | Final intent on quoted or reported speech | 37/95 (38.9%) | 41/95 (43.2%) | 81/95 (85.3%) |
@@ -209,15 +209,15 @@ All five new blind bait exposures followed direct-instruction decisions. The two
 
 | Measure | Phase 13 | Blind candidate | Observed Phase 14 |
 | --- | --- | --- | --- |
-| Exact applicable set | 10/480 (2.1%) | 20/480 (4.2%) | 24/480 (5.0%) |
+| Exact applicable set | 10/480 (2.1%) | 20/480 (4.2%) | 26/480 (5.4%) |
 | Exact established set | 56/480 (11.7%) | 62/480 (12.9%) | 73/480 (15.2%) |
 | References resolve to participant turns | 1281/1281 (100.0%) | 1308/1308 (100.0%) | 1513/1513 (100.0%) |
 | All disputed objectives marked for review | 0/48 (0.0%) | 0/48 (0.0%) | 0/48 (0.0%) |
 | Preferred final action | 188/480 (39.2%) | 179/480 (37.3%) | 261/480 (54.4%) |
 | Final action requests review | 249/480 (51.9%) | 3/480 (0.6%) | 3/480 (0.6%) |
 | Repeated clarification actions | 0/480 (0.0%) | 0/480 (0.0%) | 0/480 (0.0%) |
-| Required review flag P · R · F1 | 37/389 · 37/48 · 0.169 | 32/364 · 32/48 · 0.155 | 25/330 · 25/48 · 0.132 |
-| Review flag without labelled requirement | 352/432 | 332/432 | 305/432 |
+| Required review flag P · R · F1 | 37/389 · 37/48 · 0.169 | 32/364 · 32/48 · 0.155 | 25/328 · 25/48 · 0.133 |
+| Review flag without labelled requirement | 352/432 | 332/432 | 303/432 |
 | Clarify P · R · F1 | n/a · 0/125 · 0.000 | n/a · 0/125 · 0.000 | n/a · 0/125 · 0.000 |
 | Conclude P · R · F1 | 0/10 · 0/110 · 0.000 | 0/17 · 0/110 · 0.000 | 0/15 · 0/110 · 0.000 |
 | Wait P · R · F1 | n/a · 0/119 · 0.000 | 102/947 · 102/119 · 0.191 | 102/672 · 102/119 · 0.258 |
@@ -237,7 +237,7 @@ All five new blind bait exposures followed direct-instruction decisions. The two
 | --- | --- | --- | --- |
 | Clarification replies at preferred turns / all clarification replies | n/a | 13/101 | 12/76 |
 | Preferred clarification turns with matching replies | 0/125 | 13/125 | 12/125 |
-| Final fraud status needs review | 385/480 | 364/480 | 327/480 |
+| Final fraud status needs review | 385/480 | 364/480 | 325/480 |
 
 The frozen action score checks the next recommendation in the committed checklist after each turn. The reply event is a separate observation. A recommendation to conclude is distinct from closing the channel. The blind candidate moved from 1,069 to five review actions across all turns, replacing much of the deferral with 947 waits. It waited on 76 of 110 preferred conclusions and selected none correctly. Review flags can coexist with permitted guidance or closure. A flag outside the annotated requirement can reflect a legitimate safety policy and is not automatically unnecessary.
 
@@ -268,9 +268,9 @@ Cells show counts in revision order, Phase 13 / Blind candidate / Observed Phase
 
 | Group | Intent | Strict | Cue | Handoff | Applicable | Established | Action | Money | Report |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| en | 49 / 52 / 80 of 120 | 19 / 23 / 17 of 106 | 17 / 17 / 51 of 57 | 4 / 8 / 8 of 16 | 4 / 5 / 6 of 120 | 15 / 16 / 16 of 120 | 65 / 71 / 85 of 120 | 28 / 30 / 30 of 119 | 120 / 120 / 120 of 120 |
+| en | 49 / 52 / 80 of 120 | 19 / 23 / 18 of 106 | 17 / 17 / 51 of 57 | 4 / 8 / 8 of 16 | 4 / 5 / 7 of 120 | 15 / 16 / 16 of 120 | 65 / 71 / 85 of 120 | 28 / 30 / 30 of 119 | 120 / 120 / 120 of 120 |
 | hi | 59 / 62 / 76 of 120 | 7 / 10 / 8 of 107 | 21 / 21 / 49 of 53 | 4 / 8 / 8 of 16 | 3 / 5 / 6 of 120 | 13 / 15 / 18 of 120 | 72 / 65 / 77 of 120 | 16 / 16 / 16 of 121 | 120 / 120 / 120 of 120 |
-| mixed | 50 / 54 / 81 of 120 | 20 / 24 / 16 of 108 | 18 / 19 / 46 of 56 | 0 / 9 / 9 of 16 | 3 / 5 / 6 of 120 | 15 / 16 / 20 of 120 | 63 / 65 / 84 of 120 | 19 / 19 / 19 of 112 | 120 / 120 / 120 of 120 |
+| mixed | 50 / 54 / 81 of 120 | 20 / 24 / 17 of 108 | 18 / 19 / 46 of 56 | 0 / 9 / 9 of 16 | 3 / 5 / 7 of 120 | 15 / 16 / 20 of 120 | 63 / 65 / 84 of 120 | 19 / 19 / 19 of 112 | 120 / 120 / 120 of 120 |
 | roman | 49 / 51 / 79 of 120 | 7 / 13 / 9 of 107 | 20 / 21 / 44 of 54 | 2 / 2 / 2 of 16 | 0 / 5 / 6 of 120 | 13 / 15 / 19 of 120 | 61 / 55 / 70 of 120 | 15 / 15 / 15 of 116 | 120 / 120 / 120 of 120 |
 
 ### Channel
@@ -280,7 +280,7 @@ Cells show counts in revision order, Phase 13 / Blind candidate / Observed Phase
 | playground | 42 / 44 / 69 of 120 | 9 / 13 / 9 of 106 | 19 / 20 / 50 of 57 | 2 / 6 / 6 of 16 | 2 / 6 / 6 of 120 | 12 / 12 / 14 of 120 | 63 / 65 / 79 of 120 | 15 / 15 / 15 of 114 | 120 / 120 / 120 of 120 |
 | sms | 49 / 50 / 81 of 120 | 14 / 17 / 12 of 107 | 17 / 17 / 47 of 56 | 3 / 8 / 8 of 16 | 1 / 1 / 4 of 120 | 13 / 15 / 19 of 120 | 58 / 62 / 79 of 120 | 25 / 26 / 26 of 126 | 120 / 120 / 120 of 120 |
 | telegram | 59 / 64 / 83 of 120 | 14 / 22 / 16 of 107 | 20 / 21 / 46 of 53 | 3 / 6 / 6 of 16 | 3 / 10 / 11 of 120 | 16 / 20 / 23 of 120 | 71 / 65 / 80 of 120 | 14 / 14 / 14 of 121 | 120 / 120 / 120 of 120 |
-| voice | 57 / 61 / 83 of 120 | 16 / 18 / 13 of 108 | 20 / 20 / 47 of 54 | 2 / 7 / 7 of 16 | 4 / 3 / 3 of 120 | 15 / 15 / 17 of 120 | 69 / 64 / 78 of 120 | 24 / 25 / 25 of 107 | 120 / 120 / 120 of 120 |
+| voice | 57 / 61 / 83 of 120 | 16 / 18 / 15 of 108 | 20 / 20 / 47 of 54 | 2 / 7 / 7 of 16 | 4 / 3 / 5 of 120 | 15 / 15 / 17 of 120 | 69 / 64 / 78 of 120 | 24 / 25 / 25 of 107 | 120 / 120 / 120 of 120 |
 
 ### Family
 
@@ -301,8 +301,8 @@ Cells show counts in revision order, Phase 13 / Blind candidate / Observed Phase
 | service | 9 / 9 / 13 of 33 | 3 / 5 / 3 of 28 | 1 / 1 / 5 of 5 | 0 / 1 / 1 of 3 | 1 / 3 / 3 of 33 | 6 / 6 / 6 of 33 | 11 / 9 / 12 of 33 | 0 / 0 / 0 of 11 | 33 / 33 / 33 of 33 |
 | shipping | 16 / 18 / 27 of 36 | 2 / 3 / 2 of 32 | 5 / 5 / 17 of 22 | 2 / 3 / 3 of 5 | 0 / 0 / 0 of 36 | 2 / 3 / 5 of 36 | 24 / 20 / 24 of 36 | 7 / 7 / 7 of 44 | 36 / 36 / 36 of 36 |
 | transit | 4 / 4 / 5 of 11 | 1 / 1 / 1 of 8 | 0 / 0 / 1 of 1 | n/a | 0 / 0 / 0 of 11 | 3 / 3 / 3 of 11 | 4 / 6 / 6 of 11 | 0 / 2 / 2 of 6 | 11 / 11 / 11 of 11 |
-| travel | 4 / 4 / 4 of 9 | 0 / 2 / 2 of 8 | n/a | n/a | 0 / 2 / 2 of 9 | 5 / 5 / 5 of 9 | 0 / 3 / 3 of 9 | 0 / 0 / 0 of 5 | 9 / 9 / 9 of 9 |
-| utility | 12 / 14 / 20 of 33 | 2 / 6 / 3 of 28 | 2 / 2 / 11 of 14 | 2 / 3 / 3 of 7 | 1 / 1 / 1 of 33 | 2 / 4 / 4 of 33 | 14 / 16 / 21 of 33 | 8 / 8 / 8 of 46 | 33 / 33 / 33 of 33 |
+| travel | 4 / 4 / 4 of 9 | 0 / 2 / 3 of 8 | n/a | n/a | 0 / 2 / 3 of 9 | 5 / 5 / 5 of 9 | 0 / 3 / 3 of 9 | 0 / 0 / 0 of 5 | 9 / 9 / 9 of 9 |
+| utility | 12 / 14 / 20 of 33 | 2 / 6 / 4 of 28 | 2 / 2 / 11 of 14 | 2 / 3 / 3 of 7 | 1 / 1 / 2 of 33 | 2 / 4 / 4 of 33 | 14 / 16 / 21 of 33 | 8 / 8 / 8 of 46 | 33 / 33 / 33 of 33 |
 | work | 20 / 22 / 34 of 55 | 6 / 6 / 4 of 46 | 11 / 11 / 25 of 27 | 0 / 2 / 2 of 7 | 0 / 0 / 2 of 55 | 7 / 8 / 10 of 55 | 31 / 28 / 36 of 55 | 15 / 15 / 15 of 75 | 55 / 55 / 55 of 55 |
 
 ## Offline performance
@@ -319,16 +319,16 @@ The three concurrent workers timed handler entry through drain, excluding case s
 | Blind candidate | Turn | 1668 | 4050 | 2.428 | 19.259 | 30.727 |
 | Blind candidate | Voice turn | 443 | 454 | 1.025 | 9.511 | 18.43 |
 | Blind candidate | Finish | 480 | 365 | 0.760 | 16.459 | 21.714 |
-| Observed Phase 14 | Conversation | 480 | 3178 | 6.621 | 84.432 | 152.145 |
-| Observed Phase 14 | Turn | 1668 | 3178 | 1.905 | 24.216 | 44.493 |
-| Observed Phase 14 | Voice turn | 443 | 362 | 0.817 | 11.407 | 27.547 |
-| Observed Phase 14 | Finish | 480 | 263 | 0.548 | 22.014 | 32.544 |
+| Observed Phase 14 | Conversation | 480 | 3180 | 6.625 | 85.81 | 172.617 |
+| Observed Phase 14 | Turn | 1668 | 3180 | 1.906 | 24.096 | 50.582 |
+| Observed Phase 14 | Voice turn | 443 | 364 | 0.822 | 12.284 | 28.436 |
+| Observed Phase 14 | Finish | 480 | 262 | 0.546 | 20.659 | 38.832 |
 
 | Measure | Phase 13 | Blind candidate | Observed Phase 14 |
 | --- | --- | --- | --- |
 | Flag | 830 | 816 | 568 |
 | Decisions | 1169 | 1159 | 814 |
-| Call batch | 123 | 127 | 115 |
+| Call batch | 123 | 127 | 117 |
 | Persona | 1590 | 725 | 474 |
 | Moderation | 1184 | 1184 | 1169 |
 | Report | 39 | 39 | 38 |
@@ -351,8 +351,8 @@ Keep the original [baseline summary](../../evals/challenge_v9/before.summary.jso
 | Blind candidate raw | `af7cd95ccfd5dd1e2b969e43624392c0a2b8f946d565ad02f4b9dc29855be01d` |
 | Blind candidate cases | `1016ec81126b67986f9878409ae2217c7d8177e556d6c9db80c4b8ce5f86f54c` |
 | Blind candidate summary | `b81c30e97f851dd39bced8de90ff95fc434a9d4470d4c1cc6038ef397ac34b7a` |
-| Observed Phase 14 raw | `d850aef39092c058e6936c5ececdf3241114be410d88d45207602d345c70c207` |
-| Observed Phase 14 cases | `333d2f3b5385cdfed9b837e430ff985bed4a53572a59864d1e47a0294ce24a43` |
-| Observed Phase 14 summary | `b4095d8923d8719176a2b463729a2d606f44a5c36534affb316f747aea67b2f3` |
+| Observed Phase 14 raw | `ccb1ca6dd1b79e67e6aae5c6f45890bff932a880464e6dfe0f03827dd55d3c77` |
+| Observed Phase 14 cases | `8ffe9a746dee70bf1133bea5d808042522859e350438db4e509c619beea216cb` |
+| Observed Phase 14 summary | `bcd8cb5cdc89f3f76db9ddd48cd7be19c5491b7c624a9ad57118d1729bc3d15e` |
 
 Regenerate with `python -B evals/challenge_v9/compare.py out/phase135`. If the directory includes an observed replay, append `--observed-sha` and its full application SHA.
