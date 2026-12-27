@@ -32,14 +32,20 @@ _DO = rf"(?:{_IMPERATIVE}|karna|karni?|करना|करनी)"
 _PHONE = r"(?:phone|fon|call|फ़?ोन|कॉल)"
 _TALK = r"(?:baat(?:cheet)?|chat|discussion|conversation|बात(?:चीत)?|चैट|चर्चा)"
 _WRITING = r"(?:messages?|texts?|msg|reply|sandesh|मैसेज|संदेश|जवाब)"
+_OUTREACH = r"(?:contact|sampark|samparq|संपर्क|सम्पर्क)"
+_METHOD = rf"(?:{_PHONE}|{_TALK}|{_WRITING}|{_OUTREACH})"
 _KEEP = r"(?:rakh(?:na|o|iye)|रख(?:ना|ो|िए|ें))"
 _NO_CONTACT = re.compile(
     rf"(?:{_WHEN} ){{0,3}}(?:{_RECIPIENT} )?(?:{_WHEN} ){{0,3}}(?:"
-    rf"(?:{_PHONE}|{_TALK}|{_WRITING}|contact|संपर्क|continue) {_NEVER} (?:{_DO}|chahiye|चाहिए)"
+    rf"(?:{_METHOD}|continue) {_NEVER} (?:{_DO}|chahiye|चाहिए)"
+    rf"|{_NEVER} {_METHOD} {_DO}"
     rf"|{_PHONE} {_NEVER} (?:laga(?:na|o|iye)|लगाना|लगाएं|लगाइए)"
-    rf"|(?:contact|संपर्क) {_NEVER} {_KEEP}"
+    rf"|{_OUTREACH} {_NEVER} {_KEEP}"
     rf"|{_WRITING} {_NEVER} (?:bhej(?:na|o|iye|ein)|भेज(?:ना|ो|ें|िए))"
     rf"|{_NEVER} (?:likh(?:na|o|iye)|लिख(?:ना|ो|ें|िए)))"
+    # "Bulaana" can also mean an invitation. Require both the recipient and a repeat marker.
+    rf"|{_RECIPIENT} (?:phir|fir|d[ou]bara|फिर|दोबारा|दुबारा) (?:mat|na|मत|न) "
+    r"(?:bula+(?:na|o|iye)|बुला(?:ना|ओ|इए))"
 )
 # Keep declarations in first person or the inclusive "let's". Past actions,
 # third-party accounts and unrelated objects (e.g. a bank account) do not match.
@@ -59,13 +65,19 @@ _PROCESS_STOP = re.compile(
     rf"(?:(?:yeh?|is|meri|hamari|yahin?|यहीं|aage ki|यह|इस|मेरी|हमारी) )?{_OBJECT}(?: ko| को)? "
     rf"(?:(?:ab(?:hi)?|yahi?n?|bhi|aage|अब|अभी|यहीं|भी|आगे) ){{0,2}}"
     rf"(?:{_END}|(?:mat|na|मत|न) (?:{_IMPERATIVE}|karna|badhao|le jaana|करना|बढ़ाओ))"
-    rf"|(?:yahin?|यहीं) {_END}"
-    r"|(?:yahin?|ab) rukh? jao"
+    rf"|(?:{_RECIPIENT} )?{_METHOD} {_END}"
+    rf"|(?:yahin?|yahaan?|यहीं|यही|यहाँ|यहां)(?: par| pe| पर)? {_END}"
     r"|(?:(?:kuch|meri baat) )?process mat (?:karna|karo)|meri baat pe (?:aur )?kaam mat (?:karna|karo)"
     r"|(?:mujhe )?(?:koi )?(?:aur )?(?:kuch|messages?|texts?|sandesh|msg|reply|calls?) "
     rf"(?:mat bhejna|nahi?n? (?:karna|chahiye)|bhejna band {_IMPERATIVE})"
     r"|(?:meri |मेरी )?(?:arzi|shikayat|ijazat|sahmati|अर्जी|शिकायत|अनुमति|सहमति) "
     r"(?:[wv]a+pas (?:lo|le lo|leta hun|leti hun)|वापस (?:ले लें|ले लीजिए|लो))"
+)
+# Require clipped commands to stand alone or end the sentence. An initial
+# interjection can interrupt an explanation without ending the conversation.
+_INTERRUPT = re.compile(
+    rf"(?:stop|end|close|finish|rehne do|(?:stop|end|bas|बस) {_IMPERATIVE}"
+    r"|(?:(?:yahin?|यहीं) )?(?:rukh?|रुक) (?:jao|jaiye|जाओ|जाइए|जाएं))"
 )
 _STOP = re.compile(
     rf"(?:stop(?: (?:replying|messaging|contacting|calling|texting|responding|talking|writing)(?: (?:to )?{_ADDRESS})?)?"
@@ -83,10 +95,9 @@ _STOP = re.compile(
     rf"(?: (?:for|to) (?:further )?{_CONTACT})?"
     rf"|i (?:do not|don'?t|no longer) (?:want|wish) to (?:continue|talk|chat|speak)(?: (?:the|this) {_CONVERSATION})?"
     r"|(?:aaj ki |yeh? )?(?:conversation |baat(?:cheet)? |chat |call )?(?:khata?m|band) (?:karo|kar do|kijiye|kariye)"
-    r"|bas (?:karo|kijiye|kar do)|(?:call|phone|fon) (?:kaa?t|rakh)(?: do|o| dijiye)"
-    r"|rehne do"
+    r"|(?:call|phone|fon) (?:kaa?t|rakh)(?: do|o| dijiye)"
     r"|(?:बात(?:चीत)? |मैसेज |चैट |कॉल |फोन )?(?:यहीं )?(?:बंद|खत्म|समाप्त) (?:करो|कर दें|कीजिए|कर दीजिए)"
-    r"|(?:कॉल|फोन) (?:काट|रख) (?:दो|दीजिए)|बस करो"
+    r"|(?:कॉल|फोन) (?:काट|रख) (?:दो|दीजिए)"
     r"|(?:i am|i'm|im) (?:hanging up|ending (?:this|the) (?:call|chat|conversation)|leaving (?:this|the) chat)"
     r"|(?:i|we) (?:won't|will not) (?:be continuing|continue)(?: (?:this|the) (?:call|chat|conversation))?)"
     r"(?: again| back| any ?more| further| here)?"
@@ -104,8 +115,8 @@ _PREFIX = re.compile(r"^(?:(?:actually|just|never mind|rehne do|meri taraf se|�
                      r"ok(?:ay)?|all ?right|oh|kindly|please|pls|thanks?|thank you|can you|could you|"
                      r"let'?s|chalo|chaliye|achha|(?:ab(?:hi)?|aaj)(?: ke liye)?|aage(?! ki )|dobara|phir|"
                      r"aur|aap|फिर|दोबारा|yaar|theek hai|ji|अच्छा|जी|आप|चलिए|(?:अभी|आज) के लिए|"
-                     r"बस(?= (?!करो|इतना))|अब|अभी|कृपया|bas(?= (?!itna|kar|kijiye))) +)+")
-_SUFFIX = re.compile(r"(?: (?:please|now|thanks?|thank you|busy now|for now|take care|sir|ji|जी|ab|धन्यवाद|dhanyavaad))+$")
+                     r"बस(?= (?!कर|कीजिए|इतना))|अब|अभी|कृपया|kripya|bas(?= (?!itna|kar|kijiye))) +)+")
+_SUFFIX = re.compile(r"(?: (?:please|now|thanks?|thank you|busy now|for now|take care|sir|ji|जी|ab(?:hi)?|अब|अभी|धन्यवाद|dhanyavaad))+$")
 _RESOLVED = re.compile(r"(?:(?:ok|thanks?|thank you|great)[ ,]+)*(?:that (?:helped|answers my question|solved it)"
                        r"|(?:problem|issue) resolved|all clear|understood|samajh gaya|ho gaya)")
 _FINAL_DETAILS = re.compile(r"\b(?:no (?:other|more|further) (?:details|information)(?: (?:are )?needed)?"
@@ -166,10 +177,11 @@ def _sentence_ending(last: str) -> str:
         phrase = " ".join(part.replace(",", " ").split())
         stripped = _PREFIX.sub("", phrase)
         for core in dict.fromkeys((stripped, _SUFFIX.sub("", stripped))):
-            if any(rule.fullmatch(core) for rule in (_STOP, _PROCESS_STOP, _NO_CONTACT, _DECLARED_END)):
-                # A bare interjection can interrupt an explanation or payment.
-                if core in {"stop", "end", "close", "finish", "rehne do"} and not final:
+            if _INTERRUPT.fullmatch(core):
+                if not final and not _FAREWELL.fullmatch(clauses[-1].strip()):
                     continue
+                return "sender_stop"
+            if any(rule.fullmatch(core) for rule in (_STOP, _PROCESS_STOP, _NO_CONTACT, _DECLARED_END)):
                 return "sender_stop"
             # A clear sign-off may introduce an explanation for leaving.
             # Ambiguous phrases like "I'm done" must end the sentence.
