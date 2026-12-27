@@ -101,6 +101,7 @@ def _observation(row: dict, sources: dict) -> dict:
 def _evidence(row: dict, history: list[dict]) -> dict:
     from app.evidence import confirmable
     return {"item_id": next(iter(row["intel_ids"]), None), "revision": row["revision"],
+            "transcription_only": row.get("transcription_only", False),
             "confirmable": confirmable(row), "decision": (row["review"] or {}).get("decision"),
             "reviews": [{"decision": r["decision"], "at": r["created_at"]}
                         for r in history if (r["kind"], r["norm"]) == (row["kind"], row["norm"])],

@@ -113,11 +113,14 @@ def keep_supported(report: dict, intel: list[dict]) -> int:
     return len(items) - len(kept)
 
 
-async def _emit(case: dict, data: dict) -> None:
+async def _emit(case: dict, data: dict) -> bool:
+    bus = get_runtime().bus
     try:
-        await get_runtime().bus.emit(Event(case_id=case["id"], channel=case["channel"], type="case.summary", data=data))
-    except Exception:  # an event failure must never lose the report
+        event = await bus.emit(Event(case_id=case["id"], channel=case["channel"], type="case.summary", data=data))
+        return getattr(bus, "store", None) is None or event.id is not None
+    except Exception:
         log.exception("case.summary emit failed")
+        return False
 
 
 async def write_case_report(case_id: str) -> dict:
@@ -383,6 +386,8 @@ async def _generate(rt, case, messages, intel, current, records, facts, refresh)
     if report.get("summary"):
         await rt.store.update_case(case_id, summary=report["summary"])
     case = await rt.store.get_case(case_id)
-    await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True, "report": report,
-                       "report_status": "available"})
-    return report
+    published = await _emit(case, {"summary": case["summary"], "status": case["status"], "final": True,
+                                   "report": report, "report_status": "available"})
+    # A lost success event leaves the attempt interrupted. Startup recovery can
+    # reconcile it without presenting an uncommitted revision as a download.
+    return report if published else {}

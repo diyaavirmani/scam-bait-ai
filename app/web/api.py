@@ -284,7 +284,8 @@ async def _review_item(case_id: str, body: EvidenceReviewIn) -> dict:
     if body.source_message_id is not None and body.source_message_id != reference:
         raise HTTPException(422, "The selected source does not support this decision.")
     signature = body.decision, actor, note
-    if last and (last["decision"], last["reviewer"], last["note"]) == signature and last["corrected_value"] == replacement:
+    if (last and (last["decision"], last["reviewer"], last["note"]) == signature
+            and last["corrected_value"] == replacement and last["source_message_id"] == reference):
         return {"review": last, "item_reviews": history}
     if body.expected_revision is not None and body.expected_revision != record["revision"]:
         raise HTTPException(409, "This observation changed. Reload the review before saving.")

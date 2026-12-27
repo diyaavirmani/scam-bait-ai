@@ -60,6 +60,20 @@ def _is_url(tok: str) -> bool:
     return tld in _TLDS and not host.replace(".", "").isdigit()
 
 
+def _address_kinds(tok: str) -> tuple[str, ...]:
+    """Literal addresses shared between extraction and transcript corrections."""
+    if not 3 <= len(tok) <= 500:
+        return ()
+    if "@" in tok:
+        if _EMAIL_RE.match(tok) and "." in tok.split("@", 1)[1]:
+            return ("email",)
+        if _UPI_RE.match(tok):
+            return ("upi",)
+    elif _is_url(tok):
+        return ("url", "apk") if _is_apk_url(tok) else ("url",)
+    return ()
+
+
 def _is_apk_url(tok: str) -> bool:
     path = tok.split("?", 1)[0].split("#", 1)[0]
     return path.lower().endswith(".apk")
@@ -107,18 +121,13 @@ def extract(text: str) -> list[IntelCandidate]:
         tok = _clean_token(raw)
         if len(tok) < 3 or len(tok) > 500:
             continue
-        if "@" in tok:
-            if _EMAIL_RE.match(tok) and "." in tok.split("@", 1)[1]:
-                add("email", tok)
-            elif _UPI_RE.match(tok):
-                add("upi", tok)
-            elif tok.startswith("@") and re.match(r"^@[A-Za-z0-9_.]{3,32}$", tok):
-                add("social_handle", tok)
+        if kinds := _address_kinds(tok):
+            for kind in kinds:
+                add(kind, tok)
             continue
-        if _is_url(tok):
-            add("url", tok)
-            if _is_apk_url(tok):
-                add("apk", tok)
+        if "@" in tok:
+            if tok.startswith("@") and re.match(r"^@[A-Za-z0-9_.]{3,32}$", tok):
+                add("social_handle", tok)
             continue
         if _APK_FILE_RE.match(tok):
             add("apk", tok)
@@ -187,7 +196,10 @@ def _with_spoken(text: str, found: list[IntelCandidate]) -> list[IntelCandidate]
     except Exception:  # the written values must survive a fault in the spoken reader
         log.exception("spoken reading failed")
         return found
-    retracted = {(c.kind, c.value) for c in spoken if c.status == "rejected"}
+    # Retain independently written addresses as reviewable transcript history.
+    # Corrections to a digit sequence still keep just the corrected reading.
+    retracted = {(c.kind, c.value) for c in spoken if c.status == "rejected"
+                 and not (c.form == "literal" and c.kind in ("upi", "email", "url"))}
     kept = [c for c in found if (c.kind, c.value) not in retracted]
     extra = [IntelCandidate(kind=c.kind, value=c.value, source="spoken") for c in spoken
              if c.status in ("normalised", "corrected", "unverified")]

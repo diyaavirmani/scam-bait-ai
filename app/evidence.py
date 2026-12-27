@@ -324,7 +324,7 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
     evidence_reviews. Deterministic: the same rows give the same records in the same order."""
     from app.extraction.spoken import analyse_transcript
     cid = case.get("id")
-    ordered = _senders(messages)
+    ordered = _senders(m for m in messages if m.get("case_id", cid) == cid)
     senders = {m.get("id"): m for m in ordered}
     spoken = analyse_transcript(ordered)
     spoken_by_key = {record_key(c.kind, c.value): c for c in spoken}
@@ -425,18 +425,36 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
                           for h in c.history]
         if c.status == "rejected":
             rec["category"], rec["superseded_by"] = "rejected", c.superseded_by
-            rec["reason"] = f"the sender corrected this to {c.superseded_by}"
+            rec["reason"] = c.reason or f"the sender corrected this to {c.superseded_by}"
+            # A reviewer may attest to the literal transcription of two explicitly
+            # written alternatives in one message. Neither confirmation nor clearing
+            # that review can undo the sender's withdrawal.
+            replacement = spoken_by_key.get(record_key(c.kind, c.superseded_by)) if c.superseded_by else None
+            rec["transcription_only"] = bool(
+                c.kind in ("upi", "email", "url") and c.form == "literal" and replacement
+                and replacement.form == "literal" and rec["message_id"] in {s.message_id for s in replacement.sources}
+                and rec["sources"] and rec["sources"][0]["span"] and rec["method"] == "literal")
         elif c.doubted and rec["category"] in ("observed", "normalised", "supported_by_transcript"):
             rec["category"], rec["reason"] = "unverified", c.reason
+        elif (c.sources and c.status == "observed" and c.method == "literal" and rec["sources"]
+              and c.sources[0].message_id not in (None, rec["message_id"])):
+            source = c.sources[0]
+            rec["reasserted"] = True
+            rec["message_id"] = source.message_id
+            rec["sources"] = _source_refs(cid, senders, [source.message_id],
+                                           {source.message_id: (source.start, source.end)}, c.method)
 
     if any(rec["kind"] == "amount" for rec in records.values()):
-        from app.extraction.money import amount_corrections
-        for index, previous, current in amount_corrections([m["text"] for m in ordered]):
+        from app.extraction.money import amount_revisions
+        for index, previous, current in amount_revisions([m["text"] for m in ordered]):
             old = records.get(record_key("amount", previous))
-            new = records.get(record_key("amount", current))
-            if not old or not new or not old["sources"] or not new["sources"]:
+            if not old or not old["sources"]:
                 continue
-            old.update(category="rejected", superseded_by=current, reason=f"the sender corrected this to {current}")
+            old.update(category="rejected", superseded_by=current or "",
+                       reason=f"the sender corrected this to {current}" if current else "the sender withdrew this amount")
+            new = records.get(record_key("amount", current)) if current else None
+            if not new or not new["sources"]:
+                continue
             new.update(category="corrected", reason="explicit amount correction", superseded_by="")
             if new["role"] == "unspecified":
                 new["role"] = old["role"]
@@ -457,8 +475,9 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
             continue
         rec["review"] = {k: r.get(k) for k in ("decision", "reviewer", "note", "created_at")}
         if r["decision"] == "confirmed" and rec["category"] != "rejected":
-            if not confirmable(rec):
-                continue  # a reviewer may check spoken digits, but cannot manufacture a source
+            if not confirmable(rec) or r.get("source_message_id") not in (None, rec["message_id"]):
+                rec["review"] = None  # the earlier decision remains in item_reviews
+                continue
             rec["category"] = "human_reviewed"
         elif r["decision"] == "corrected":
             rec.update(category="rejected", reason="replaced by reviewer", superseded_by=r["corrected_value"])
@@ -489,8 +508,10 @@ def build_records(case: dict, messages: list[dict], intel: list[dict], item_revi
 
 def confirmable(record: dict) -> bool:
     """Only a real source can be confirmed. Spoken readings may need a person to verify completeness."""
-    if not record["sources"] or record["basis"] == "rejected":
+    if not record["sources"]:
         return False
+    if record["basis"] == "rejected":
+        return record.get("transcription_only", False)
     return record["basis"] in SUPPORTED or bool({"spoken", "transcript"} & set(record["reported_by"]))
 
 
@@ -502,7 +523,7 @@ def annotate_intel(intel: list[dict], records: list[dict]) -> list[dict]:
         rec = by_key[record_key(row["kind"], row["value"])]
         verified = rec["category"] == "human_reviewed" and confirmable(rec)
         result.append({**row, "category": rec["category"], "review": rec["review"],
-                       "message_id": rec["message_id"] if verified else row.get("message_id"),
+                       "message_id": rec["message_id"] if verified or rec.get("reasserted") else row.get("message_id"),
                        "grounded": int(verified or (bool(row.get("grounded", 1)) and rec["category"] in SUPPORTED))})
     return result
 
@@ -546,13 +567,21 @@ async def network_exclusions(store, rows: list[dict]) -> list[dict]:
     for m in await store._all(f"SELECT id, case_id, role, text FROM messages WHERE role = 'scammer' "
                               f"AND case_id IN ({marks}) ORDER BY id", tuple(ids)):
         by_case.setdefault(m["case_id"], []).append(m)
+    current = {}
     for cid, msgs in by_case.items():
         for c in analyse_transcript(msgs):
             if c.status == "rejected" or (c.status == "unverified" and c.doubted):
                 dropped.add((cid, *record_key(c.kind, c.value)))
+            elif c.status == "observed" and c.method == "literal" and c.sources:
+                current[(cid, *record_key(c.kind, c.value))] = c.sources[0].message_id
     decided: dict[tuple[str, str, str], str] = {}
     for r in await store._all(f"SELECT case_id, kind, norm, decision FROM evidence_reviews "
                               f"WHERE case_id IN ({marks}) ORDER BY id", tuple(ids)):
         decided[(r["case_id"], r["kind"], r["norm"])] = r["decision"]
     dropped |= {k for k, d in decided.items() if d in ("rejected", "corrected")}
-    return [r for r in rows if r["case_id"] not in victims and (r["case_id"], r["kind"], r["norm"]) not in dropped]
+    result = []
+    for row in rows:
+        key = row["case_id"], row["kind"], row["norm"]
+        if row["case_id"] not in victims and key not in dropped:
+            result.append({**row, "message_id": current.get(key, row["message_id"])})
+    return result

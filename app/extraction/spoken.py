@@ -69,6 +69,19 @@ _CUE_RE = re.compile(_STRONG_CUE + r"|\b(?:sorry(?!\s+(?:for|to|about|sir|madam|
                      r"|actually|maaf|correct\s+(?:one|number|id)|sahi\s+(?:wala|number|hai))\b|माफ़|माफ|सॉरी|मतलब",
                      re.IGNORECASE)
 _STRONG_CUE_RE = re.compile(_STRONG_CUE, re.IGNORECASE)
+# Explicitly withdrawing an address differs from doubting its spelling. The
+# cue must identify what is being withdrawn. Never interpret a quoted command.
+_WITHDRAW = re.compile(
+    r"\b(?:ignore|disregard|retract|withdraw|discard|forget|do not use|don't use|stop using) "
+    r"(?:(?:the|my|that|this|previous|last|old|earlier|first) ){1,3}"
+    r"(?P<kind>upi(?: id)?|handle|payment id|link|url|phone(?: number)?|number|email|address)\b"
+    r"|\b(?:that|this|previous|old) (?P<subject>upi(?: id)?|handle|link|number|email) "
+    r"(?:is|was) (?:withdrawn|invalid|cancelled|incorrect|wrong)\b"
+    r"|\b(?P<roman>upi|handle|link|number|email)(?: id)? (?:ko )?(?:ignore (?:karo|kar do)|use mat kar\w*|hata do)\b"
+    r"|(?P<hindi>यूपीआई|लिंक|नंबर|ईमेल)(?: आईडी)? (?:को )?(?:हटा दो|इस्तेमाल मत कर|मत इस्तेमाल|भूल जाओ)", re.I)
+_KIND = {"upi id": "upi", "handle": "upi", "payment id": "upi", "यूपीआई": "upi",
+         "phone number": "phone", "number": "phone", "नंबर": "phone", "लिंक": "url", "link": "url",
+         "ईमेल": "email"}
 _CUE_REACH = 60  # a restatement counts as a correction when a cue is this close before it
 
 # spoken punctuation
@@ -672,17 +685,34 @@ def _parse(text: str) -> tuple:
             k = r[1]
             continue
         k += 1
-    for c in _chain_items(text, toks):
-        found.append(c)
+    # Written addresses can be consumed by a preceding spoken "at". Keep
+    # their literal offsets, including full URL query strings and uncommon TLDs.
+    from app.extraction import _clean_token, _address_kinds
+    written = set()
+    if "://" in text or "@" in text:
+        for tok in re.finditer(r"\S+", text):
+            value = _clean_token(tok[0])
+            for kind in _address_kinds(value):
+                start = tok.start() + tok[0].index(value)
+                written.add(start)
+                found.append(_Item("cand", start, start + len(value), kind=kind, value=value,
+                                   status="observed", method="literal"))
+    found.extend(c for c in _chain_items(text, toks) if c.start not in written)
     for m in _STRONG_CUE_RE.finditer(text):
         found.append(_Item("cue", m.start(), m.end()))
+    if _WITHDRAW.search(text):
+        from app.guidance import _QUOTED
+        own = _QUOTED.sub(lambda match: " " * len(match[0]), text)
+        for match in _WITHDRAW.finditer(own):
+            field = next(g for g in match.groups() if g).casefold()
+            found.append(_Item("withdraw", match.start(), match.end(), kind=_KIND.get(field, field)))
     from app.extraction import _norm
     from app.models import IntelCandidate
     for it in found:  # the stored form, exactly as validate() writes it
         if it.type == "cand":
             v = _norm(IntelCandidate(kind=it.kind, value=it.value, source="spoken"))
             it.value = v or ""
-    order = {"cue": 0, "position": 1, "substitute": 1, "cand": 2}
+    order = {"withdraw": 0, "cue": 0, "position": 1, "substitute": 1, "cand": 2}
     return tuple(sorted((i for i in found if i.type != "cand" or i.value),
                         key=lambda i: (i.start, order[i.type])))
 
@@ -785,9 +815,27 @@ def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW
     for idx, m in enumerate(senders):
         mid, text = m.get("id"), texts[idx]
         for it in _parse(text):
+            if it.type == "withdraw":
+                relevant = []
+                for candidate in reversed(occs):
+                    if idx - candidate.idx > window:
+                        break
+                    if candidate.kind == it.kind or it.kind == "address" and candidate.kind in ("upi", "email"):
+                        relevant.append(candidate)
+                        if len(relevant) == 2:
+                            break
+                # Several destinations in the same turn make a pronoun ambiguous.
+                if relevant:
+                    old = relevant[0]
+                    if len(relevant) == 1 or relevant[1].idx != old.idx:
+                        old.status, old.reason = "rejected", "the sender withdrew this identifier"
+                        if it.kind == "url" and latest.get("apk") and latest["apk"].value == old.value:
+                            latest["apk"].status, latest["apk"].reason = old.status, old.reason
+                continue
             if it.type == "cue":
                 o = newest_any(idx)
-                if o is not None and o.status in CONFIRMED and (o.idx < idx or last_end[id(o)] <= it.start):
+                if (o is not None and o.status in CONFIRMED and (o.idx < idx or last_end[id(o)] <= it.start)
+                        and not (o.kind in ("url", "apk") and o.form == "literal")):
                     o.doubt = idx
                 continue
             if it.type in ("position", "substitute"):
@@ -824,7 +872,7 @@ def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW
             group = _group(it.kind)
             prev = recent(group, idx)
             occ = _Occ(it, mid, idx, text)
-            if prev is not None and prev.value == it.value and prev.kind == it.kind:
+            if prev is not None and prev.value == it.value and prev.kind == it.kind and prev.status != "rejected":
                 prev.sources.append(Source(mid, it.start, it.end))
                 if it.status in CONFIRMED and prev.status == "unverified" and not prev.history:
                     prev.status, prev.reason = it.status, ""
@@ -833,7 +881,15 @@ def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW
                 continue
             if prev is not None and prev.kind == it.kind and prev.status != "rejected":
                 g = gap(prev, idx, it.start)
-                if _CUE_RE.search(g[-_CUE_REACH:]):
+                # A link often leads to content the sender wants to correct.
+                # A bare "mistake" or "sorry" need not retract the destination.
+                if prev.kind in ("url", "apk") and prev.form == "literal":
+                    correction = re.search(r"\b(?:wrong (?:url|link)|(?:correct|replacement|new) (?:url|link)|"
+                                           r"(?:link|url) (?:was |is )?(?:incorrect|wrong)|instead use)\b",
+                                           g[-_CUE_REACH:], re.I)
+                else:
+                    correction = _CUE_RE.search(g[-_CUE_REACH:])
+                if correction:
                     prev.status, prev.superseded_by, prev.doubt = "rejected", it.value, None
                     occ.history = prev.history + [Change(prev.value, it.value, mid, "restated",
                                                          _excerpt(text, it.start, it.end, 20))]
@@ -842,8 +898,7 @@ def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW
                     occ.method = "correction"
             occs.append(occ)
             last_end[id(occ)] = it.end
-            if it.kind != "apk":
-                latest[group] = occ
+            latest[group] = occ
     for o in occs:
         if o.doubt is not None and o.status in CONFIRMED:
             o.status, o.reason = "unverified", "the sender said this was wrong, but the correction could not be read"
@@ -856,7 +911,11 @@ def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW
             merged[key] = SpokenCandidate(o.kind, o.value, o.status, o.method, list(o.sources), o.excerpt, o.form,
                                           list(o.history), o.reason, o.superseded_by, o.doubted)
             continue
-        c.sources += [s for s in o.sources if s not in c.sources]
+        if c.status == "rejected" and o.status in CONFIRMED:
+            # Keep a later independent source separate from a retracted occurrence.
+            c.sources = list(o.sources)
+        else:
+            c.sources += [s for s in o.sources if s not in c.sources]
         c.history += [h for h in o.history if h not in c.history]
         c.status, c.method, c.reason, c.superseded_by = o.status, o.method, o.reason, o.superseded_by
         c.doubted = o.doubted

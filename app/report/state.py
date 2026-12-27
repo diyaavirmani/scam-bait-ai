@@ -43,7 +43,7 @@ async def revision(store, case: dict, messages: list[dict], intel: list[dict], *
     if events is None:
         events = await material_events(store, cid)
     data = {
-        "schema": 11,
+        "schema": 12,  # revised withdrawal and financial projections
         "participant": project(case, messages, events),
         "leads": await related(store, case) if leads is None else leads,
         "network": network,

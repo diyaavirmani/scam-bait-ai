@@ -95,7 +95,8 @@ def amounts(text: str) -> Iterator[tuple[str, tuple[int, int]]]:
         before = text[max(0, start - 64):start].rstrip()
         after = text[end:end + 64].lstrip()
         if (_RANGE_LEFT.search(before) or _RANGE_RIGHT.match(after)
-                or after.startswith("%") or _COUNT.match(after)
+                or after.startswith("%") or (_COUNT.match(after) and not (
+                    match["prefix"] and re.match(r"day (?:pass|ticket|rate)\b", after, re.I)))
                 or (not match["suffix"] and _SPLIT_NUMBER.match(after))
                 or (not match["prefix"] and (before[-1:].isdigit() or _COMPOUND_LEFT.search(before)))
                 or (match["scale"] and not match["suffix"] and _COMPOUND_RIGHT.match(after))):
@@ -114,15 +115,23 @@ def amount_span(value: str, text: str) -> tuple[int, int] | None:
 
 _AMENDMENT = re.compile(
     r"\b(?:correction|typo|i meant|actually,? it was|(?:correct|revised) (?:amount|fee|price)(?: is)?|"
-    r"(?:amount|fee|price) should (?:read|be)|sahi (?:amount|rakam)|nayi dar)\b|सही रकम|सुधार|नई दर", re.I)
+    r"(?:amount|fee|price) should (?:read|be)|actually,? (?:the )?(?:amount|fee|price|cost) (?:is|was)|"
+    r"(?:change|replace|amend|revise) (?:the |that )?(?:amount|fee|price|charge) to|"
+    r"sahi (?:amount|rakam|fees?)|nayi dar|(?:wo|woh|yeh?) (?:old|purani?) (?:chat|message|rate|demand) (?:tha|thi))\b"
+    r"|सही रकम|सुधार|नई दर|(?:शुल्क|रकम) बदल|फिर (?:बोला|कहा) [^,।]{1,18} नहीं,", re.I)
 _RETRACT = re.compile(
     r"\b(?:(?:wrote|typed|likh\w*|bol\w*).{0,40}by mistake|was a typo|"
     r"(?:fee|price|amount|rate|figure) was (?:wrong|incorrect)|"
     r"galti se.{0,40}(?:likh|bol)\w*|pehl[ai] cancel|purani dar)\b"
-    r"|गलती से.{0,30}लिख|टाइप की गलती|पुरानी दर", re.I)
+    r"|\b(?:ignore|disregard|retract|withdraw|discard) (?:the |that |my )?(?:previous |old |earlier )?"
+    r"(?:amount|figure|price|fee|quote|demand)\b|\b(?:amount|fee|price|charge) (?:is |was )?(?:withdrawn|incorrect)\b"
+    r"|\b(?:misread (?:the |my )?(?:invoice|bill|statement|receipt|figure)|"
+    r"(?:read|copied) (?:the |my )?(?:invoice|bill|statement|receipt) (?:upside down|wrong|incorrectly))\b"
+    r"|गलती से.{0,30}लिख|टाइप की गलती|पुरानी दर|(?:रकम|शुल्क) (?:हटा दो|गलत|रद्द)", re.I)
 _REPLACE = re.compile(
     r"\b(?:actually (?:the )?(?:price|fee|cost)|(?:bola|bataya) tha,?\s+actually|"
-    r"i meant|correction)\b|^(?:is|was) (?:incorrect|wrong)\b|सही रकम", re.I)
+    r"i meant|correction|(?:bola|bataya|kaha)(?: tha)?,? (?:sorry|maaf)|(?:bataya|bola) tha,? ab)\b"
+    r"|^(?:is|was) (?:incorrect|wrong)\b|सही रकम", re.I)
 
 
 def retracted_amount(text: str) -> bool:
@@ -130,8 +139,8 @@ def retracted_amount(text: str) -> bool:
     return bool(_RETRACT.search(_QUOTED.sub(" ", text)))
 
 
-def amount_corrections(texts: list[str]) -> list[tuple[int, str, str]]:
-    """Explicit sender corrections, by sender turn index. Never guess which of several fees changed."""
+def amount_revisions(texts: list[str]) -> list[tuple[int, str, str | None]]:
+    """Explicit sender revisions. No replacement is needed to withdraw an unambiguous amount."""
     changes = []
     active: set[str] = set()
     retracted = None
@@ -141,10 +150,18 @@ def amount_corrections(texts: list[str]) -> list[tuple[int, str, str]]:
         found = list(amounts(text))
         old = new = None
         if not found:
-            retracted = next(iter(active)) if len(active) == 1 and _RETRACT.search(text) else None
+            if len(active) == 1 and _RETRACT.search(text):
+                retracted = active.pop()
+                changes.append((i, retracted, None))
+            else:
+                retracted = None
             continue
-        if len(found) == 1 and len(active) == 1 and (
-                retracted in active or _AMENDMENT.search(text[:found[0][1][0]])):
+        prefix = text[:found[0][1][0]]
+        revising = _RETRACT.search(prefix) and re.search(
+            r"\b(?:use|new|instead|now|should be|correct|it is|it was)\b", prefix, re.I)
+        if len(found) == 1 and retracted and not active:
+            old, new = retracted, found[0][0]
+        elif len(found) == 1 and len(active) == 1 and (revising or _AMENDMENT.search(prefix)):
             old, new = next(iter(active)), found[0][0]
         elif len(found) == 2:
             (a, (first, end)), (b, (start, _)) = found
@@ -152,13 +169,23 @@ def amount_corrections(texts: list[str]) -> list[tuple[int, str, str]]:
             # "They asked for X but I actually paid Y" is two different claims.
             revised_payment = (re.search(r"\bi (?:paid|sent|transferred|gave)\b", text[:first], re.I)
                                and re.search(r"\bi actually (?:paid|sent|transferred)\b", between))
-            if between in ("instead of", "not", "rather than"):
+            if re.search(r"\bnot\s*$", text[:first], re.I) and between in ("", "but", "it was", "it is"):
+                old, new = a, b
+            elif between in ("instead of", "not", "rather than"):
                 old, new = b, a
             elif between in ("nahi", "nahin", "नहीं") or _REPLACE.search(between) or revised_payment:
                 old, new = a, b
         active.update(value for value, _ in found)
-        retracted = found[0][0] if len(found) == 1 and _RETRACT.search(text) else None
-        if old and new and old != new and old.split()[0] == new.split()[0]:
+        retracted = found[0][0] if len(found) == 1 and not revising and _RETRACT.search(text) else None
+        if retracted:
+            active.discard(retracted)
+            changes.append((i, retracted, None))
+        elif old and new and old != new and old.split()[0] == new.split()[0]:
             active.discard(old)
             changes.append((i, old, new))
     return changes
+
+
+def amount_corrections(texts: list[str]) -> list[tuple[int, str, str]]:
+    """Only explicit replacement pairs for consumers that need two values."""
+    return [(i, old, new) for i, old, new in amount_revisions(texts) if new]

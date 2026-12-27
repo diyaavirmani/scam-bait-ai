@@ -33,7 +33,7 @@ class RefreshQueue:
         if not self.ready or not event.case_id:
             return
         if event.type not in ("message.received", "transcript.committed", "case.state",
-                              "network.invalidated", "interaction.classified"):
+                              "network.invalidated", "interaction.classified", "evidence.reviewed", "case.reviewed"):
             return
         if event.type == "case.state" and event.data.get("dimension") == "transport":
             return

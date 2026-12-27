@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
 from app.extraction import extract
-from app.extraction.money import amount_corrections, amounts
+from app.extraction.money import amount_revisions, amounts
 from app.persona import guard
 from app.persona.language import detect_language, is_informative
 from app.persona.memory import FACT_LABELS
@@ -467,7 +467,7 @@ def should_disengage(state: Optional[ConversationState], config: DisengageConfig
 def _retracted_amounts(history: Sequence[dict]) -> list[str]:
     sender = [m["text"] for m in history if m.get("role") == "scammer"]
     old = set()
-    for _, before, after in amount_corrections(sender):
+    for _, before, after in amount_revisions(sender):
         old.add(before)
         old.discard(after)
     return sorted(old)
