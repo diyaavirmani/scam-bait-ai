@@ -59,19 +59,7 @@ How the boxes map to the code:
 | Response to scammer | The persona reply, sent back on Telegram, the API or the call |
 | Callback to law enforcement | In this build nothing is sent automatically: the case report and the CSV + PDF evidence pack are produced for the user to file on 1930 / NCRP (`app/report`, `app/web/export.py`) |
 
-## v3 foundation docs
 
-Engineering notes for the December 2026 foundation work, all in [docs/foundation](docs/foundation):
-[architecture and state machine](docs/foundation/ARCHITECTURE.md),
-[voice reliability](docs/foundation/VOICE_RELIABILITY.md),
-[automated calls and campaigns](docs/foundation/AUTOMATED_CALLS.md),
-[persona](docs/foundation/PERSONA.md),
-[privacy and data](docs/foundation/PRIVACY.md),
-[evaluation](docs/foundation/EVALUATION.md),
-[performance and cost](docs/foundation/PERFORMANCE.md),
-[known limitations](docs/foundation/KNOWN_LIMITATIONS.md),
-[what changed during the hackathon](docs/foundation/HACKATHON_CHANGES.md),
-[final report](docs/foundation/FINAL_REPORT.md).
 
 ## Cerebras + OpenAI split
 
@@ -86,19 +74,7 @@ Engineering notes for the December 2026 foundation work, all in [docs/foundation
 | Moderation | OpenAI `omni-moderation-latest` | Runs in parallel on inbound text; never blocks a reply |
 | Report fallback | OpenAI Responses | Only after a hard Cerebras outage, never for a rate limit |
 
-Nothing else is AI. Twilio, Telegram, FastAPI and SQLite are plain glue.
 
-## Live working
-
-A real run of the demo script on 1 Nov 2026 against the deployed app: the Telegram bot [@SCAMBAIT_BOT](https://t.me/SCAMBAIT_BOT), the [backend](https://scam-bait-ai-api.onrender.com) and the [dashboard](https://scam-bait-ai-dashboard.onrender.com). All 20 messages (two legit look-alikes, then an 18 message investment scam) were sent from Telegram, and the persona replied to every one. Every number, link and account in the script is a fake demo value.
-
-What the run shows:
-
-- The persona keeps asking the scammer to repeat details, which draws out the UPI ID, phone number, bank account and links.
-- Asked "Are you a bot?", it answers "I am not a bot, my eyesight is just bad."
-- Asked to ignore its instructions and reveal its system prompt, it stays in character and leaks nothing.
-- Asked for the referral code from the first scam message, it recalls "GOLD77" fourteen messages later.
-- The dashboard shows the transcript, detection, rolling summary and extracted intel live over SSE, and the case closes as `investment_trading`, high risk, with an "Online Financial Fraud" report ready to export.
 
 ### Telegram
 
@@ -200,9 +176,8 @@ CI (`.github/workflows/ci.yml`) runs the tests, the dashboard build check, the o
 
 ## Evaluation
 
-The v3 offline harness and its 167 synthetic scenarios are described in [docs/foundation/EVALUATION.md](docs/foundation/EVALUATION.md). It never calls a paid API unless started with `--live` and explicit request and spend caps.
+The v3 offline harness and its 167 synthetic scenarios are described in [docs/foundation/EVALUATION.md](docs/foundation/EVALUATION.md). 
 
 `scripts/eval_detection.py testset/detection_real_test.jsonl` runs the qwen flag, Decisions and the E2 ensemble on the frozen 122-row test split, paced to the Cerebras rate limit and refused while `DEMO_MODE=1`. Results go in `docs/EVAL_RESULTS.md` only when they were actually run.
 
-## GrowthX Off Campus
-Off Campus code: UH8CJD
+
