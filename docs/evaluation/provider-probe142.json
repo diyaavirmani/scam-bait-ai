@@ -1,0 +1,120 @@
+{
+  "mode": "live",
+  "complete": true,
+  "stopped": "",
+  "errors": {},
+  "reserved_requests": {
+    "cerebras.flag": 1,
+    "openai.decisions": 1,
+    "cerebras.persona": 1
+  },
+  "reserved_usd": 0.49,
+  "actual_requests": 3,
+  "verified_shapes": {
+    "flag": 1,
+    "decisions": 1,
+    "persona": 1
+  },
+  "local_suppressions": {},
+  "independent": {
+    "cerebras": 0.95,
+    "openai": 0.99
+  },
+  "operations": {
+    "cerebras.flag": {
+      "model": "qwen-3.8-27b",
+      "http_requests": 1,
+      "http_status": {
+        "200": 1
+      },
+      "valid": 1,
+      "invalid": 0,
+      "errors": {},
+      "refusal_responses": 0,
+      "http_timeouts": 0,
+      "operation_ms": {
+        "median": 569.02,
+        "p95": 569.02
+      },
+      "reported_tokens": {
+        "input_tokens": {
+          "sum": 492,
+          "responses": 1
+        },
+        "output_tokens": {
+          "sum": 47,
+          "responses": 1
+        },
+        "cached_tokens": {
+          "sum": 0,
+          "responses": 1
+        }
+      },
+      "estimated_usd": 0.00055711
+    },
+    "openai.decisions": {
+      "model": "gpt-6-luna",
+      "http_requests": 1,
+      "http_status": {
+        "200": 1
+      },
+      "valid": 1,
+      "invalid": 0,
+      "errors": {},
+      "refusal_responses": 0,
+      "http_timeouts": 0,
+      "operation_ms": {
+        "median": 2763.16,
+        "p95": 2763.16
+      },
+      "reported_tokens": {
+        "input_tokens": {
+          "sum": 1095,
+          "responses": 1
+        },
+        "output_tokens": {
+          "sum": 0,
+          "responses": 1
+        },
+        "cached_tokens": {
+          "sum": 0,
+          "responses": 1
+        }
+      },
+      "estimated_usd": 0.00015056
+    },
+    "cerebras.persona": {
+      "model": "gpt-oss-120b",
+      "http_requests": 1,
+      "http_status": {
+        "200": 1
+      },
+      "valid": 1,
+      "invalid": 0,
+      "errors": {},
+      "refusal_responses": 0,
+      "http_timeouts": 0,
+      "operation_ms": {
+        "median": 421.26,
+        "p95": 421.26
+      },
+      "reported_tokens": {
+        "input_tokens": {
+          "sum": 883,
+          "responses": 1
+        },
+        "output_tokens": {
+          "sum": 121,
+          "responses": 1
+        },
+        "cached_tokens": {
+          "sum": 0,
+          "responses": 1
+        }
+      },
+      "estimated_usd": 0.0003998
+    }
+  },
+  "external_delivery": false,
+  "billed_usd": null
+}

@@ -47,7 +47,7 @@ The exact network endpoint is **`GET /api/networks`**. Treat all operator respon
 ## Channel callbacks
 
 * `POST /telegram/webhook` requires `X-Telegram-Bot-Api-Secret-Token`. The adapter handles private text.
-* `POST /sms/incoming` and `POST /sms/status` require signed Twilio form data.
+* The legacy SMS adapter is disabled in the live Render profile and has no public action.
 * `POST /voice/incoming`, `POST /voice/status` and `POST /voice/stream-status` verify Twilio signatures. The `/voice/stream` WebSocket also requires a single-use stream token. `GET /voice/incoming` only serves readiness text.
 
 Synthetic mode disables those channels. See [operations](operations.md) for the health routes and what their checks establish.

@@ -18,7 +18,7 @@ Suspicious calls and messages often arrive in fragments. ScamBait AI follows the
 
 **Project description**
 
-A job offer asks for a registration fee. A second message threatens account closure and uses the same link. A third person quotes the offer and asks how to recover a payment. ScamBait AI treats these as separate conversations. It reassesses intent as each participant adds context and keeps a checklist of what the evidence supports. A reviewer can follow a link back to the message, reject an extraction and inspect the resulting report revision. The same investigation logic handles incoming calls, SMS and Telegram text. The offline demonstration uses fictional inputs and deterministic responses.
+A job offer asks for a registration fee. A second message threatens account closure and uses the same link. A third person quotes the offer and asks how to recover a payment. ScamBait AI treats these as separate conversations. It reassesses intent as each participant adds context and keeps a checklist of what the evidence supports. A reviewer can follow a link back to the message, reject an extraction and inspect the resulting report revision. The same investigation logic handles incoming calls and Telegram text. The offline demonstration uses fictional inputs and deterministic responses.
 
 **Detailed description**
 

@@ -4,7 +4,7 @@
 
 ## Public website
 
-Open the [local homepage](http://127.0.0.1:8000/). Show the example job offer. The caller is asking about a fee. The amount establishes a request, with no proof of payment or identity. Explain that the phone, SMS and Telegram actions hand off to the device only after publication. The offline configuration keeps all three unavailable. An example call on this page never becomes a live transcript.
+Open the [local homepage](http://127.0.0.1:8000/). Show the example job offer. The suspected caller asks for a registration fee and the AI persona asks for the company and the purpose of the payment. The amount establishes a request, with no proof of payment or identity. Explain that the phone and Telegram actions hand off to the device only after publication. The offline configuration keeps both unavailable. An example call on this page never becomes a live transcript.
 
 ## Operator walkthrough
 

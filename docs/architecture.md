@@ -4,7 +4,7 @@
 
 One FastAPI worker serves the public information site and the operator dashboard. [Runtime](../app/runtime.py) owns the SQLite connection, event bus and optional model clients. Case locks, active calls, pending reports and stream subscribers live in that process. Restarting loses those in-memory objects. A file-backed database can recover committed records.
 
-The public site does not open the case store or an event stream in the browser. It receives only explicitly published service destinations in server-rendered attributes. The telephone and SMS links hand control to a device application. The Telegram link opens the configured bot. A phone click cannot prove that a call started or identify a caller. Only authenticated operators can see real transcripts. Browser requests never select a call by a guessed number.
+The public site does not open the case store or an event stream in the browser. It receives only explicitly published service destinations in server-rendered attributes. The phone link opens the device's telephone handler. The Telegram link opens the configured bot. A phone click cannot prove that a call started or identify a caller. Only authenticated operators can see real transcripts. Browser requests never select a call by a guessed number.
 
 ## From a message to a decision
 
