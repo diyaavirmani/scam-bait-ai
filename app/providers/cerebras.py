@@ -23,7 +23,9 @@ import openai
 from app.models import CallMetrics, Event
 from app.providers.health import observe
 from app.providers import PRIORITY_BACKGROUND, ProviderError
+from app.providers.catalog import available_models, require_models
 from app.providers.limiter import RateLimiter
+from app.providers.structured import parse_object, usage_counts
 
 log = logging.getLogger(__name__)
 
@@ -79,23 +81,6 @@ def _retry_after_s(err: openai.APIStatusError) -> float:
     return max(0.0, seconds) if math.isfinite(seconds) else DEFAULT_429_WAIT_S
 
 
-def _matches_schema(value: Any, schema: dict) -> bool:
-    """Check the strict object, list and scalar shapes used by the four chat operations."""
-    kind = schema.get("type")
-    if "enum" in schema and value not in schema["enum"]:
-        return False
-    if kind == "object":
-        fields = schema["properties"]
-        return (isinstance(value, dict) and all(k in value for k in schema.get("required", ()))
-                and all(k in fields and _matches_schema(v, fields[k]) for k, v in value.items()))
-    if kind == "array":
-        return isinstance(value, list) and all(_matches_schema(item, schema["items"]) for item in value)
-    if kind == "number":
-        # p_scam and persona confidence are the only numeric fields in our response schemas.
-        return type(value) in (float, int) and 0 <= value <= 1
-    return (kind == "boolean" and type(value) is bool) or (kind == "string" and isinstance(value, str))
-
-
 def _err_text(err: openai.APIStatusError) -> str:
     parts = [str(getattr(err, "message", "") or "")]
     body = getattr(err, "body", None)
@@ -125,11 +110,7 @@ async def _record(acct: dict, *, case_id: Optional[str], step: str, model: str) 
     """One usage row for a chat_json call: token counts only when a response reported them (never 0 for missing)."""
     from app.usage import record_usage
     usage = getattr(acct["resp"], "usage", None) if acct["resp"] is not None else None
-    tokens = {"input_tokens": None, "output_tokens": None, "cached_tokens": None}
-    if usage is not None:
-        m = parse_metrics(acct["resp"], step=step, model=model, ms=0, queued_ms=0, retries=0)
-        tokens = {"input_tokens": m.prompt_tokens, "output_tokens": m.completion_tokens,
-                  "cached_tokens": m.cached_tokens}
+    tokens = usage_counts(usage)
     measured = tokens["input_tokens"] is not None or tokens["output_tokens"] is not None
     await record_usage(case_id=case_id, provider="cerebras", model=model, operation=step, **tokens,
                        duration_ms=int((time.monotonic() - acct["t0"]) * 1000), queue_ms=acct["queued_ms"],
@@ -138,21 +119,17 @@ async def _record(acct: dict, *, case_id: Optional[str], step: str, model: str) 
 
 def parse_metrics(resp: Any, *, step: str, model: str, ms: int, queued_ms: int, retries: int) -> CallMetrics:
     """usage + Cerebras time_info -> CallMetrics. tokens_per_s = completion_tokens / completion_time."""
-    usage = getattr(resp, "usage", None)
-    prompt_tokens = getattr(usage, "prompt_tokens", None) if usage else None
-    completion_tokens = getattr(usage, "completion_tokens", None) if usage else None
-    cached = None
-    details = getattr(usage, "prompt_tokens_details", None) if usage else None
-    if details is not None:
-        cached = details.get("cached_tokens") if isinstance(details, dict) else getattr(details, "cached_tokens", None)
+    counts = usage_counts(getattr(resp, "usage", None))
+    completion_tokens = counts["output_tokens"]
     tps = None
-    ti = _time_info(resp)
-    ct = ti.get("completion_time")
-    if completion_tokens and isinstance(ct, (int, float)) and ct > 0:
-        tps = round(completion_tokens / ct, 1)
+    ct = _time_info(resp).get("completion_time")
+    if completion_tokens and type(ct) in (int, float) and 0 < ct < math.inf:
+        speed = completion_tokens / ct
+        if math.isfinite(speed):
+            tps = round(speed, 1)
     return CallMetrics(step=step, provider="cerebras", model=model, ms=ms, queued_ms=queued_ms, retries=retries,
-                       tokens_per_s=tps, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
-                       cached_tokens=cached)
+                       tokens_per_s=tps, prompt_tokens=counts["input_tokens"], completion_tokens=completion_tokens,
+                       cached_tokens=counts["cached_tokens"])
 
 
 class CerebrasClient:
@@ -227,6 +204,8 @@ class CerebrasClient:
                 resp = await self.client.chat.completions.create(**kwargs)
                 acct["resp"] = resp
                 break
+            except (openai.APIResponseValidationError, ValueError, RecursionError):
+                raise ProviderError("bad_output", "chat: invalid response") from None
             except openai.RateLimitError as e:
                 rl_attempts += 1
                 text = _err_text(e)
@@ -271,26 +250,13 @@ class CerebrasClient:
         content = getattr(message, "content", None)
         if not isinstance(content, str) or not content or getattr(message, "refusal", None):
             raise ProviderError("bad_output", f"{model}: no answer")
-        try:
-            data = json.loads(content)
-        except (TypeError, ValueError, RecursionError):
-            raise ProviderError("bad_output", f"{model}: invalid JSON") from None
-        if not _matches_schema(data, schema):
-            raise ProviderError("bad_output", f"{model}: response did not match schema")
-        return data, metrics
+        return parse_object(content, "chat", schema), metrics
+
+    async def available_models(self) -> set[str]:
+        if not self.settings.cerebras_api_key.strip():
+            raise ProviderError("unavailable", "Missing CEREBRAS_API_KEY")
+        return await available_models(self.client, "Cerebras")
 
     async def self_test(self) -> dict:
-        """List models; fail loudly if PERSONA_MODEL or FLAG_MODEL is missing."""
-        try:
-            page = await self.client.models.list()
-            ids = [m.id for m in page.data]
-        except openai.APIStatusError as e:
-            raise ProviderError("unavailable", f"Cerebras model list failed: HTTP {e.status_code}") from None
-        except (openai.APITimeoutError, openai.APIConnectionError) as e:
-            raise ProviderError("outage", f"Cerebras model list failed: {type(e).__name__}") from None
-        wanted = [self.settings.persona_model, self.settings.flag_model]
-        missing = [m for m in wanted if m not in ids]
-        if missing:
-            raise ProviderError("unavailable", f"Cerebras models missing: {', '.join(missing)} (available: {', '.join(ids)})")
-        return {"ok": True, "models": wanted}
-
+        return require_models("Cerebras", await self.available_models(), PERSONA_MODEL=self.settings.persona_model,
+                              FLAG_MODEL=self.settings.flag_model)

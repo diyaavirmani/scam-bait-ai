@@ -12,6 +12,18 @@ class ProviderError(Exception):
         self.kind = kind
 
 
+def status_error(operation: str, status: int) -> ProviderError:
+    if status in (401, 403, 404):
+        kind = "unavailable"
+    elif status == 429:
+        kind = "rate_limit"
+    elif 400 <= status < 500 and status not in (408, 409):
+        kind = "bad_request"
+    else:
+        kind = "outage"
+    return ProviderError(kind, f"{operation}: HTTP {status}")
+
+
 def build_clients(settings, http_client=None):
     """(CerebrasClient, OpenAIClient) for the Runtime. One pooled client each (F-02)."""
     from app.providers.cerebras import CerebrasClient
