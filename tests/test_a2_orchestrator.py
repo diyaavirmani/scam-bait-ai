@@ -249,13 +249,26 @@ async def test_persona_error_degraded_and_persist_first(tmp_path, kind):
 
 
 async def test_burst_coalescing(tmp_path):
-    rt = await install(tmp_path, persona_handler)
-    rt.cerebras.delay = 0.2
+    # Hold the actual in-flight reply until both burst messages reach the store.
+    # A wall-clock sleep could put all three into the same pre-dispatch burst.
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def gated(step, request):
+        if step == "persona" and not started.is_set():
+            started.set()
+            await release.wait()
+        return persona_handler(step, request)
+
+    rt = await install(tmp_path, gated)
     cid = await _new_case(rt)
     first = asyncio.create_task(orch.handle_message(cid, "api", DEMO[0]))
-    await asyncio.sleep(0.05)
-    second = asyncio.create_task(orch.handle_message(cid, "api", DEMO[1]))
-    third = asyncio.create_task(orch.handle_message(cid, "api", DEMO[2]))
+    async with asyncio.timeout(5):
+        await started.wait()
+        second = asyncio.create_task(orch.handle_message(cid, "api", DEMO[1]))
+        third = asyncio.create_task(orch.handle_message(cid, "api", DEMO[2]))
+        while len(await rt.store.list_messages(cid)) < 3:
+            await asyncio.sleep(0.005)
+        release.set()
     r1, r2, r3 = await asyncio.gather(first, second, third)
     assert r1.text and not r1.coalesced
     answered = [r for r in (r2, r3) if not r.coalesced]
