@@ -6,11 +6,14 @@ prints full URLs at INFO) is raised to WARNING here.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from time import monotonic
 from typing import Any, Optional
 
 import httpx
+
+from app.config import BOT_USERNAME, Settings
 
 log = logging.getLogger("scambait.telegram")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # httpx logs full request URLs (with the token) at INFO
@@ -92,3 +95,25 @@ class TelegramAPI:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+
+
+async def verified_username(settings: Settings) -> str:
+    """Return only a confirmed, publishable bot name. Never pass a token or a provider error to the page."""
+    if not settings.is_live or settings.offline_demo or settings.demo_mode or not settings.telegram_bot_token:
+        return ""
+    api = TelegramAPI(settings.telegram_bot_token, timeout=4)
+    try:
+        async with asyncio.timeout(5):
+            outcome, body = await api.post("getMe", {})
+        bot = body.get("result") if outcome == "accepted" and isinstance(body, dict) else None
+        if not isinstance(bot, dict) or bot.get("is_bot") is not True:
+            return ""
+        name = bot.get("username")
+        if not isinstance(name, str) or not BOT_USERNAME.fullmatch(name):
+            return ""
+        expected = settings.public_telegram_username.lower()
+        return name if expected in ("", "auto", name.lower()) else ""
+    except (TimeoutError, httpx.HTTPError, ValueError):
+        return ""
+    finally:
+        await api.aclose()

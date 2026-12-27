@@ -9,7 +9,9 @@ Operating modes (APP_MODE):
 from __future__ import annotations
 
 import os
+import re
 import secrets
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -35,6 +37,36 @@ def _flag(name: str, default: bool = False) -> bool:
     return default
 
 
+def valid_origin(value: str) -> bool:
+    """An operator-supplied HTTPS origin only. No credentials, paths, query or fragment."""
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?", value):
+        return False
+    try:
+        parts = urlsplit(value)
+        host = parts.hostname or ""
+        return (parts.port != 0 and "." in host and len(host) <= 253 and
+                all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in host.split(".")))
+    except ValueError:
+        return False
+
+
+PHONE_NUMBER = re.compile(r"[+][1-9][0-9]{7,14}")
+ACCOUNT_SID = re.compile(r"AC[0-9a-fA-F]{32}")
+BOT_USERNAME = re.compile(r"[a-zA-Z][a-zA-Z0-9_]{1,28}bot", re.I | re.ASCII)
+
+
+def valid_telegram_secret(value: str) -> bool:
+    return bool(re.fullmatch(r"[a-zA-Z0-9_-]{1,256}", value))
+
+
+def _public_origin() -> str:
+    explicit = os.getenv("PUBLIC_BASE_URL", "").strip().removesuffix("/")
+    if explicit or os.getenv("RENDER") != "true":
+        return explicit
+    origin = os.getenv("RENDER_EXTERNAL_URL", "").strip().removesuffix("/")
+    return origin if valid_origin(origin) and origin.endswith(".onrender.com") else ""
+
+
 def _optional_flag(name: str) -> Optional[bool]:
     """None when unset or empty (auto), else the flag value."""
     return _flag(name) if os.getenv(name, "").strip() else None
@@ -58,7 +90,7 @@ class Settings:
     twilio_sms_number: str = field(default_factory=lambda: os.getenv("TWILIO_SMS_NUMBER", "").strip())
     twilio_messaging_service_sid: str = field(default_factory=lambda: os.getenv("TWILIO_MESSAGING_SERVICE_SID", "").strip())
     sms_max_segments: int = field(default_factory=lambda: min(10, max(1, _int("SMS_MAX_SEGMENTS", 3))))
-    public_base_url: str = field(default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "").rstrip("/"))
+    public_base_url: str = field(default_factory=_public_origin)
     # Publishing a destination is a separate operator choice from enabling a webhook.
     public_site_url: str = field(default_factory=lambda: os.getenv("PUBLIC_SITE_URL", "").rstrip("/"))
     publish_voice: bool = field(default_factory=lambda: _flag("PUBLISH_VOICE"))
@@ -86,6 +118,8 @@ class Settings:
     goodbye_close_minutes: int = field(default_factory=lambda: _int("GOODBYE_CLOSE_MINUTES", 60))
     idle_close_hours: int = field(default_factory=lambda: _int("IDLE_CLOSE_HOURS", 24))
     db_path: Optional[str] = field(default_factory=lambda: os.getenv("DB_PATH"))
+    report_dir: str = field(default_factory=lambda: os.getenv("REPORT_DIR", "out/reports"))
+    export_dir: str = field(default_factory=lambda: os.getenv("EXPORT_DIR", "out/exports"))
     # data protection (docs/foundation/PRIVACY.md)
     retention_days: int = field(default_factory=lambda: _int("RETENTION_DAYS", 90))
     recording_enabled: bool = field(default_factory=lambda: _flag("RECORDING_ENABLED"))  # no recorder exists
@@ -95,6 +129,8 @@ class Settings:
     consent_notice_url: str = field(default_factory=lambda: os.getenv("CONSENT_NOTICE_URL", "").strip())
 
     def __post_init__(self) -> None:
+        if not self.consent_notice_url and valid_origin(self.public_base_url) and self.consent_required:
+            object.__setattr__(self, "consent_notice_url", self.public_base_url + "/privacy")
         if self.db_path is None:
             object.__setattr__(self, "db_path", ":memory:" if self.offline_demo else "scambait.db")
         if not self.app_mode:
@@ -132,7 +168,7 @@ class Settings:
         """Names of required settings that are empty (values are never returned)."""
         if self.offline_demo:
             return []
-        return [name for name in REQUIRED_FOR_RUNTIME if not os.getenv(name, "").strip()]
+        return [name for name in REQUIRED_FOR_RUNTIME if not getattr(self, name.lower()).strip()]
 
     @property
     def is_live(self) -> bool:
@@ -146,17 +182,33 @@ class Settings:
         if not self.is_live:
             return []
         problems = []
-        if not self.dashboard_token:
+        if self.demo_mode or self.offline_demo:
+            problems.append("Live mode requires DEMO_MODE=0 and OFFLINE_DEMO=0")
+        if not (self.db_path or "").strip() or self.db_path.strip().lower().startswith((":memory:", "file:")):
+            problems.append("DB_PATH must name an SQLite file in live mode")
+        for name in ("persona_model", "flag_model", "decisions_model", "live_model"):
+            if name == "live_model" and not self.voice_enabled:
+                continue
+            if not getattr(self, name).strip():
+                problems.append(f"{name.upper()} cannot be blank")
+        if not self.report_dir.strip() or not self.export_dir.strip():
+            problems.append("REPORT_DIR and EXPORT_DIR must be nonempty paths")
+        tokens = [v for v in (self.dashboard_token, self.api_key, self.telegram_webhook_secret) if v]
+        if len(tokens) != len(set(tokens)):
+            problems.append("DASHBOARD_TOKEN, API_KEY and TELEGRAM_WEBHOOK_SECRET must be independent")
+        if not self.dashboard_token.strip():
             problems.append("DASHBOARD_TOKEN is empty (dashboard, case APIs, SSE and exports would be open)")
-        if not self.api_key:
+        if not self.api_key.strip():
             problems.append("API_KEY is empty (POST /api/v1/honeypot would be open)")
         if self.voice_enabled:
             if not self.twilio_auth_token:
                 problems.append("TWILIO_AUTH_TOKEN is empty while voice is enabled (no webhook signature check)")
-            if not self.public_base_url.startswith("https://"):
-                problems.append("PUBLIC_BASE_URL is not https while voice is enabled")
-        if self.telegram_bot_token and not self.telegram_webhook_secret:
-            problems.append("TELEGRAM_WEBHOOK_SECRET is empty while TELEGRAM_BOT_TOKEN is set")
+            if not valid_origin(self.public_base_url):
+                problems.append("PUBLIC_BASE_URL must be an https origin while voice is enabled")
+        if self.telegram_bot_token and not valid_telegram_secret(self.telegram_webhook_secret):
+            problems.append("TELEGRAM_WEBHOOK_SECRET missing or invalid while TELEGRAM_BOT_TOKEN is set")
+        if self.telegram_bot_token and not valid_origin(self.public_base_url):
+            problems.append("PUBLIC_BASE_URL must be an https origin for Telegram")
         if self.consent_required and not self.consent_notice_version:
             problems.append("CONSENT_NOTICE_VERSION is empty while CONSENT_REQUIRED=1")
         if self.retention_days < 1:

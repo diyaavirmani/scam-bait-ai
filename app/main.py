@@ -14,6 +14,7 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from tempfile import TemporaryDirectory
 
@@ -23,7 +24,7 @@ from fastapi.responses import JSONResponse
 
 from app.channels import router as channels_router
 from app.channels import playground, sms, telegram as telegram_channel
-from app.config import Settings, get_settings
+from app.config import Settings, get_settings, valid_origin, valid_telegram_secret
 from app.events import Bus
 from app.events.sse import router as events_router
 from app.logs import log_failure, setup_logging, watch_task
@@ -52,11 +53,33 @@ def startup_problems(settings: Settings) -> list[str]:
     return problems + settings.offline_problems() + settings.live_problems()
 
 
+async def _check_catalog(rt: Runtime, name: str, client) -> None:
+    """Authenticated metadata only. One bounded retry for transport failure, never for access or quota."""
+    for attempt in range(2):
+        start = time.monotonic()
+        try:
+            checked = await client.self_test()
+            if not checked.get("ok"):
+                raise ProviderError("unavailable", "model self-test failed")
+        except Exception as exc:
+            kind = exc.kind if isinstance(exc, ProviderError) else "error"
+            rt.health.observe(name, "startup", 0, kind)
+            if kind in ("outage", "timeout") and not attempt:
+                await asyncio.sleep(.5)
+                continue
+            # Catalog errors contain only status codes, fixed provider and role names.
+            if isinstance(exc, ProviderError):
+                raise
+            raise ProviderError("error", f"{name} catalog check failed") from None
+        rt.health.observe(name, "startup", round((time.monotonic() - start) * 1000))
+        return
+
+
 async def start_runtime(settings: Settings) -> Runtime:
     """Open the store, build clients, run the startup self-test. Raises (loudly) on missing config or models."""
     problems = startup_problems(settings)
     if problems:
-        raise RuntimeError(f"Refusing to start (APP_MODE={settings.app_mode}): " + "; ".join(problems))
+        raise RuntimeError("Refusing to start" + (" (APP_MODE=live)" if settings.is_live else "") + ": " + "; ".join(problems))
     for note in settings.advisories():
         log.warning("%s", note)
     log.info("app mode: %s", settings.app_mode)
@@ -77,18 +100,20 @@ async def start_runtime(settings: Settings) -> Runtime:
         rt.demo_reports = TemporaryDirectory(prefix="synthetic-reports-")
         log.info("Offline synthetic demo: model providers disabled")
         return rt
-    start = time.monotonic()
+    checks = [_check_catalog(rt, "cerebras", cerebras)]
+    if settings.is_live:
+        checks.append(_check_catalog(rt, "openai", openai_client))
     try:
-        checked = await cerebras.self_test()
-        if not checked.get("ok"):
-            raise ProviderError("unavailable", "model self-test failed")
-    except Exception as exc:
-        rt.health.observe("cerebras", "startup", 0, exc.kind if isinstance(exc, ProviderError) else "error")
+        # Settle both before releasing their shared runtime on failure.
+        outcomes = await asyncio.gather(*checks, return_exceptions=True)
+        for outcome in outcomes:
+            if isinstance(outcome, BaseException):
+                raise outcome
+    except BaseException:
         await close_runtime(rt)
         raise
-    rt.health.observe("cerebras", "startup", round((time.monotonic() - start) * 1000))
-    _selftest.update(ok=True, detail="ok", models=checked.get("models", []))
-    log.info("model self-test ok: %s", _selftest.get("models"))
+    _selftest.update(ok=True, detail="catalogs checked" if settings.is_live else "primary catalog checked")
+    log.info("Model catalog checks passed. Inference remains unverified.")
     return rt
 
 
@@ -141,9 +166,9 @@ def voice_check(settings: Settings) -> dict:
     checks = {
         "openai_api_key_present": bool(settings.openai_api_key),
         "live_model_set": bool(settings.live_model),
-        "public_base_url_https": settings.public_base_url.startswith("https://"),
+        "public_base_url_https": valid_origin(settings.public_base_url),
         "twilio_auth_token_present": bool(settings.twilio_auth_token),
-        "signature_validation_enabled": bool(settings.twilio_auth_token and settings.public_base_url),
+        "signature_validation_enabled": bool(settings.twilio_auth_token and valid_origin(settings.public_base_url)),
     }
     return {"configured": all(checks.values()), "voice_enabled": bool(settings.voice_enabled), "checks": checks,
             "missing": [name for name, ok in checks.items() if not ok], "scope": VOICE_SCOPE}
@@ -170,8 +195,8 @@ async def channel_status(settings: Settings, db_ok: bool) -> dict:
         "voice": state(bool(settings.voice_enabled), voice_check(settings)["configured"]),
         "sms": state(settings.twilio_sms_enabled, sms.configured(settings), queued, failed),
         "telegram": state(bool(settings.telegram_bot_token or settings.telegram_webhook_secret),
-                          bool(settings.telegram_bot_token and settings.telegram_webhook_secret
-                               and settings.public_base_url.startswith("https://")), telegram_channel.pending()),
+                          bool(settings.telegram_bot_token and valid_telegram_secret(settings.telegram_webhook_secret)
+                               and valid_origin(settings.public_base_url)), telegram_channel.pending()),
     }
 
 
@@ -221,6 +246,12 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         sweeper = None
         if run_startup:
             await start_runtime(settings)
+            if settings.is_live and settings.public_telegram_username:
+                from app.channels.telegram_api import verified_username
+                username = await verified_username(settings)
+                if not username:
+                    log.warning("Telegram link hidden: bot identity could not be confirmed")
+                app.state.settings = replace(settings, public_telegram_username=username)
             from app.voice.state import recover_interrupted_calls
             await recover_interrupted_calls()
             await playground.expire_sessions()
@@ -296,8 +327,8 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
                 "providers": providers, "health_freshness_seconds": settings.health_freshness_seconds,
                 "channel_status": await channel_status(settings, db_ok),
                 "channels": {"voice": voice_check(settings)["configured"], "sms": sms.configured(settings),
-                             "telegram": bool(settings.telegram_bot_token and settings.telegram_webhook_secret
-                                              and settings.public_base_url)},
+                             "telegram": bool(settings.telegram_bot_token and valid_telegram_secret(settings.telegram_webhook_secret)
+                                              and valid_origin(settings.public_base_url))},
                 "dashboard_auth": bool(settings.dashboard_token), "mode": settings.app_mode}
         if settings.offline_demo:
             body.update(offline_demo=True, provider="simulated")
@@ -305,7 +336,7 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
 
     @app.get("/health/live")
     async def health_live():
-        return {"status": "ok"}
+        return JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
 
     @app.get("/health/ready")
     async def health_ready():
@@ -314,6 +345,9 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
         config = config_check(settings)
         providers = provider_snapshot()
         ok = db_ok and bool(_selftest["ok"]) and config["ok"] and providers["cerebras"]["state"] != "unavailable"
+        if settings.is_live:
+            ok = (ok and providers["openai"]["state"] != "unavailable"
+                  and providers["openai"]["decisions_state"] != "unavailable")
         if settings.offline_demo:
             ok = db_ok and config["ok"]
         body = {"status": "ready" if ok else "not_ready",
@@ -321,12 +355,12 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
                 "providers": providers}
         if settings.offline_demo:
             body.update(offline_demo=True, provider="simulated")
-        return JSONResponse(body, status_code=200 if ok else 503)
+        return JSONResponse(body, status_code=200 if ok else 503, headers={"Cache-Control": "no-store"})
 
     @app.get("/health/voice")
     async def health_voice():
         body = voice_check(settings)
-        return JSONResponse(body, status_code=200 if body["configured"] else 503)
+        return JSONResponse(body, status_code=200 if body["configured"] else 503, headers={"Cache-Control": "no-store"})
 
     @app.get("/health/diagnostics")
     async def health_diagnostics(request: Request):
