@@ -65,7 +65,7 @@ async function main() {
           const tryIt = p.locator('.site-head .cta');
           assert.ok(await tryIt.evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight && e.offsetWidth > 0));
           assert.equal((await tryIt.innerText()).trim(), 'Try it!');
-          assert.equal(await tryIt.locator('svg.lucide-arrow-up').count(), 1);
+          assert.equal(await tryIt.locator('svg.lucide-arrow-down').count(), 1);
           await tryIt.click();
           assert.equal(await tryIt.getAttribute('aria-expanded'), 'true');
           const options = p.locator('#try-options');
@@ -110,9 +110,7 @@ async function main() {
     const level = () => bar.evaluate(e => getComputedStyle(e).transform);
     const initial = await level();
     await p.waitForFunction(value => getComputedStyle(document.querySelectorAll('.call .audio path')[20]).transform !== value, initial);
-    await p.getByRole('button',{name:'Pause animation'}).click();
-    assert.equal(await bar.evaluate(e=>getComputedStyle(e).animationPlayState), 'paused');
-    await p.getByRole('button',{name:'Resume animation'}).click();
+    assert.equal(await p.getByRole('button',{name:/^(Pause|Resume) animation$/}).count(), 0);
     await p.locator('.site-head .cta').click();
     await p.locator('h1').click();
     assert.equal(await p.locator('#try-options').isVisible(), false);
@@ -128,7 +126,6 @@ async function main() {
     await p.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
     assert.equal(await bar.evaluate(e=>e.getAnimations().length), 0);
-    assert.equal(await p.locator('.motion-toggle').isVisible(), false);
     await p.emulateMedia({reducedMotion:'no-preference'});
     await p.locator('.call').scrollIntoViewIfNeeded();
     metrics.frames = await p.evaluate(async () => {

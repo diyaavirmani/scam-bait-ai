@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUp, ArrowUpRight, Check, ChevronDown, Copy, FileText, Globe2, Link2,
+  ArrowDown, ArrowUpRight, Check, ChevronDown, Copy, FileText, Globe2, Link2,
   LockKeyhole, Menu, MessageSquareMore, Network, Phone, Scan, Send, Wallet, X,
 } from 'lucide-react';
 import { Brand } from './components/Brand';
@@ -79,7 +79,7 @@ function TryIt() {
   return <div ref={group} className="try-it">
     <button ref={trigger} type="button" className="cta" aria-expanded={expanded}
       aria-controls="try-options" onClick={() => setExpanded(!expanded)}>
-      Try it! <ArrowUp size={19} aria-hidden />
+      Try it! <ArrowDown size={18} aria-hidden />
     </button>
     <div id="try-options" hidden={!expanded} role="group" aria-label="Contact options">
       {(['voice', messaging] as const).map(type => {
@@ -130,15 +130,9 @@ function Waves() {
 }
 
 function Example() {
-  const [paused, setPaused] = useState(false);
   return <figure className="call">
-    <figcaption>
-      <span className="example">Example call</span>
-      <button type="button" className="motion-toggle" onClick={() => setPaused(!paused)}>
-        {paused ? 'Resume animation' : 'Pause animation'}
-      </button>
-    </figcaption>
-    <div className="audio" data-paused={paused}>
+    <figcaption><span className="example">Example call</span></figcaption>
+    <div className="audio">
       <svg viewBox="0 0 388 66" aria-hidden>
         {Array.from({ length: 77 }, (_,i) => {
           const h = 2 + Math.abs(Math.sin(i * 8.2) * Math.cos(i * .117) * Math.sin(i * .043)) * 29;
