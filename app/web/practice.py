@@ -69,7 +69,8 @@ async def browser_action(rt, request, action, grant):
     viewers = rt.viewers
     identity = "web:" + (request.client.host if request.client else "local")
     if action == "start":
-        if set(payload) != {"consent"} or payload["consent"] is not True:
+        if (not rt.settings.consent_required or not rt.settings.consent_notice_version
+                or set(payload) != {"consent"} or payload["consent"] is not True):
             return response({}, 403)
         if not viewers.allow(identity, start=True):
             return response({}, 429)
@@ -84,6 +85,17 @@ async def browser_action(rt, request, action, grant):
     if not grant or grant.channel != "browser":
         return response({}, 403)
     cid = grant.case_id
+    if action == "end":
+        if payload:
+            return response({}, 400)
+        case = await rt.store.get_case(cid)
+        if not case or not case["synthetic"] or case["channel"] != "call" or not case["external_id"].startswith("browser:"):
+            return response({}, 403)
+        viewers.withdrawn.add(cid)
+        await orchestrator.end_call(cid, reason="sender_stop")
+        return response({"closed": True})
+    if cid in viewers.withdrawn:
+        return response({"closed": True})
     if cid in viewers.busy:
         return response({}, 409)
     viewers.busy.add(cid)
@@ -93,9 +105,6 @@ async def browser_action(rt, request, action, grant):
             return response({}, 403)
         if case["status"] == "closed":
             return response({"closed": True})
-        if action == "end":
-            await orchestrator.end_call(cid)
-            return response({"closed": True})
         text = payload.get("text")
         if (set(payload) != {"text", "turn"} or not isinstance(text, str) or not text.strip()
                 or len(text) > 400 or type(payload["turn"]) is not int):
@@ -103,12 +112,14 @@ async def browser_action(rt, request, action, grant):
         count = await rt.store.count_messages(cid, "scammer")
         if count >= 8 or payload["turn"] != count + 1:
             return response({}, 409)
+        if cid in viewers.withdrawn:
+            return response({"closed": True})
         if not viewers.allow(identity):
             return response({}, 429)
         reply = await orchestrator.handle_message(cid, "call", text.strip())
 
         def suppressed():
-            return (orchestrator.reply_superseded(reply) or
+            return (cid in viewers.withdrawn or orchestrator.reply_superseded(reply) or
                     reply.mode == "bait" and orchestrator.current_mode(cid) != "persona")
 
         unsafe = bool(re.search(r"[{}]|\b(?:c_[a-f0-9]{12}|traceback|[a-z]+_[a-z_]+|HTTP [45]\d\d)\b",
@@ -116,6 +127,8 @@ async def browser_action(rt, request, action, grant):
         if reply.message_id is not None:
             await orchestrator.record_delivery(cid, "call", reply.message_id,
                                                "failed" if unsafe or suppressed() else "returned")
+        if cid in viewers.withdrawn:
+            return response({"closed": True})
         spoken = "" if unsafe or suppressed() else display(reply.text)
         closed = reply.closed or reply.coalesced or not spoken or count >= 7
         if closed:

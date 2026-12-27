@@ -93,7 +93,8 @@ export function BrowserVoice({token,closed,turn,activate}:Props) {
           I agree to AI analysis and storage of this fictional transcript for review. My browser may send audio to its speech provider. <a href="/privacy" target="_blank" rel="noreferrer">Privacy</a></label>
         <button className="blue" disabled={!consent||!!phase} onClick={()=>send('start')}>{phase||'Start browser call'}</button>
       </> : <button className="blue" onClick={listen} disabled={!!phase||waiting>=turn||closed===undefined}>{phase||'Speak one line'}</button>}
-    {token && <button className="link" disabled={!!phase&&!mic.current} onClick={()=>{
+    {token && <button className="link" disabled={phase==='Ending…'} onClick={()=>{
+      pending.current?.abort();
       const current=mic.current; mic.current=undefined; current?.abort();
       window.speechSynthesis?.cancel(); void send('end');
     }}>End call</button>}

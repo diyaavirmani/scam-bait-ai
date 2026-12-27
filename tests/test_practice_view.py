@@ -140,3 +140,57 @@ def test_bounded_browser_starts_and_turns(monkeypatch):
     assert not viewers.allow("alice")
     now[0] += 601
     assert viewers.allow("alice", start=True) and viewers.allow("alice")
+
+
+async def test_browser_withdrawal_supersedes_inflight_reply(monkeypatch):
+    import httpx
+    from unittest.mock import AsyncMock
+    from app import orchestrator
+
+    viewers = practice.Viewers()
+    settings = SimpleNamespace(is_live=True, consent_required=False, consent_notice_version="")
+    cid = "fixture"
+    case = {"id": cid, "channel": "call", "synthetic": True, "external_id": "browser:fixture", "status": "open"}
+    store = SimpleNamespace(get_case=AsyncMock(return_value=case), count_messages=AsyncMock(return_value=0))
+    rt = SimpleNamespace(viewers=viewers, settings=settings, store=store)
+    monkeypatch.setattr(web, "get_runtime", lambda: rt)
+    start = AsyncMock(return_value=cid)
+    monkeypatch.setattr(orchestrator, "start_browser", start)
+    waiting, released = asyncio.Event(), asyncio.Event()
+
+    async def reply(*args):
+        waiting.set()
+        await released.wait()
+        return SimpleNamespace(case_id=cid, message_id=1, text="This answer is superseded", mode="neutral",
+                               closed=False, coalesced=False)
+
+    monkeypatch.setattr(orchestrator, "handle_message", reply)
+    monkeypatch.setattr(orchestrator, "reply_superseded", lambda reply: False)
+    record = AsyncMock()
+    monkeypatch.setattr(orchestrator, "record_delivery", record)
+    end = AsyncMock()
+    monkeypatch.setattr(orchestrator, "end_call", end)
+    app = FastAPI()
+    app.include_router(web.router)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async def post(action, payload, token=""):
+            return await client.post("/practice/view", json=payload, headers={
+                "X-Practice-Channel": "browser", "X-Practice-Action": action, "X-Practice-View": token})
+        assert (await post("start", {"consent": True})).status_code == 403
+        settings.consent_required = True
+        assert (await post("start", {"consent": True})).status_code == 403
+        start.assert_not_awaited()
+        settings.consent_notice_version = "v1"
+        result = await post("start", {"consent": True})
+        assert result.status_code == 200
+        token = result.json()["token"]
+        turn = asyncio.create_task(post("turn", {"text": "fictional line", "turn": 1}, token))
+        await asyncio.wait_for(waiting.wait(), 3)
+        stopped = await post("end", {}, token)
+        assert stopped.status_code == 200 and stopped.json()["closed"]
+        end.assert_awaited_once_with(cid, reason="sender_stop")
+        released.set()
+        response = await asyncio.wait_for(turn, 3)
+        assert response.json() == {"closed": True}
+        record.assert_awaited_once_with(cid, "call", 1, "failed")
+        assert (await post("turn", {"text": "another", "turn": 2}, token)).json() == {"closed": True}

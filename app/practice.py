@@ -24,12 +24,14 @@ class Viewers:
         self.starts = deque()
         self.turns = deque()
         self.busy: set[str] = set()
+        self.withdrawn: set[str] = set()
 
     def prune(self):
         now = time.monotonic()
         for entries in (self.codes, self.sessions):
             while entries and entries[next(iter(entries))].expires <= now:
                 entries.pop(next(iter(entries)))
+        self.withdrawn.intersection_update({grant.case_id for grant in self.sessions.values()})
         while self.attempts and self.attempts[0] <= now - 60:
             self.attempts.popleft()
 
