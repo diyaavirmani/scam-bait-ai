@@ -126,8 +126,22 @@ async function main() {
     await p.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
     assert.equal(await bar.evaluate(e=>e.getAnimations().length), 0);
+    const script = p.locator('.call .transcript, .call .utterance, .call dl');
+    assert.deepEqual(await script.evaluateAll(els => els.map(el => getComputedStyle(el).opacity)), ['1','1','1','1']);
+    await p.addStyleTag({ content: '.call :is(.transcript, .utterance, dl) { animation-play-state: paused !important; }' });
     await p.emulateMedia({reducedMotion:'no-preference'});
     await p.locator('.call').scrollIntoViewIfNeeded();
+    // Inspect the actual animation timeline without relying on the speed of the test device.
+    const stages = await script.evaluateAll(els => {
+      const animations = els.map(el => el.getAnimations()[0]);
+      const box = els[0].closest('figure');
+      return [400, 1000, 2350, 3500].map(ms => {
+        for (const animation of animations) animation.currentTime = ms;
+        return { height: box.offsetHeight, visible: els.map(el => Number(getComputedStyle(el).opacity)) };
+      });
+    });
+    assert.deepEqual(stages.map(s => s.visible), [[1,0,0,0],[1,1,0,0],[1,1,1,0],[1,1,1,1]]);
+    assert.equal(new Set(stages.map(s => s.height)).size, 1);
     metrics.frames = await p.evaluate(async () => {
       const times = [];
       for (let i=0;i<24;i++) times.push(await new Promise(resolve=>requestAnimationFrame(resolve)));

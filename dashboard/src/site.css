@@ -92,6 +92,10 @@ html:has(#site-nav[open]) { overflow: hidden; }
 .call .example::before { content: ''; width: .44rem; height: .44rem; border-radius: 50%; background: #059669; }
 .call .audio { background: var(--soft); padding: .5rem 1rem; border-radius: .84rem; margin: .9rem auto; gap: 1rem; }
 .call .audio svg { width: 0; height: clamp(3.7rem,4.6vw,5.5rem); flex: 1; stroke: var(--blue); stroke-width: 2.9; stroke-linecap: round; }
+@keyframes show-turn {
+  from { opacity: 0; transform: translateY(.35rem); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes voice-level {
   0%, 100% { transform: scaleY(.64); }
   28% { transform: scaleY(.98); }
@@ -101,6 +105,11 @@ html:has(#site-nav[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .call .audio path { transform-origin: center; animation: voice-level 1.2s ease-in-out infinite; }
   .call .audio path:nth-child(3n) { animation-duration: 1.55s; }
+  /* Reserve the whole transcript from the first frame so later turns never move the card. */
+  .call :where(.transcript, .utterance, dl) { animation: show-turn .32s ease-out backwards; }
+  .call .utterance { animation-delay: .55s; }
+  .call .utterance.agent { animation-delay: 1.85s; }
+  .call dl { animation-delay: 3s; }
 }
 .call time { font-variant-numeric: tabular-nums; color: var(--hover); font-size: .9rem; font-weight: 700; }
 .call .transcript, .call dl div { justify-content: space-between; }
