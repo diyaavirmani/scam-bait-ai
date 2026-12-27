@@ -39,12 +39,12 @@ export function Practice({call}: {call: boolean}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [view, setView] = useState<View>();
-  const [line, setLine] = useState(0);
+  const [line, setLine] = useState<number>();
   const Icon = call ? Phone : Send;
 
   function forget() {
     sessionStorage.removeItem(storeKey);
-    setToken(''); setView(undefined); setError(''); setCode(''); setLine(0);
+    setToken(''); setView(undefined); setError(''); setCode(''); setLine(undefined);
   }
 
   async function pair() {
@@ -107,12 +107,16 @@ export function Practice({call}: {call: boolean}) {
           target={call ? undefined : '_blank'} rel="noopener noreferrer"><Icon size={18}/>
           {call ? 'Call ' + target : 'Open @' + target}</a> : <p>Channel unavailable. Please try again later.</p>}
       </div>
+      <nav className="pr-jump" aria-label="Practice sections">
+        <a href="#script">Script</a><a href="#transcript">Transcript · {view?.messages.length || 0}</a>
+        <a href="#findings">Evidence · {view?.items.length || 0}</a>
+      </nav>
       <div className="pr-grid">
         <aside>
           <section>
-            <h2>{token ? 'Practice connected' : 'Connect your session'}</h2>
+            <h2>{token ? (view ? 'Session paired' : 'Opening session…') : 'Connect your session'}</h2>
             {!token && <>
-              {call ? <p>Call from an authorised, trial-verified phone. Rates may apply. Listen to the consent notice. If offered, press <b>2</b> for English practice or <b>4</b> for Hindi. Enter the code you hear here, then speak after the prompt.</p>
+              {call ? <p>Call from an authorised, trial-verified phone. Rates may apply. Listen to the consent notice. If offered, press <b>2</b> for English practice or <b>4</b> for Hindi. Note the code and speak when prompted. You can pair after your first line.</p>
                 : <p>Open the private bot chat and tap Start if prompted. Send <b>/practice</b>, read the notice and send <b>/agree</b> if you consent. Send the first line below, then <b>/track</b> for your code.</p>}
               <p>Only approved testers receive codes. Use yours within three minutes. Keep it private.</p>
               <form onSubmit={e => {e.preventDefault(); pair();}}>
@@ -128,21 +132,21 @@ export function Practice({call}: {call: boolean}) {
               }}>Disconnect view</button></>}
             {error && <p role="alert">{error}</p>}
           </section>
-          <section>
+          <section id="script">
             <h2>Practice script</h2>
             <p>Play a fictional recruiter. {call ? 'Say' : 'Send'} one line at a time and wait for the reply. Use made-up details only. Never pay or share private information.</p>
-            <ol>{script.map((s,i) => <li key={s}><button aria-pressed={i === Math.max(line, Math.min(turns,4))}
-              onClick={() => setLine(i)}>{i+1}. {call ? s.replace('@',' at ') : s}</button></li>)}</ol>
+            <ol>{script.map((s,i) => <li key={s}><button aria-pressed={i === (line ?? Math.min(turns,4))}
+              onClick={() => setLine(line === i ? undefined : i)}>{i+1}. {call ? s.replace('@',' at ') : s}</button></li>)}</ol>
             <small>AI replies and findings vary. Transcripts may be saved for review. <a href="/privacy">Privacy policy</a></small>
           </section>
         </aside>
         <div>
-          <section>
+          <section id="transcript">
             <div className="pr-head"><h2>{view?.closed ? 'Practice report' : 'Live transcript'}</h2>
               <strong role="status">{error ? 'Check connection' : !token ? 'Waiting for code' : !view ? 'Connecting…' :
                 view.closed ? 'Complete' : view.mode === 'persona' ? 'Persona active' : 'Listening'}</strong></div>
             {view ? <>
-              <p>{new Date(view.started).toLocaleString()} · {turns} incoming turns</p>
+              <p>{new Date(view.started).toLocaleString()} · {turns} incoming turns{view.closed && <> · Last update {new Date(view.updated).toLocaleTimeString()}</>}</p>
               <p>Assessment · <b>{view.assessment.replace(/_/g,' ')}</b> · {view.pattern.replace(/_/g,' ')}</p>
               {view.summary && <p>{view.summary}</p>}
               {view.closed && <div className="actions">
@@ -156,7 +160,7 @@ export function Practice({call}: {call: boolean}) {
                 {m.text}</div>)}
             </div>
           </section>
-          <section>
+          <section id="findings">
             <h2>Extracted evidence · {view?.items.length || 0}</h2>
             <p>Each finding links to the turn it came from. Sensitive details are masked. Check the transcript before relying on a finding.</p>
             {view?.items.map((item,i) => <a className="pr-item" key={i} href={'#turn-'+item.turn}>

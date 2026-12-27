@@ -74,3 +74,37 @@ async def test_snapshot_scoped_to_exercise(tmp_path, channel):
         assert await web.snapshot(store, practice.Grant("other", cid, 1)) is None
     finally:
         await store.close()
+
+
+def test_gather_reads_only_the_exercise_code(monkeypatch):
+    from app.voice import gather
+    settings = SimpleNamespace(public_base_url="https://example.org")
+    monkeypatch.setattr(gather, "get_runtime", lambda: SimpleNamespace(settings=settings))
+    session = gather.Session(True, "en-IN", viewer_code="0123456789")
+    xml = gather.greeting(session)
+    assert xml.index("0, 1, 2, 3") < xml.index("<Gather")
+    assert "0, 1, 2, 3" not in gather.listen(session, "Next turn")
+    session.practice = False
+    assert "0, 1, 2, 3" not in gather.greeting(session)
+
+
+async def test_private_track_requires_active_grant(monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.channels import telegram
+    rt = SimpleNamespace(viewers=practice.Viewers(), store=object(),
+                         settings=SimpleNamespace(consent_required=True, consent_notice_version="v1"))
+    monkeypatch.setattr(telegram, "get_runtime", lambda: rt)
+    consent = AsyncMock(return_value=False)
+    monkeypatch.setattr(telegram, "has_consent", consent)
+    api = AsyncMock()
+    case = {"synthetic": True, "id": "one"}
+    args = (telegram._Chat(), api, 111, "ref", "/track")
+    assert await telegram._control(*args, eligible=True, case=case)
+    assert not rt.viewers.codes
+    consent.return_value = True
+    assert await telegram._control(*args, eligible=False, case=case)
+    assert not rt.viewers.codes
+    assert await telegram._control(*args, eligible=True, case=case)
+    code, = rt.viewers.codes
+    assert code in api.send_message.await_args.args[1]
+    assert rt.viewers.codes[code].case_id == "one"

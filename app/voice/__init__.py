@@ -150,7 +150,7 @@ async def voice_incoming(request: Request) -> Response:
             case = await rt.store.new_case("call", f"call:{call_sid}", synthetic=practice)
             entry = state.register_call(call_sid, case["id"], state.mask_number(form.get("From")))
             entry.gather = gather.Session(practice, language)
-            if practice and settings.publish_voice:
+            if practice and settings.publish_voice and settings.consent_required:
                 entry.gather.viewer_code = rt.viewers.issue("call", entry.case_id)
             entry.gather.start_expiry(entry)
             notice.update(voice_transport="gather", practice=practice, language=language,
