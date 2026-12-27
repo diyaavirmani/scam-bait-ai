@@ -216,3 +216,30 @@ async def test_browser_exercise_without_twilio_and_scoped_turns(practice):
     assert not (await post(token=other)).json()["messages"]
     await post("end", other)
     await drain()
+
+
+
+async def test_practice_provider_failure_is_transparent_and_retains_evidence(chat, monkeypatch):
+    from app.providers import ProviderError
+
+    _, rt, send, sink = chat
+    original = rt.cerebras.chat_json
+
+    async def fail_persona(**kw):
+        if kw.get("step") == "persona":
+            raise ProviderError("rate_limit_quota", "private quota detail")
+        return await original(**kw)
+
+    monkeypatch.setattr(rt.cerebras, "chat_json", fail_persona)
+    await send("/demo")
+    await send("/agree")
+    await send(OFFER + " Pay by UPI to jobs@demo.")
+    case, = await rt.store.list_cases()
+    messages = await rt.store.list_messages(case["id"])
+    assert case["synthetic"]
+    assert messages[0]["role"] == "scammer"
+    reply = next(m["text"] for m in messages if m["role"] == "persona")
+    assert "temporarily unavailable" in reply or "cannot generate a reply right now" in reply
+    assert "private quota detail" not in reply and "network" not in reply.lower()
+    assert any(i["kind"] == "upi" and i["value"] == "jobs@demo" for i in await rt.store.list_intel(case["id"]))
+    assert any(reply == c.args[1] for c in sink.deliver_message.await_args_list)

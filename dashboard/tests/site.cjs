@@ -64,27 +64,15 @@ async function main() {
         assert.deepEqual(dims,[width,width],slug + ' at ' + width + ' ' + dims);
         const tryIt = p.locator('.site-head .cta');
         assert.ok(await tryIt.evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight && e.offsetWidth > 0));
-        assert.equal((await tryIt.innerText()).trim(), 'Try it!');
-        assert.equal(await tryIt.locator('svg.lucide-arrow-down').count(), 1);
-        await tryIt.click();
-        assert.equal(await tryIt.getAttribute('aria-expanded'), 'true');
-        const options = p.locator('#try-options');
-        assert.equal(await options.locator('button:disabled').count(), 2);
-        assert.match(await options.locator('button').last().innerText(), /^SMS \(via Telegram\)\s+Messaging unavailable$/);
-        assert.ok(await options.evaluate(e => {
-          const rect = e.getBoundingClientRect();
-          return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth;
-        }));
-        if (slug === '/' && [390,1440].includes(width)) await p.screenshot({path:out+'/try-'+width+'.png'});
-        await p.keyboard.press('Escape');
-        assert.ok(await tryIt.evaluate(e => document.activeElement === e));
-        assert.equal(await options.isVisible(), false);
+        assert.equal((await tryIt.innerText()).trim(), 'Try it');
+        assert.equal(await tryIt.getAttribute('href'), '/try/call');
+        assert.equal(await tryIt.locator('svg.lucide-arrow-down').count(), 0);
+        assert.equal(await p.locator('#try-options').count(), 0);
+        assert.equal(await p.locator('a[href^="tel:"], a[href^="https://t.me/"]').count(),0);
         if (slug === '/') {
-          assert.equal(await p.locator('#channels h3').last().innerText(), 'SMS (via Telegram)');
-          assert.match(await p.locator('#channels .channel').last().getByText(/not carrier SMS/).innerText(), /through Telegram, not carrier SMS/);
-          assert.match(await p.locator('.headline button').last().innerText(), /^SMS \(via Telegram\)\s+Unavailable$/);
-          assert.equal(await p.locator('.headline button:disabled').count(), 2);
-          assert.equal(await p.locator('.headline a,.mobile-dial').count(), 0);
+          assert.equal(await p.locator('.headline a.try-it').count(), 1);
+          assert.equal(await p.locator('.headline a.try-it').getAttribute('href'), '/try/call');
+          assert.equal(await p.locator('.headline button:disabled').count(), 0);
           assert.equal(await p.locator('#process li').count(), 4);
           assert.match(await p.locator('h1').innerText(), /Scammers talk.[\s]*Our AI listens./);
           assert.equal(await p.locator('.call figcaption').getByText('ScamBait AI').count(), 0);
@@ -111,20 +99,15 @@ async function main() {
     await p.goto(base);
     await p.setViewportSize({width:1280,height:720});
     await p.locator('.headline').waitFor();
-    assert.equal(await p.locator('#channels .off').count(), 2);
-    assert.equal(await p.locator('#channels a').count(), 0);
+    assert.equal(await p.locator('#try-options, #channels .off').count(), 0);
     const bar = p.locator('.call .audio path').nth(20);
     await p.waitForFunction(() => document.querySelector('.call .audio path').getAnimations().length > 0);
     const level = () => bar.evaluate(e => getComputedStyle(e).transform);
     const initial = await level();
     await p.waitForFunction(value => getComputedStyle(document.querySelectorAll('.call .audio path')[20]).transform !== value, initial);
     assert.equal(await p.getByRole('button',{name:/^(Pause|Resume) animation$/}).count(), 0);
-    await p.locator('.site-head .cta').click();
-    await p.locator('h1').click();
-    assert.equal(await p.locator('#try-options').isVisible(), false);
-    await p.getByRole('navigation', {name:'Main'}).getByText('Channels').click();
-    await p.waitForFunction(() => Math.abs(document.querySelector('#channels').getBoundingClientRect().top) < 2);
-    await p.locator('#channels').screenshot({path:out+'/channels.png'});
+    await p.getByRole('navigation',{name:'Main'}).getByText('FAQ').click();
+    await p.waitForFunction(() => Math.abs(document.querySelector('#faq').getBoundingClientRect().top) < 2);
     assert.equal(await p.locator('summary').count(),14);
     await p.locator('summary').first().focus();
     const start=await p.evaluate(()=>performance.now());
@@ -157,62 +140,62 @@ async function main() {
       for (let i=0;i<24;i++) times.push(await new Promise(resolve=>requestAnimationFrame(resolve)));
       return 23000/(times.at(-1)-times[0]);
     });
-    // Deliberately local, non-routable fixture data. Inspect URIs without opening handlers.
-    await p.route(base+'/',async route=>{
+    // Try it always opens the protected-by-viewer-code practice console;
+    // configured channel links must appear only there, not on the landing page.
+    for (const selector of ['.site-head .try-it','.headline .try-it']) {
+      await p.goto(base);
+      await p.locator(selector).click();
+      assert.equal(new URL(p.url()).pathname,'/try/call');
+      await p.getByRole('heading',{name:'Call',exact:true}).waitFor();
+      const nav = p.getByRole('navigation',{name:'Practice console'});
+      assert.deepEqual(await nav.getByRole('button').allTextContents(),['Call','Messages','Live extraction','Collected']);
+      assert.equal(await p.locator('a[href^="tel:"]').count(),0);
+      for (const width of [320,375,390,430,768,1024,1280,1440]) {
+        await p.setViewportSize({width,height:900});
+        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+      }
+      await p.setViewportSize({width:1440,height:900});
+    }
+    await p.route(base+'/**',async route=>{
+      const url=new URL(route.request().url());
+      if (!['/','/try/call','/try/telegram'].includes(url.pathname)) return route.continue();
       const response=await route.fetch();
-      const html=(await response.text()).replace('id="root"','id="root" data-voice="+12025550101" data-sms="+12025550102" data-telegram="example_fixture_bot"');
+      const html=(await response.text()).replace('id="root"','id="root" data-voice="+12025550101" data-telegram="example_fixture_bot"');
       await route.fulfill({response,body:html});
     });
     await p.addInitScript(()=>{
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async n=>{window.copied=n}}});
     });
     await p.goto(base);
-    await p.locator('.headline').waitFor();
-    assert.deepEqual(await p.locator('#channels a').evaluateAll(els=>els.map(e=>e.href)),
-                     ['tel:+12025550101','https://t.me/example_fixture_bot']);
-    await p.evaluate(() => document.fonts.ready);
-    for (const [width,height] of [[320,640],[375,667],[390,844],[1024,720],[1366,768],[1440,900]]) {
-      await p.setViewportSize({width,height});
-      await p.evaluate(() => scrollTo({top:0,behavior:'instant'}));
-      assert.deepEqual(await p.locator('.headline a').evaluateAll(els => els.map(e=>e.href)),
-        ['tel:+12025550101','https://t.me/example_fixture_bot']);
-      assert.ok(await p.locator('.headline a').evaluateAll(els=>els.every(e=>e.getBoundingClientRect().bottom <= innerHeight)));
-      assert.ok(await p.evaluate(()=> document.documentElement.scrollWidth === innerWidth));
-      if ([390,1440].includes(width)) await p.screenshot({path:out+'/published-'+width+'.png',animations:'disabled'});
-    }
-    await p.getByText('Copy number').first().click();
-    await p.getByText('Number copied').waitFor();
-    assert.equal(await p.evaluate(()=>window.copied),'+12025550101');
+    assert.equal(await p.locator('a[href^="tel:"],a[href^="https://t.me/"]').count(),0);
+    await p.locator('.headline .try-it').click();
+    await p.getByRole('button',{name:'Twilio phone'}).click();
+    assert.equal(await p.locator('a[href^="tel:"]').getAttribute('href'),'tel:+12025550101');
+    await p.getByRole('navigation',{name:'Practice console'}).getByRole('button',{name:'Messages'}).click();
+    assert.equal(await p.getByRole('link',{name:'Start bot'}).getAttribute('href'),'https://t.me/example_fixture_bot?start=demo');
+    await p.getByRole('button',{name:'Copy line 1'}).click();
+    assert.match(await p.evaluate(()=>window.copied),/Congratulations/);
     await p.evaluate(()=>navigator.clipboard.writeText=async()=>{throw Error('denied')});
-    await p.getByText('Copy number').last().click();
+    await p.getByRole('button',{name:'Copy line 2'}).click();
     await p.getByText(/copy it manually/).waitFor();
-    await p.setViewportSize({width:375,height:667});
-    await p.emulateMedia({reducedMotion:'reduce'});
-    await p.evaluate(()=>scrollTo(0,0));
-    await p.locator('.site-head .cta').click();
-    const options = p.locator('#try-options');
-    assert.deepEqual(await options.locator('a').evaluateAll(els=>els.map(e=>e.href)),
-      ['tel:+12025550101', 'https://t.me/example_fixture_bot']);
-    await p.keyboard.press('Tab');
-    assert.ok(await options.locator('a').first().evaluate(e => e === document.activeElement));
-    await p.keyboard.press('Escape');
-    assert.equal(await options.isVisible(), false);
-    await p.locator('.site-head .cta').click();
-    await p.locator('.site-head .cta').click();
-    assert.equal(await options.isVisible(), false);
-    assert.equal(await p.locator('.mobile-dial').count(), 0);
-    await p.unroute(base+'/');
-    await p.route(base+'/',async route=>{
+    await p.screenshot({path:out+'/messages.png'});
+    // With only Telegram published, private Twilio pairing remains usable
+    // but neither landing nor practice page invents a public dial link.
+    await p.unroute(base+'/**');
+    await p.route(base+'/**',async route=>{
+      const url = new URL(route.request().url());
+      if (!['/','/try/call','/try/telegram'].includes(url.pathname)) return route.continue();
       const response=await route.fetch();
       const html=(await response.text()).replace('id="root"','id="root" data-telegram="example_fixture_bot"');
       await route.fulfill({response,body:html});
     });
     await p.goto(base);
-    await p.locator('.headline').waitFor();
-    assert.equal(await p.locator('.headline button:disabled').count(),1);
-    assert.equal(await p.locator('.headline a').getAttribute('href'),'https://t.me/example_fixture_bot');
-    assert.equal(await p.locator('.headline a').innerText(), 'SMS (via Telegram)');
+    await p.locator('.headline .try-it').click();
+    await p.getByRole('button',{name:'Twilio phone'}).click();
     assert.equal(await p.locator('a[href^="tel:"]').count(),0);
+    await p.getByLabel('Connect your live transcript').waitFor();
+    await p.getByRole('navigation',{name:'Practice console'}).getByRole('button',{name:'Messages'}).click();
+    assert.equal(await p.getByRole('link',{name:'Start bot'}).getAttribute('href'),'https://t.me/example_fixture_bot?start=demo');
     await p.screenshot({path:out+'/message-only.png'});
     assert.deepEqual(errors,[]);
   } finally {

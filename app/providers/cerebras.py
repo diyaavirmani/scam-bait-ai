@@ -210,10 +210,15 @@ class CerebrasClient:
                 rl_attempts += 1
                 text = _err_text(e)
                 if QUOTA_RE.search(text):
+                    # Do not guess an hourly or daily reset. If supplied, apply the
+                    # provider's Retry-After to other calls sharing this model.
+                    if e.response.headers.get("retry-after"):
+                        lim.defer(_retry_after_s(e))
                     raise ProviderError("rate_limit_quota", f"{model}: hourly or daily bucket exhausted (429)") from None
+                wait = _retry_after_s(e)
+                lim.defer(wait)
                 if not self.retry or rl_attempts >= MAX_429_ATTEMPTS:
                     raise ProviderError("rate_limit", f"{model}: still 429 after {rl_attempts} attempts") from None
-                wait = _retry_after_s(e)
                 if wait >= acct["deadline"] - time.monotonic():
                     raise ProviderError("rate_limit", f"{model}: retry deferred beyond deadline") from None
                 retries += 1

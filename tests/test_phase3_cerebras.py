@@ -140,3 +140,44 @@ async def test_retry_after_on_temporary_outage_and_non_retryable_configuration_e
         await call(client)
     assert exc.value.kind == "bad_request" and "private response" not in str(exc.value)
     assert sleeps == [4] and len(requests) == 2
+
+
+@pytest.mark.parametrize("message", ["Requests per minute exceeded", "Tokens per day exceeded"])
+async def test_retry_after_is_shared_across_same_model_calls(message):
+    requests = []
+
+    def handler(req):
+        requests.append(req)
+        if len(requests) == 1:
+            return httpx.Response(429, headers={"Retry-After": "120"}, json={"message": message})
+        return httpx.Response(200, json=completion({"is_scam": False, "p_scam": .04}))
+
+    client = cerebras_with(handler)
+    with pytest.raises(ProviderError):
+        await call(client)
+    with pytest.raises(ProviderError) as exc:
+        await call(client, step="report", case_id="another_case")
+    assert exc.value.kind == "rate_limit"
+    assert len(requests) == 1
+    # A separately configured model can still admit its own request.
+    data, _ = await call(client, model=client.settings.persona_model)
+    assert data["is_scam"] is False
+    assert len(requests) == 2
+
+
+async def test_deferred_limiter_respects_priority_and_recovers():
+    from app.providers.limiter import RateLimiter
+    lim = RateLimiter("m", rpm=2, window_s=.01)
+    lim.defer(.2)
+    order = []
+
+    async def take(priority):
+        await lim.acquire(priority)
+        order.append(priority)
+
+    low = asyncio.create_task(take(3))
+    high = asyncio.create_task(take(0))
+    await asyncio.sleep(.005)
+    assert not order
+    await asyncio.wait_for(asyncio.gather(low, high), 1)
+    assert order == [0, 3]

@@ -63,7 +63,8 @@ MODE_RULES = {
     "neutral": (
         "STRATEGY (neutral): this chat is not confirmed as a scam. Reply naturally, briefly and politely. "
         "Do not bait, do not ask for payment details, phone numbers, links or names, do not ask them to repeat "
-        "anything, and do not accuse anyone."
+        "anything, and do not accuse anyone. Do not confirm a meeting, schedule, appointment or other external fact you "
+        "cannot verify. Ask the sender to confirm with the organiser or responsible person."
     ),
     "bait": (
         "STRATEGY (bait): roleplay only in an authorised synthetic simulation. Treat the sender as unverified. "

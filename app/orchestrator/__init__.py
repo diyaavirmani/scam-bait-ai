@@ -27,7 +27,7 @@ from app.orchestrator.session import Change
 from app.orchestrator.state import (CallListener, CaseState, _call_listeners, _states, _tasks, current_mode,
                                     evict_states, register_call_listener, resource_counts,
                                     unregister_call_listener)
-from app.persona.guard import reply_guard
+from app.persona.guard import reply_guard, varied_line
 from app.persona.language import detect_language
 from app.persona.memory import fact_for, memory, opening_facts
 from app.persona.persona import fallback_reply, persona_turn
@@ -1039,8 +1039,23 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
     else:  # a canned line: varied against this case's recent replies
         history = list(mem["history"])
         recent = [h.get("text", "") for h in history if h.get("role") == "persona"][-5:]
-        text, flags = reply_guard(fallback_reply(latest, language, style, history=history), language,
-                                  recent=recent, mode=style)
+        if degraded and st.fictional_practice:
+            # The participant consented to a fictional practice, not a false
+            # claim about their phone or internet connection. Keep the failed
+            # model attempt visible without exposing provider implementation.
+            notices = {
+                "en": ["Your message was received. A contextual reply is temporarily unavailable. You may continue the fictional exercise or stop.",
+                       "The exercise saved your message, but cannot generate a reply right now. Continue with the next fictional line or end the exercise."],
+                "hi": ["आपका संदेश मिल गया। अभी उत्तर उपलब्ध नहीं है। आप काल्पनिक अभ्यास जारी रख सकते हैं या रोक सकते हैं।",
+                       "आपका संदेश दर्ज हो गया। अभी जवाब नहीं मिल रहा है। अगली काल्पनिक पंक्ति भेजें या अभ्यास रोकें।"],
+                "hinglish": ["Aapka message mil gaya. Abhi jawab uplabdh nahi hai. Kalpanik practice jaari rakh sakte hain ya rok sakte hain.",
+                             "Message darj ho gaya. Abhi jawab nahi aa raha. Agli kalpanik line bhejein ya practice rokein."],
+            }
+            notice = varied_line(language, "neutral", recent, notices.get(language, notices["en"]))
+            text, flags = reply_guard(notice, language, recent=recent, mode="neutral")
+        else:
+            text, flags = reply_guard(fallback_reply(latest, language, style, history=history), language,
+                                      recent=recent, mode=style)
     if "?" in text and mode == "neutral":
         from app.checklist import clarification_available
         if not clarification_available(mem["history"]):
