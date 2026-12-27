@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 import re
+from pathlib import Path
 from typing import Optional
 
 from app.domain import assessment
@@ -248,8 +249,50 @@ def _validate(report, intel, records) -> None:
             raise ValueError("unsupported report content")
 
 
+def _report_bytes(report: dict) -> bytes:
+    return json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+async def _restore_missing_reports(rt, case_id: str) -> None:
+    """Replay only committed, byte-identical reports. Never overwrite a file or trust a stored output path."""
+    root = rt.report_root
+    folder = root / case_id
+    missing = {}
+    for row in await rt.store.list_evidence(case_id):
+        if row["kind"] != "report":
+            continue
+        path = Path(row["path"])
+        if (path.parent == folder and re.fullmatch(r"report_v[1-9]\d*\.json", path.name)
+                and not path.exists() and not path.is_symlink()):
+            missing[path.name] = row["sha256"]
+    if not missing or folder.resolve().parent != root.resolve() or folder.is_symlink():
+        return
+    for event in await rt.store.report_events_after(case_id, 0):
+        if event.type != "case.summary":
+            continue
+        report = event.data.get("report")
+        if not isinstance(report, dict) or report.get("case_id") != case_id:
+            continue
+        name = f"report_v{report.get('version')}.json"
+        if name not in missing:
+            continue
+        body = _report_bytes(report)
+        if hashlib.sha256(body).hexdigest() == missing[name]:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with (folder / name).open("xb") as output:
+                output.write(body)
+            del missing[name]
+    if missing:
+        log.warning("%d missing report files require backup restoration", len(missing))
+
+
 async def _write_once(case_id: str, *, refresh: bool) -> dict:
     rt = get_runtime()
+    if refresh:
+        try:
+            await _restore_missing_reports(rt, case_id)
+        except OSError:
+            log.warning("Could not restore missing report files")
     async with snapshot(rt.store):
         case = await rt.store.get_case(case_id)
         if case is None or refresh and case["status"] != "closed":
@@ -372,14 +415,20 @@ async def _generate(rt, case, messages, intel, current, records, facts, refresh)
                                    "message_id": i.get("message_id"), **({"span": i["span"]} if i.get("span") else {})}
                                   for i in intel if i.get("grounded", 1) and suspect]
     out_dir = rt.report_root / case_id
-    out_dir.mkdir(parents=True, exist_ok=True)
-    version = 1 + sum(1 for e in await rt.store.list_evidence(case_id) if e.get("kind") == "report")
+    out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # A missing file after a skipped version must never cause version reuse.
+    prior = [e for e in await rt.store.list_evidence(case_id) if e.get("kind") == "report"]
+    version = 1 + len(prior)
+    for row in prior:
+        match = re.fullmatch(r"report_v(\d+)\.json", Path(row["path"]).name)
+        if match:
+            version = max(version, int(match[1]) + 1)
     # An interrupted write may have left a file before its evidence row committed.
     while (out_dir / f"report_v{version}.json").exists():
         version += 1
     report["version"] = version
     path = out_dir / f"report_v{version}.json"
-    body = json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8")
+    body = _report_bytes(report)
     with path.open("xb") as output:
         output.write(body)
     await rt.store.add_evidence(case_id, "report", str(path), hashlib.sha256(body).hexdigest())

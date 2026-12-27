@@ -22,7 +22,7 @@ class Runtime:
 
     @property
     def report_root(self) -> Path:
-        return Path(self.demo_reports.name) if self.demo_reports is not None else Path("out/reports")
+        return Path(self.demo_reports.name) if self.demo_reports is not None else Path(self.settings.report_dir)
 
 
 _runtime: Optional[Runtime] = None

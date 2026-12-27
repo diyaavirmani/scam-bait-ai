@@ -113,7 +113,8 @@ FONT_CANDIDATES = [
 
 
 def export_root() -> Path:
-    return Path(os.getenv("EXPORT_DIR", "out/exports"))
+    from app.privacy import current_settings
+    return Path(current_settings().export_dir)
 
 
 def sha256_bytes(b: bytes) -> str:
@@ -764,11 +765,20 @@ def _write_file(folder: Path, name: str, data: bytes) -> dict:
     return {"name": name, "path": str(path), "sha256": sha256_bytes(data), "bytes": len(data)}
 
 
-def _read_package(folder: Path) -> Optional[dict]:
+def _read_package(folder: Path, fingerprint: str) -> Optional[dict]:
     try:
         manifest = json.loads((folder / MANIFEST).read_text("utf-8"))
-        for f in manifest["files"].values():  # a package with a missing or changed file is rebuilt
-            if sha256_bytes(Path(f["path"]).read_bytes()) != f["sha256"]:
+        if (not isinstance(manifest["files"], dict)
+                or manifest["case_id"] != folder.parent.name or manifest["package_id"] != folder.name
+                or manifest["content_sha256"] != fingerprint or set(manifest["files"]) != {"transcript", "csv", "pdf"}):
+            return None
+        for f in manifest["files"].values():
+            # A restored or moved manifest must never direct downloads to a different storage root.
+            path = folder / f["name"]
+            if path.parent != folder or str(path) != f["path"] or path.is_symlink():
+                return None
+            data = path.read_bytes()
+            if len(data) != f["bytes"] or sha256_bytes(data) != f["sha256"]:
                 return None
         return manifest
     except (OSError, ValueError, KeyError, TypeError):
@@ -784,10 +794,14 @@ async def evidence_package(case_id: str) -> dict:
         fingerprint = content_fingerprint(pack)
         package_id = "pkg_" + fingerprint[:16]
         folder = export_root() / case_id / package_id
-        manifest = _read_package(folder)
+        store = get_runtime().store
+        manifest = _read_package(folder, fingerprint)
         if manifest is not None:
-            return manifest
-        folder.mkdir(parents=True, exist_ok=True)
+            # A filesystem snapshot can be newer than the restored database.
+            logged = {(row["kind"], row["path"], row["sha256"]) for row in await store.list_evidence(case_id)}
+            if all((kind, f["path"], f["sha256"]) in logged for kind, f in manifest["files"].items()):
+                return manifest
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         base = f"{case_id}_{pack['stamp']}"
         transcript = _write_file(folder, base + "_transcript.txt", pack["transcript"].encode("utf-8"))
         pack["package_id"] = package_id
@@ -814,10 +828,10 @@ async def evidence_package(case_id: str) -> dict:
             "hash_note": HASH_NOTE,
             "files": {"transcript": transcript, "csv": csv_file, "pdf": pdf_file},
         }
-        _write_file(folder, MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
-        store = get_runtime().store
         for kind in ("transcript", "csv", "pdf"):
             await store.add_evidence(case_id, kind, manifest["files"][kind]["path"], manifest["files"][kind]["sha256"])
+        # Publish only after all three references are committed.
+        _write_file(folder, MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))
         return manifest
 
 

@@ -171,14 +171,7 @@ def install_store_hooks(store) -> None:
 # ---------------------------------------------------------------- retention and deletion
 CASE_TABLES = ("playground_requests", "playground_cases", "sms_inbox", "messages", "intel_items", "events", "case_transitions", "usage_records", "campaign_members",
                "reviews", "evidence", "evidence_reviews")
-REPORT_DIR = "out/reports"  # app.report writes out/reports/<case_id>/report_v<n>.json under the app's directory
 Kind = Literal["all", "synthetic", "real"]
-
-
-def app_export_dir() -> str:
-    """The folder the app writes evidence packages to: app.web.export.export_root (EXPORT_DIR, else out/exports)."""
-    from app.web.export import export_root
-    return str(export_root())
 
 
 def _resolve(path: str | Path, base: Path) -> Optional[Path]:
@@ -233,17 +226,22 @@ def purge_cases(db_path: str, *, retention_days: Optional[int] = None, case_id: 
 
     Paths are resolved the way the app wrote them. base_dir is the directory the app runs in (default: the current
     directory); a relative export_dir, report_dir or stored evidence path is taken relative to it. export_dir
-    defaults to the app's export folder (EXPORT_DIR, else out/exports) and report_dir to out/reports.
+    defaults to the app's EXPORT_DIR and report_dir to REPORT_DIR.
 
     Rows are deleted and committed first, then the files the evidence rows point to and the case's folders. Files
     are removed only inside export_dir and report_dir; an evidence path outside them is left in place, counted in
     files_outside_roots and listed in kept_paths (in a dry run: what would be left), because once its row is gone no
     later purge can find it. The audit record holds the counts, not the paths."""
+    from app.config import get_settings
+    settings = get_settings()
     base = Path(base_dir).expanduser().resolve() if base_dir else Path.cwd()
-    roots = [r for r in (_resolve(export_dir if export_dir is not None else app_export_dir(), base),
-                         _resolve(report_dir if report_dir is not None else REPORT_DIR, base)) if r is not None]
-    con = sqlite3.connect(db_path)
+    roots = [r for r in (_resolve(export_dir if export_dir is not None else settings.export_dir, base),
+                         _resolve(report_dir if report_dir is not None else settings.report_dir, base)) if r is not None]
+    # A misspelled database path must never create a new empty case store.
+    mode = "ro" if dry_run else "rw"
+    con = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=" + mode, uri=True)
     try:
+        con.execute("PRAGMA foreign_keys=ON")
         ids = select_cases(con, retention_days=retention_days, case_id=case_id, kind=kind)
         have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         tables = [t for t in CASE_TABLES if t in have]
@@ -284,8 +282,11 @@ def purge_cases(db_path: str, *, retention_days: Optional[int] = None, case_id: 
         for cid in ids:
             for folder in (root / cid for root in roots if CASE_ID_RE.match(cid)):
                 if folder.is_dir():
-                    shutil.rmtree(folder, ignore_errors=True)
-                    result["folders_removed"] += 1
+                    try:
+                        shutil.rmtree(folder)
+                        result["folders_removed"] += 1
+                    except OSError:
+                        result["file_errors"] += 1
         con.execute(AUDIT_DDL)
         con.execute("INSERT INTO audit_log (ts, action, case_id, actor, detail) VALUES (?,?,?,?,?)",
                     (utc_now(), "case.deleted" if case_id else "retention.purge", case_id, (actor or "")[:MAX_ACTOR],

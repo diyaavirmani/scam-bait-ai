@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+from pathlib import Path
 from typing import Optional
 
 import aiosqlite
@@ -40,6 +41,7 @@ CREATE TABLE IF NOT EXISTS evidence (
     id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT NOT NULL REFERENCES cases(id), kind TEXT NOT NULL,
     path TEXT NOT NULL, sha256 TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_evidence_case ON evidence(case_id, id);
 CREATE TABLE IF NOT EXISTS channel_preferences (
     ref TEXT PRIMARY KEY, consent TEXT NOT NULL DEFAULT '', blocked INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
@@ -149,7 +151,20 @@ class Store:
         self._lock = asyncio.Lock()  # one write at a time on the one connection
 
     async def init(self) -> None:
-        self._db = await aiosqlite.connect(self.path)
+        async with self._lock:
+            if self._db is not None:
+                return
+            if self.path != ":memory:":
+                Path(self.path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self._db = await aiosqlite.connect(self.path)
+            try:
+                await self._initialize()
+            except BaseException:
+                # Closing rolls back any unfinished migration and joins the worker.
+                await self.close()
+                raise
+
+    async def _initialize(self) -> None:
         self._db.row_factory = aiosqlite.Row
         from app.evidence import supports
 
@@ -161,7 +176,8 @@ class Store:
         await self._db.execute("PRAGMA synchronous=NORMAL")
         await self._db.execute("PRAGMA busy_timeout=5000")
         await self._db.execute("PRAGMA foreign_keys=ON")
-        await self._db.executescript(SCHEMA)
+        # Keep additive schema changes and their data backfills in one transaction.
+        await self._db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
         await self._migrate()
         await self._db.execute("CREATE INDEX IF NOT EXISTS idx_intel_norm ON intel_items(kind, norm)")
         await self._db.execute("CREATE INDEX IF NOT EXISTS idx_item_reviews ON evidence_reviews(case_id,kind,norm,id)")
@@ -246,11 +262,17 @@ class Store:
         except Exception:
             return False
 
-    async def _write(self, sql: str, params: tuple = ()) -> int:
+    async def _write(self, sql: str, params: tuple = (), *, affected: bool = False) -> int:
         async with self._lock:
-            cur = await self.db.execute(sql, params)
-            await self.db.commit()
-            return cur.lastrowid
+            try:
+                async with self.db.execute(sql, params) as cur:
+                    result = cur.rowcount if affected else cur.lastrowid
+                await self.db.commit()
+                return result
+            except BaseException:
+                # A rejected or cancelled statement can keep the single writer locked.
+                await self.db.rollback()
+                raise
 
     async def _all(self, sql: str, params: tuple = ()) -> list[dict]:
         async with self.db.execute(sql, params) as cur:
@@ -367,7 +389,7 @@ class Store:
                          t.get("explanation", ""), t.get("source", ""), t.get("ts") or now))
                 await self.db.commit()
                 return True
-            except Exception:
+            except BaseException:
                 await self.db.rollback()
                 raise
 
@@ -559,15 +581,13 @@ class Store:
         is stored with grounded=0 and upgraded in place when the sender later writes the value. role: what the
         sender used it for (app.evidence.infer_role). True when a row was added or upgraded."""
         from app.networks import normalise
-        async with self._lock:
-            cur = await self.db.execute(
-                "INSERT INTO intel_items (case_id, kind, value, message_id, first_seen, norm, grounded, role) "
-                "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(case_id, kind, value) DO UPDATE SET grounded=1, "
-                "message_id=excluded.message_id, role=excluded.role "
-                "WHERE intel_items.grounded=0 AND excluded.grounded=1",
-                (case_id, kind, value, message_id, utc_now(), normalise(kind, value), 1 if grounded else 0, role))
-            await self.db.commit()
-            return cur.rowcount == 1
+        return await self._write(
+            "INSERT INTO intel_items (case_id, kind, value, message_id, first_seen, norm, grounded, role) "
+            "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(case_id, kind, value) DO UPDATE SET grounded=1, "
+            "message_id=excluded.message_id, role=excluded.role "
+            "WHERE intel_items.grounded=0 AND excluded.grounded=1",
+            (case_id, kind, value, message_id, utc_now(), normalise(kind, value), 1 if grounded else 0, role),
+            affected=True) == 1
 
     async def intel_identity(self, case_id: str, kind: str, value: str) -> dict:
         return await self._one("SELECT id, first_seen FROM intel_items WHERE case_id=? AND kind=? AND value=?",
@@ -638,7 +658,5 @@ class Store:
 
     async def mark_seen(self, key: str) -> bool:
         """True the first time a key is seen, False after (Telegram update_id, Twilio callbacks)."""
-        async with self._lock:
-            cur = await self.db.execute("INSERT OR IGNORE INTO seen_keys (key, ts) VALUES (?,?)", (key, utc_now()))
-            await self.db.commit()
-            return cur.rowcount == 1
+        return await self._write("INSERT OR IGNORE INTO seen_keys (key, ts) VALUES (?,?)", (key, utc_now()),
+                                 affected=True) == 1

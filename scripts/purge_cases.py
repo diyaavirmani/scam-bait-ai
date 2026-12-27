@@ -6,7 +6,7 @@ reviews and evidence rows, its evidence and report files, then the case row (app
 an audit record (audit_log). Stop the app first (it keeps per-case state in memory).
 
 Files are found where the app wrote them. --app-dir is the directory the app runs in (default: this repository);
-DB_PATH, EXPORT_DIR, the report folder (out/reports) and the paths stored in evidence rows are resolved against it
+DB_PATH, EXPORT_DIR, REPORT_DIR and the paths stored in evidence rows are resolved against it
 when they are relative, so a cron job started in another directory deletes the same files. Paths given on the
 command line (--db, --export-dir, --report-dir) are resolved against the current directory as usual.
 
@@ -59,7 +59,7 @@ def main() -> int:
                     help="the directory the app runs in (default: this repository); relative DB_PATH, EXPORT_DIR, "
                          "report folder and stored evidence paths are resolved against it")
     ap.add_argument("--export-dir", default=None, help="default: EXPORT_DIR, else out/exports (relative to --app-dir)")
-    ap.add_argument("--report-dir", default=None, help="default: out/reports (relative to --app-dir)")
+    ap.add_argument("--report-dir", default=None, help="default: REPORT_DIR, else out/reports (relative to --app-dir)")
     ap.add_argument("--actor", default="", help="who ran the purge, for the audit record")
     args = ap.parse_args()
     settings = get_settings()
