@@ -26,7 +26,6 @@ Text chats arrive on Telegram (and the kept `POST /api/v1/honeypot` API). Live p
 | Deploy guide | [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) |
 | Evaluation | [Offline harness](#evaluation) · [Detection results](docs/EVAL_RESULTS.md) |
 | Audit of the old app and fixes | [docs/AUDIT.md](docs/AUDIT.md), [docs/CHANGES.md](docs/CHANGES.md) |
-| Hackathon | [DevDay Exchange Community Hackathon, New Delhi](https://luma.com/6t5uk4lo) |
 | Cerebras inference | [cerebras.ai](https://www.cerebras.ai) |
 | OpenAI platform | [platform.openai.com](https://platform.openai.com) |
 
