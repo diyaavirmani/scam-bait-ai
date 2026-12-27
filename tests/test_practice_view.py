@@ -108,3 +108,22 @@ async def test_private_track_requires_active_grant(monkeypatch):
     code, = rt.viewers.codes
     assert code in api.send_message.await_args.args[1]
     assert rt.viewers.codes[code].case_id == "one"
+
+
+async def test_completed_view_timing_and_pdf(tmp_path):
+    store = Store(str(tmp_path / "timing.db"))
+    await store.init()
+    try:
+        case = await store.new_case("call", "private", synthetic=True)
+        cid = case["id"]
+        end = "2026-12-27T10:10:11+00:00"
+        await store.add_message(cid, "scammer", "The fee is ₹2,500")
+        await store.commit_state(cid, 0, {"status": "closed", "conversation_mode": "closed"},
+                                 [dict(dimension="conversation_mode", revision=1, from_value="neutral",
+                                       to_value="closed", reason_code="done", ts=end)])
+        await store.update_case(cid, summary="Practice ended")
+        data = await web.snapshot(store, practice.Grant("call", cid, 1))
+        assert data["ended"] == end
+        assert web.practice_pdf("call", data).startswith(b"%PDF-")
+    finally:
+        await store.close()
