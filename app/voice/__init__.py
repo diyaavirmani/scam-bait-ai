@@ -93,6 +93,8 @@ async def voice_incoming(request: Request) -> Response:
     settings = rt.settings
     if settings.twilio_phone_number and form.get("To") != settings.twilio_phone_number:
         raise HTTPException(status_code=403, detail="forbidden")
+    if form.get("CallStatus") in state.TERMINAL_CALL_STATUSES:
+        return _twiml("<Hangup/>")
     notice = {}
     if settings.consent_required:
         version = settings.consent_notice_version
@@ -102,8 +104,8 @@ async def voice_incoming(request: Request) -> Response:
             action = settings.public_base_url + "/voice/incoming?" + urlencode({"consent": version})
             return _twiml(
                 f'<Gather input="dtmf" numDigits="1" action={quoteattr(action)} method="POST">'
-                '<Say>This is an automated AI assistant. Press one to agree to AI processing and storage '
-                'of the transcript for fraud investigation. Otherwise hang up.</Say></Gather><Hangup/>')
+                '<Say>This is an automated AI assistant. We use AI to check for fraud and save a transcript. '
+                'This service does not store call audio. Press one to agree or hang up.</Say></Gather><Hangup/>')
         if request.query_params["consent"] != version or form.get("Digits") != "1":
             return _twiml("<Hangup/>")
         notice = {"consent": "granted", "consent_notice_version": version}
@@ -111,6 +113,8 @@ async def voice_incoming(request: Request) -> Response:
     async with _locks.setdefault(call_sid, asyncio.Lock()):
         # A CallSid denotes one physical call, including after a restart. Unlike
         # chat IDs it must never start another investigation after closure.
+        if state.ended_case(call_sid) is not None:
+            return _twiml("<Hangup/>")
         previous = await rt.store.latest_case("call", f"call:{call_sid}")
         if previous and (previous["status"] == "closed" or previous.get("synthetic")):
             return _twiml("<Hangup/>")
@@ -146,7 +150,12 @@ async def _apply_callback(call_sid: str, path: str, form: dict[str, str]) -> Non
             if case["status"] != "closed":
                 entry = state.register_call(call_sid, case_id, state.mask_number(form.get("From")))
         elif not case_id:
-            return  # consent declined or an unrelated call
+            # A signed terminal callback can win the race with the initial incoming webhook.
+            # Remember it in the bounded call cache without storing a pre-consent case.
+            if (form.get("CallStatus") in state.TERMINAL_CALL_STATUSES
+                    or form.get("StreamEvent") in {"stream-stopped", "stream-error"}):
+                state.remember_ended(call_sid)
+            return
 
     ended = not entry or entry.ended
     if path == "/voice/stream-status":

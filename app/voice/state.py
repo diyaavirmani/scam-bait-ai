@@ -88,7 +88,7 @@ def mask_number(raw: Optional[str]) -> str:
     return "***" + digits[-4:] if len(digits) >= 4 else "***"
 
 
-def _tombstone(call_sid: str, case_id: str) -> None:
+def remember_ended(call_sid: str, case_id: str = "") -> None:
     _ended[call_sid] = case_id
     _ended.move_to_end(call_sid)
     while len(_ended) > TOMBSTONE_MAX:
@@ -106,7 +106,7 @@ def sweep(now: Optional[float] = None) -> int:
         stale = not entry.ended and now - entry.created_at >= STALE_ENTRY_S
         if old_end or stale:
             del _calls[sid]
-            _tombstone(sid, entry.case_id)
+            remember_ended(sid, entry.case_id)
             dropped += 1
     for tok, (_, exp) in list(_tokens.items()):
         if exp < now:
@@ -129,7 +129,7 @@ def get_call(call_sid: str) -> Optional[CallEntry]:
 
 
 def ended_case(call_sid: str) -> Optional[str]:
-    """case_id of a call that ended and was swept (tombstone), else None."""
+    """Return a swept case ID, an empty string for a pre-case terminal callback, or None."""
     return _ended.get(call_sid)
 
 
@@ -245,7 +245,7 @@ async def finish_call(call_sid: str, metrics: Optional[dict[str, Any]] = None) -
         if not entry.finalized and _calls.get(call_sid) is entry:
             # A later signed terminal callback can now recover the persisted open case.
             del _calls[call_sid]
-            _tombstone(call_sid, entry.case_id)
+            remember_ended(call_sid, entry.case_id)
     extra = {"metrics": metrics} if metrics else {}
     if not entry.finalized:
         extra["finalization_pending"] = True

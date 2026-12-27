@@ -23,11 +23,18 @@ router = APIRouter()
 
 TEXT_ONLY = "I can only check text messages. Please type or paste the message without private codes."
 START_REPLY = "I'm an automated assistant. Send a text message to start a new check. Never share PINs or passwords."
-HELP_REPLY = START_REPLY + " Use /stop to end this check, or /reset to start fresh."
+HELP_REPLY = START_REPLY + " Use /stop to end this check, /reset to start fresh or /privacy for data handling."
+PRIVACY_REPLY = (
+    "This automated assistant checks private text messages only. Text may be sent to AI providers and stored "
+    "for investigation and human review. Never send passwords, payment details or private codes. "
+    "Use /stop to end this check and withdraw consent. This does not delete earlier messages."
+)
 FALLBACK_REPLY = "I couldn't process that message. Please try again later."
 TYPING_INTERVAL = 4.0
 COMMAND = re.compile(r"^/(\w+)(?:@\w+)?(?:\s|$)")
-MEDIA = frozenset("animation audio contact document location photo poll sticker video video_note voice venue".split())
+MEDIA = frozenset(
+    "animation audio contact dice document game location paid_media photo poll sticker video video_note voice venue".split()
+)
 
 _api: Optional[TelegramAPI] = None
 _tasks: set[asyncio.Task] = set()
@@ -170,6 +177,9 @@ async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: 
     version = settings.consent_notice_version if settings.consent_required else ""
     match = COMMAND.match(text.strip())
     command = match.group(1).lower() if match else ""
+    if command == "privacy":
+        await api.send_message(chat_id, PRIVACY_REPLY)
+        return True
     if command in ("start", "reset", "stop"):
         if command == "stop" and settings.consent_required:
             await set_consent(store, ref, "")

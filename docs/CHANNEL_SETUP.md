@@ -11,7 +11,7 @@ export PYTHON_DOTENV_DISABLED=1
 .venv/bin/python -m pytest -q -s tests/test_phase5_integrated.py
 .venv/bin/python -m pytest -q tests/test_phase5_sms.py tests/test_phase5_reports.py \
   tests/test_phase5_network.py tests/test_b_telegram.py tests/test_telegram_lifecycle.py \
-  tests/test_v3_voice_channels.py tests/test_v3_ops_health.py
+  tests/test_v3_voice_channels.py tests/test_v3_ops_health.py tests/test_channel_reliability.py
 .venv/bin/python scripts/sim_calls.py --sessions 1 5
 .venv/bin/python scripts/fake_events.py --db "$(mktemp -d)/demo.db" --port 8011
 ```
@@ -22,7 +22,7 @@ export PYTHON_DOTENV_DISABLED=1
 
 ## Owner configuration
 
-Keep secrets out of version control. Use a test database and one worker. Set `PUBLIC_BASE_URL` to the public HTTPS origin, for example `https://verify.example.org`. Append the paths below without redirects. Preserve query strings, signed form fields and signature headers through the proxy.
+Keep secrets out of version control. Use a test database and one worker. Set `PUBLIC_BASE_URL` to the backend's public HTTPS origin even when the website uses another host, for example `https://verify.example.org`. Append the paths below without redirects. Preserve query strings, signed form fields and signature headers through the proxy.
 
 | Scope | Required for operation | Optional or conditional |
 |---|---|---|
@@ -46,15 +46,33 @@ From another terminal, check [liveness](http://127.0.0.1:8000/health/live), [rea
 
 ## Connect one channel at a time
 
+All URLs use the **backend** host. Replace the example host only after confirming the deployment has HTTPS, a durable database, long-lived WebSockets, provider access and a single running worker. Match the configured URL exactly for [signature validation](https://www.twilio.com/docs/usage/webhooks/webhooks-security).
+
+| Integration | Method | Backend URL | Configuration |
+|---|---|---|---|
+| [Twilio Voice](https://www.twilio.com/docs/voice) | POST | `https://verify.example.org/voice/incoming` | Incoming call webhook |
+| Call lifecycle | POST | `https://verify.example.org/voice/status` | Call status callback |
+| Stream lifecycle | POST | `https://verify.example.org/voice/stream-status` | Generated in [TwiML](https://www.twilio.com/docs/voice/twiml) |
+| Bidirectional audio | WSS | `wss://verify.example.org/voice/stream` | Generated per call, single-use token in stream parameters |
+| [Twilio Messaging](https://www.twilio.com/docs/messaging) | POST | `https://verify.example.org/sms/incoming` | Incoming [message webhook](https://www.twilio.com/docs/messaging/guides/webhook-request) |
+| [Delivery status](https://www.twilio.com/docs/messaging/guides/track-outbound-message-status) | POST | `https://verify.example.org/sms/status?ref=<receipt>` | Generated per submission |
+| [Telegram Bot API](https://core.telegram.org/bots/api) | POST | `https://verify.example.org/telegram/webhook` | Manual registration only |
+
+These are implemented routes tested with local fixtures. No public destination, provider configuration, audio quality, real call or live message delivery has been verified.
+
 **Telegram.** Create a test bot through [BotFather](https://core.telegram.org/bots/tutorial#obtain-your-bot-token). Review the existing destination with [getWebhookInfo](https://core.telegram.org/bots/api#getwebhookinfo). Registration is manual. Startup ignores `TELEGRAM_AUTO_WEBHOOK`. With permission to change the bot, run `.venv/bin/python scripts/set_telegram_webhook.py` once. It sets [the webhook](https://core.telegram.org/bots/api#setwebhook) to `POST /telegram/webhook`, keeps pending updates and requests message updates only. The separate webhook secret must match `X-Telegram-Bot-Api-Secret-Token`.
 
-Only private user text enters the investigation. Groups and bots are ignored. Attachments receive a rate-limited text-only notice. Use `/start` or `/reset` to close the old case and start fresh on the next text, `/help` for instructions and `/stop` to close silently and withdraw consent. When prompted, send `/agree` before the text. Telegram acceptance supplies no delivery or read receipt.
+Only private user text enters the investigation. Groups, bots and edited messages are ignored. Update IDs prevent duplicate processing. A provider rate limit pauses sending and uncertain sends are never retried automatically. Attachments receive a rate-limited text-only notice. Use `/start` or `/reset` to close the old case and start fresh on the next text, `/help` for instructions, `/privacy` for data handling even before consent and `/stop` to close silently and withdraw consent. When prompted, send `/agree` before the text. Telegram acceptance supplies no delivery or read receipt.
 
 **Twilio SMS.** Configure the [number webhook](https://www.twilio.com/docs/usage/webhooks/messaging-webhooks) or [Messaging Service](https://www.twilio.com/docs/messaging/services) to send form data to `POST /sms/incoming`. Match the account and number or service SID. The app returns empty TwiML, processes the message asynchronously and supplies `POST /sms/status?ref=<receipt>` per outbound message. Preserve the generated reference. A queued message needs a delivery callback to count as delivered.
 
-Only text up to 1,600 characters is processed. Media is never downloaded. Guidance can exceed the normal segment cap. [Advanced Opt-Out](https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out) takes precedence. `STOP` blocks replies and closes the case, `START` clears the block without reopening it, and `HELP` bypasses investigation. The app sends no keyword confirmation of its own. When consent is required, reply `AGREE` after the notice and resend the text.
+Only text up to 1,600 characters is processed. Media is never downloaded. Media-only messages receive empty TwiML. When text accompanies media only the text is processed. Guidance can exceed the normal segment cap. [Advanced Opt-Out](https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out) takes precedence. `STOP` blocks replies and closes the case, `START` clears the block without reopening it, and `HELP` bypasses investigation. The app sends no keyword confirmation of its own. When consent is required, reply `AGREE` after the notice and resend the text.
 
-**Twilio Voice.** Configure the number for `POST /voice/incoming` and call status for `POST /voice/status`. The returned [Stream instructions](https://www.twilio.com/docs/voice/twiml/stream) set `POST /voice/stream-status` and `wss://verify.example.org/voice/stream` using your host. Allow WebSocket upgrades. Keep [Twilio signature validation](https://www.twilio.com/docs/usage/webhooks/webhooks-security) on both channels. When consent is required, only a 1 keypress allows case creation and streaming. Check final transcript turns, playback events and closure on hang-up. The app stores no audio recording.
+Duplicate MessageSids are acknowledged without reprocessing. Fixed-number conversation keys remain unchanged. For a service pool each sender and receiving number has a separate history. Consent and opt-out still apply across that sender's service. Drain pending messages before upgrading. Legacy pooled text awaiting processing lacks a confirmed recipient number and is discarded on recovery. Earlier pooled cases remain available for review and expire under the ordinary inactivity policy. Outbound number selection remains with the Messaging Service.
+
+**Twilio Voice.** Configure the number for `POST /voice/incoming` and call status for `POST /voice/status`. The returned [Stream instructions](https://www.twilio.com/docs/voice/twiml/stream) set `POST /voice/stream-status` and `wss://verify.example.org/voice/stream` using your host. Allow WebSocket upgrades. Keep [Twilio signature validation](https://www.twilio.com/docs/usage/webhooks/webhooks-security) on both channels. When consent is required, only a 1 keypress on the [DTMF prompt](https://www.twilio.com/docs/voice/twiml/gather) allows case creation and streaming. No input falls through to hang-up. Check final transcript turns, playback events and closure on hang-up. The app stores a transcript and no audio recording. Caller speech resets the inactivity timer. After 25 seconds without detected speech an eligible conversation can receive one check-in. After 60 seconds of silence the bridge shuts down. Delayed transcription or background noise can affect these times. The assistant is instructed to avoid reading web addresses aloud. Actual speech needs a controlled call test.
+
+Signed terminal callbacks cannot reopen a closed case. A terminal callback arriving before any case exists is remembered only in the bounded in-memory call cache, which clears on restart.
 
 ## Owner checklist for a live smoke test
 

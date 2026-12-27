@@ -18,7 +18,7 @@ from twilio.request_validator import RequestValidator
 from app import orchestrator as orch
 from app.channels.identity import conversation_ref
 from app.config import Settings
-from app.models import utc_now
+from app.models import Reply, utc_now
 from app.orchestrator.completion import termination
 from app.persona.safety import chain_context, redact_secrets
 from app.runtime import get_runtime
@@ -50,12 +50,22 @@ def _sender_ref(s: Settings, sender: str) -> str:
     return conversation_ref("sms", f"{route}:{sender}", s.twilio_auth_token)
 
 
+def _conversation(s: Settings, sender_ref: str, receiver: str) -> str:
+    """Keep consent and opt-out service-wide, but never mix texts sent to different pool numbers."""
+    if not s.twilio_messaging_service_sid:
+        return sender_ref  # Preserve fixed-number conversations and their existing receipt keys.
+    return sender_ref + "/" + conversation_ref("sms", receiver, s.twilio_auth_token)
+
+
 def _eligible(row: dict, s: Settings) -> bool:
     """Recheck the current route and preferences before claiming work, including after restart."""
     if row["action"] == "STOP":
         return True  # Local closure has no destination and never submits a reply.
+    route, _, thread = row["ref"].partition("/")
+    if row["action"] == "text" and bool(thread) != bool(s.twilio_messaging_service_sid):
+        return False  # A legacy pooled receipt cannot establish its original To number.
     if (row["blocked"] or not configured(s) or not _ADDRESS.fullmatch(row["destination"])
-            or _sender_ref(s, row["destination"]) != row["ref"]):
+            or _sender_ref(s, row["destination"]) != route):
         return False
     if not s.consent_required:
         return row["action"] == "text"
@@ -128,7 +138,10 @@ async def incoming(request: Request) -> Response:
     if (data.get("MessagingServiceSid") != service if service
             else receiver != (s.twilio_sms_number or s.twilio_phone_number)):
         raise HTTPException(403, "Wrong destination")
+    if any(data.get(field, "") not in ("", "received", "receiving") for field in ("SmsStatus", "MessageStatus")):
+        return _ack()  # A misrouted delivery callback must not become participant text.
     ref = _sender_ref(s, sender)
+    thread = _conversation(s, ref, receiver)
     body = data.get("Body", "").strip()
     cmd = _command(data, body)
     if cmd == "text" and not body:
@@ -157,9 +170,9 @@ async def incoming(request: Request) -> Response:
             else:
                 cmd = "notice"
         if cmd == "text":
-            case = await store.current_case("sms", ref)
+            case = await store.current_case("sms", thread)
             recent = await store._all("SELECT body FROM sms_inbox WHERE ref=? AND action='text' "
-                                      "AND state IN ('queued','processing') ORDER BY id DESC LIMIT 5", (ref,))
+                                      "AND state IN ('queued','processing') ORDER BY id DESC LIMIT 5", (thread,))
             context = chain_context([r["body"] for r in reversed(recent)])
             body, _ = redact_secrets(body, context or (await orch._sender_context(case["id"]) if case else ""))
         else:
@@ -173,10 +186,12 @@ async def incoming(request: Request) -> Response:
                     "updated_at=excluded.updated_at", (ref, int(cmd == "STOP"), version if cmd == "agree" else "", utc_now()))
             if cmd == "STOP":
                 await store.db.execute("UPDATE sms_inbox SET destination='',body='',state='canceled' "
-                                       "WHERE ref=? AND state='queued' AND action!='STOP'", (ref,))
+                                       "WHERE (ref=? OR ref GLOB ?) AND state='queued' AND action!='STOP'",
+                                       (ref, ref + "/*"))
             await store.db.execute("INSERT INTO sms_inbox(sid, ref, created_at, body, destination, action, state) "
-                                   "VALUES(?,?,?,?,?,?,?)", (data["MessageSid"], ref, utc_now(), body,
-                                   sender if cmd in {"text", "notice"} else "", cmd, "queued" if queued else "done"))
+                                   "VALUES(?,?,?,?,?,?,?)",
+                                   (data["MessageSid"], thread if cmd == "text" else ref, utc_now(), body,
+                                    sender if cmd in {"text", "notice"} else "", cmd, "queued" if queued else "done"))
             await store.db.commit()
         except BaseException:
             await store.db.rollback()
@@ -207,7 +222,7 @@ async def recover() -> None:
     await store._write("UPDATE sms_inbox SET state='queued' WHERE state='processing' AND action='STOP'")
     if configured(get_runtime().settings):
         for row in await store._all("SELECT DISTINCT ref FROM sms_inbox WHERE state='queued'"):
-            _wake(row["ref"])
+            _wake(row["ref"].partition("/")[0])
 
 
 async def _process(ref: str) -> None:
@@ -216,8 +231,9 @@ async def _process(ref: str) -> None:
         while True:
             async with store.snapshot():
                 row = await store._one(
-                    "SELECT i.*,p.blocked,p.consent FROM sms_inbox i LEFT JOIN channel_preferences p ON p.ref=i.ref "
-                    "WHERE i.ref=? AND i.state='queued' ORDER BY i.id LIMIT 1", (ref,))
+                    "SELECT i.*,p.blocked,p.consent FROM sms_inbox i LEFT JOIN channel_preferences p ON p.ref=? "
+                    "WHERE (i.ref=? OR i.ref GLOB ?) AND i.state='queued' ORDER BY i.id LIMIT 1",
+                    (ref, ref, ref + "/*"))
                 if not row:
                     return
                 if not _eligible(row, get_runtime().settings):
@@ -243,8 +259,10 @@ async def _turn(row: dict) -> None:
     s, store = rt.settings, rt.store
     ref = row["ref"]
     if row["action"] == "STOP":
-        case = await store.current_case("sms", ref)
-        if case:
+        active = await store._all(
+            "SELECT id FROM cases WHERE channel='sms' AND status!='closed' AND (external_id=? OR external_id GLOB ?)",
+            (ref, ref + "/*"))
+        for case in active:
             await orch.finish_text(case["id"], "sms", "sms_opt_out")
         return
     if row["action"] == "notice":
@@ -267,14 +285,8 @@ async def _turn(row: dict) -> None:
     await store._write("UPDATE sms_inbox SET inbound_id=?,reply_id=? WHERE id=?", (inbound["mid"],reply.message_id,row["id"]))
     if reply.coalesced or not reply.text.strip():
         return
-    later = await store._all("SELECT action,body FROM sms_inbox WHERE ref=? AND id>? AND state='queued'", (ref,row["id"]))
-    if orch.reply_superseded(reply) or any(m["action"] == "STOP" or termination(m["body"]) or
-                                            orch.intent.interpret(m["body"], row["body"]).kind for m in later):
-        if reply.message_id:
-            await orch.record_delivery(cid, "sms", reply.message_id, "canceled")
-        return
     row.update(case_id=cid, reply_id=reply.message_id)
-    await _submit(row, reply.text, guidance=reply.mode == "guidance")
+    await _submit(row, reply.text, reply)
 
 
 async def _send(destination: str, body: str, callback: str) -> tuple[dict, str]:
@@ -305,9 +317,10 @@ async def _send(destination: str, body: str, callback: str) -> tuple[dict, str]:
         return {}, "uncertain"
 
 
-async def _submit(row: dict, text: str, guidance: bool = False) -> bool:
+async def _submit(row: dict, text: str, reply: Reply | None = None) -> bool:
     s = get_runtime().settings
     store = get_runtime().store
+    guidance = reply is not None and reply.mode == "guidance"
     estimate = segments(text)
     if len(text) > 1600 or (estimate > s.sms_max_segments and not guidance):
         await _record(row, "failed", error="length_limit")
@@ -315,8 +328,15 @@ async def _submit(row: dict, text: str, guidance: bool = False) -> bool:
     token = secrets.token_urlsafe(24)
     await store._write("UPDATE sms_inbox SET receipt=?,estimated_segments=? WHERE id=?", (token,estimate,row["id"]))
     await _record(row, "submitted")
-    if await store._one("SELECT 1 FROM channel_preferences WHERE ref=? AND blocked=1", (row["ref"],)) or await store._one(
-            "SELECT 1 FROM sms_inbox WHERE ref=? AND id>? AND action='STOP'", (row["ref"],row["id"])):
+    group = row["ref"].partition("/")[0]
+    # A stop or help cue can arrive while the delivery record is committing. Check at dispatch.
+    blocked = await store._one("SELECT 1 FROM channel_preferences WHERE ref=? AND blocked=1", (group,))
+    later = await store._all(
+        "SELECT action,body FROM sms_inbox WHERE id>? AND ((ref=? AND action='STOP') "
+        "OR (ref=? AND action='text' AND state='queued'))", (row["id"], group, row["ref"]))
+    if blocked or (reply and orch.reply_superseded(reply)) or any(
+            m["action"] == "STOP" or termination(m["body"]) or orch.intent.interpret(m["body"], row["body"]).kind
+            for m in later):
         await _record(row, "canceled")
         return False
     obj, error = await _send(row["destination"], text, s.public_base_url + "/sms/status?ref=" + token)
@@ -363,7 +383,12 @@ async def status(request: Request) -> Response:
     data = await _form(request)
     outcome, sid = data.get("MessageStatus", ""), data["MessageSid"]
     ref = request.query_params.get("ref", "")
-    row = await get_runtime().store._one("SELECT * FROM sms_inbox WHERE receipt=? OR outbound_sid=?", (ref, sid))
+    # An explicit receipt must match. A SID-only callback is for provider-level defaults.
+    store = get_runtime().store
+    if ref:
+        row = await store._one("SELECT * FROM sms_inbox WHERE receipt=?", (ref,))
+    else:
+        row = await store._one("SELECT * FROM sms_inbox WHERE outbound_sid=?", (sid,))
     if row and outcome in _ORDER and outcome != "submitted":
         await _record(row, outcome, sid, data.get("NumSegments"))
     return Response(status_code=204)

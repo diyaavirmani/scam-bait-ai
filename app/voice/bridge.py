@@ -70,6 +70,8 @@ UTTERANCE_PAUSE_S = 0.5  # close an utterance after this long without a new tran
 START_WAIT_S = 15.0  # how long to wait for Twilio's "start" after the socket opens
 LIVE_CONNECT_TIMEOUT_S = 10.0  # WebSocket handshake with GPT-Live
 LIVE_START_TIMEOUT_S = _env_float("VOICE_LIVE_START_TIMEOUT_S", 12.0)  # stream start -> session.started, at most
+SILENCE_PROMPT_S = 25.0  # one check-in per caller pause
+SILENCE_END_S = 60.0  # continuous caller inactivity, not a limit on call duration
 CLOSE_WAIT_S = 2.0  # how long to keep reading for session.closed after session.close
 SIDE_TASK_WAIT_S = 5.0  # how long cleanup waits for the outbox (and, after the seal, for late lines)
 SEND_TIMEOUT_S = _env_float("VOICE_SEND_TIMEOUT_S", 5.0)  # one send (lock wait included) to GPT-Live or Twilio
@@ -201,6 +203,7 @@ class CallBridge:
         self._t0 = 0.0  # set when run() starts (event loop clock)
         self._started_at: Optional[float] = None
         self._first_audio_at: Optional[float] = None
+        self._caller_activity = 0.0  # speech for inactivity checks, independent of response latency
         self._last_caller_at: Optional[float] = None
         self._turn_caller_at: Optional[float] = None
         self._usage_seconds: Optional[float] = None
@@ -441,6 +444,27 @@ class CallBridge:
         except asyncio.TimeoutError:
             if not self._end.is_set():
                 await self._fail(f"GPT-Live did not start within {LIVE_START_TIMEOUT_S:g} s")
+            return
+
+        # Twilio can keep delivering silence frames indefinitely. Only observed caller speech
+        # resets the timer. Never speak over a recording or restart a closed interaction.
+        reminded = None
+        while not self._end.is_set() and self._investigating:
+            last = self._caller_activity
+            delay = SILENCE_END_S if last == reminded else SILENCE_PROMPT_S
+            await asyncio.sleep(max(0, last + delay - self._now()))
+            if self._end.is_set() or not self._investigating or self._stopping:
+                return
+            if last != self._caller_activity:
+                continue
+            if self._now() - last >= SILENCE_END_S:
+                self.provider_disconnected("caller_silence")
+                return
+            reminded = last
+            if (self.mode in {"neutral", "clarification", "persona"} and not self._withhold
+                    and not self.tracker.playing() and not self._live_lock.locked()
+                    and not orchestrator.assistance_pending(self.case_id)):
+                await self._send_live(lp.commentary_append(modes.SILENCE_COMMENTARY, self._event_id("silence")))
 
     async def cleanup(self, tw: Optional[asyncio.Task] = None, lv: Optional[asyncio.Task] = None) -> None:
         """Deterministic, idempotent shutdown (runs once even if stop, socket close and the status callback all
@@ -619,6 +643,7 @@ class CallBridge:
             self._schedule_settle()
 
     async def _on_vad_speech(self) -> None:
+        self._caller_activity = self._now()
         resp = self.tracker.playing()
         if resp is None:
             return
@@ -665,6 +690,7 @@ class CallBridge:
                 elif kind == lp.OUTPUT_TRANSCRIPT_DELTA:
                     await self._on_transcript("persona", ev)
                 elif kind in lp.SPEECH_STARTED_EVENTS:
+                    self._caller_activity = self._now()
                     await self._clear("barge_in")
                 elif kind == lp.USAGE_UPDATED:
                     self._usage_seconds = lp.usage_seconds(ev) or self._usage_seconds
@@ -688,6 +714,7 @@ class CallBridge:
             return
         self.session_id = (ev.get("session") or {}).get("id")
         self._started_at = self._now()
+        self._caller_activity = self._started_at
         self.live_started.set()
         if not self._accepting_media:
             return
@@ -951,6 +978,8 @@ class CallBridge:
         if end_ms is not None:
             utt.end_ms = end_ms
         if speaker == "caller":
+            if delta.strip():
+                self._caller_activity = now
             self._last_caller_at = now
             if not self._closing:  # whitespace deltas too: they complete a held word
                 if self.tracker.caller_speech(delta, now, evidence_at=utt.first_at) is not None:
