@@ -188,6 +188,14 @@ async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: 
     command = match.group(1).lower() if match else ""
     # Keep practice consent separate from ordinary participation. A grant covers
     # one new case only, even after a restart or a later change to the allowlist.
+    if command == "track":
+        if (eligible and case and case.get("synthetic") and
+                await has_consent(store, ref + ":practice", case["id"] + ":" + version)):
+            code = rt.viewers.issue("telegram", case["id"])
+            await api.send_message(chat_id, f"Private practice page code: {code}. Use once within 3 minutes. Do not share.")
+        else:
+            await api.send_message(chat_id, "Start an authorised /practice exercise and send the first fictional line before /track.")
+        return True
     if command == "practice":
         if not eligible:
             await api.send_message(chat_id, "Practice is restricted to authorised testers. Use /help for options.")

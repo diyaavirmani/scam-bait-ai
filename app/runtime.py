@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from typing import Any, Optional
 
 from app.config import Settings
+from app.practice import Viewers
 from app.channel_health import ChannelHealth
 from app.providers.health import ProviderHealth
 
@@ -22,6 +23,7 @@ class Runtime:
     demo_reports: Optional[TemporaryDirectory] = None
 
     channels: ChannelHealth = field(default_factory=ChannelHealth)
+    viewers: Viewers = field(default_factory=Viewers)
 
     @property
     def report_root(self) -> Path:

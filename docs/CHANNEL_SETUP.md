@@ -104,3 +104,12 @@ export PYTHON_DOTENV_DISABLED=1
 ```
 
 The simulator checks isolation, interruptions, closure, report generation and cleanup. It cannot establish telephone capacity. No provider delivery is verified by these tests. A real test requires separate approval for the call, messaging and any provider costs. Confirm one investigation per session, the correct transcript, suppression after stop and eventual `report_state.status=available` at authenticated `GET /api/v1/cases/{case_id}`. Recheck Telegram routing, pending count and error status. Stop on duplicate replies, failed consent or uncertain delivery. Restore the previous routing if necessary. Record only redacted outcomes.
+
+### Follow an authorised practice exercise
+
+Open **Try it!** and choose Call or SMS (via Telegram). The pages use the published service destinations. Practice requires existing tester permissions. Neither a published phone number nor a public bot link grants practice access.
+
+* **/try/call** - Use a verified trial caller matching VOICE_DEMO_CALLER, with PUBLISH_VOICE=1 and VOICE_TRANSPORT=gather. Listen to the disclosure and consent with 2 or 4. Enter the spoken viewer code on the page. Hang up after the exercise. Configure signed POST callbacks to /voice/incoming and /voice/status. Speech turns use the returned Gather action.
+* **/try/telegram** - Use a private chat listed in TELEGRAM_DEMO_USER_IDS. Send /practice, read the notice, /agree if consenting, then one fictional line and /track. Type the private code into the page. Finish with /stop. Use the existing secret-protected /telegram/webhook registration.
+
+One-time codes last three minutes. Viewer access is scoped to one synthetic case and expires after 30 minutes or a worker restart. Use the existing single worker. Report printing and CSV run in the paired browser. The view polls for committed turns and follows report updates for a minute after closure. It cannot display other investigations. Check /health/diagnostics as an operator for registration and practice availability. A configured channel awaiting its first event still needs a real authorised exercise to verify delivery.

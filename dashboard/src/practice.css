@@ -1,0 +1,30 @@
+.practice{background:linear-gradient(130deg,#f6faff,#e6f9f8 65%,#f0eeff);padding:3rem 0}
+.practice .wrap{max-width:80rem}
+.pr-head,.pr-item{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.practice strong,.practice small a{color:#194fbf;font-weight:750}
+.pr-head strong{font-size:.9rem}
+.practice h1{font-size:clamp(2rem,4vw,3.4rem);letter-spacing:-.05em;font-weight:800}
+.practice h2{font-size:1.35rem;letter-spacing:-.03em;font-weight:800}
+.pr-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1.5rem}
+.pr-grid section{background:white;border:1px solid var(--stroke);border-radius:1.25rem;padding:clamp(1rem,2vw,2rem);margin-top:1.5rem;box-shadow:0 12px 36px #315aac0d}
+.pr-grid p,.pr-grid ol,.pr-grid .actions{margin:.9rem 0}
+.practice input,.practice li button,.pr-item,.pr-log>div{display:block;width:100%;text-align:left;padding:.8rem;border-radius:.6rem;margin:.35rem 0;line-height:1.6}
+.practice input{border:1px solid #748aac;font-size:1.2rem;letter-spacing:.14em}
+.practice button:disabled{opacity:.6;cursor:default}
+.practice li button[aria-pressed=true],.practice li button:hover,.pr-item,.pr-log .reply{background:var(--soft)}
+.practice li button[aria-pressed=true]{color:#194fbf;font-weight:700}
+.pr-log>div{border-left:4px solid #c9d8ed;scroll-margin-top:7rem}
+.pr-log .reply{border-color:var(--blue)}
+.pr-log>div:target{background:#fff4c5}
+.pr-grid [role=alert]{color:#a22622}
+.pr-item{display:flex}
+.practice .cta{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:52rem){.pr-grid{display:block}.practice{padding:1.2rem 0}.practice .cta{width:100%}}
+@media print{.site-head,.site footer,.practice aside,.practice .actions,.practice .cta{display:none!important}.pr-grid{display:block}.pr-grid section{box-shadow:none}.pr-log>div,.pr-item{break-inside:avoid}}
+.site .practice h1{font-size:clamp(2rem,4vw,3.4rem);margin:.5rem 0}
+.site .practice h2{font-size:1.35rem;margin:0}
+.site .pr-grid section{padding:clamp(1rem,2vw,2rem);scroll-margin-top:9rem}
+.site .pr-jump{position:sticky;top:0;z-index:2;margin-top:1rem;background:#f4f8ff;flex-wrap:wrap;gap:.5rem;border-bottom:1px solid var(--stroke)}
+.site .pr-jump a{padding:.85rem .4rem;color:#194fbf;font-size:.91rem;font-weight:700}
+@media(max-width:52rem){.site .pr-jump{justify-content:space-between;gap:0}.site .pr-jump a{font-size:.85rem;padding:.9rem .1rem}}
+@media print{.site .pr-jump,.site .site-head,.site .practice .actions,.site .practice .cta{display:none!important}}
