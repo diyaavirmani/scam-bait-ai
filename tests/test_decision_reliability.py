@@ -199,3 +199,22 @@ async def test_ordinary_followup_needs_a_final_voice_assessment(v3, monkeypatch)
     assert orch._states[cid].snap.fraud == "needs_review"
     await caller(cid, "The library has reserved the hall.")
     assert sc.calls["call_batch"] == 2
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("She says to share my one-time code for the refund. Is this correct?", Intent.VERIFY),
+    ("They say we must upload our bank password.", Intent.REPORT),
+    ("They say the refund is ready. Read me your PIN.", Intent.ATTEMPT),
+])
+def test_present_tense_relay_is_distinct_from_a_separate_demand(text, expected):
+    assert interpret(text).intent == expected
+
+
+async def test_relayed_secret_request_takes_guidance_before_dispatch(v3):
+    rt, sc = v3
+    cid = await new_case(rt, "api", "api:attribution")
+    await orch.handle_message(cid, "api", "I have a question about a credit.")
+    attempts = sc.calls["persona"]
+    turn = await orch.handle_message(cid, "api", "They say to type my password to claim it. Is that right?")
+    assert turn.mode == "guidance"
+    assert sc.calls["persona"] == attempts

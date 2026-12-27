@@ -416,6 +416,7 @@ _RECEIVED_NOTICE = re.compile(
 _RELAYED_ASK = re.compile(
     r"\b(?:they|he|she|someone|somebody|recruiter|employer|buyer|agent|seller|office|officer|company|caller|judge) "
     r"(?:had |have |just )?(?:wanted (?:me|him|her|us) to|asked (?:him|her|us|me) to|threatened|ordered (?:him|her|us|me)|"
+    r"says? (?:to (?=[^.!?;,]{0,48}\b(?:my|our)\b)|(?:that )?(?:i|we) (?:should|must|have to|need to)\b)|"
     r"called (?:my|mom|dad|mum)|wrote|demanded|promised|claim(?:s|ed)|wants (?:the|my)|want (?:₹|\d))"
     r"|\b(?:it|notice|message|demand|letter|text) (?:promised|said|asked|says|reads|demands)\b"
     r"|\b(?:maa?ng(?:a|i|e|te| rah\w+)|demand kar rah\w*|keh rah\w*|bol rah[ae] (?:the|tha)|"
@@ -588,7 +589,8 @@ def interpret(text: str, previous: str = "") -> Signal:
     if quotes and _INCIDENT_ACCOUNT.search(line) and _THIRD_PARTY.search(speaker):
         reported = True
     complaint = bool(_COMPLAINT.search(speaker))
-    verify = _verification(speaker, context)
+    verify = _verification(speaker, context) or bool(
+        reported and risk and re.search(r"\b(?:is|was) (?:this|it|that) (?:right|correct|standard)\s*\?", speaker))
     advice = bool(_ADVICE.search(speaker) or context and _PROTECTIVE.search(speaker)
                   or re.search(r"(?:क्या|कैसे).{0,30}(?:हटाना|मिटाना|बचाना|रोकना|सुरक्षित|बचें|छिपाना)", speaker))
     # A caller offering help and then asking the listener for a secret
