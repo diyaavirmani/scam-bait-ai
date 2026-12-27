@@ -36,7 +36,7 @@ Set `VOICE_ENABLED=0` explicitly for text-only operation because Twilio settings
 
 ### Check the normal server before routing traffic
 
-The provider-backed server checks Cerebras during startup, including in synthetic mode. The [offline demo](configuration.md#run-the-offline-playground) skips this check. Set `OFFLINE_DEMO=0` on the separate provider-backed service. After approval, use a fresh shell with the intended settings.
+The provider-backed server checks Cerebras during startup, including in synthetic mode. The [offline demo](configuration.md#run-the-offline-site) skips this check. Set `OFFLINE_DEMO=0` on the separate provider-backed service. After approval, use a fresh shell with the intended settings.
 
 ```sh
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1

@@ -1,6 +1,6 @@
 # ScamBait AI | Open Innovation submission draft
 
-Cosmicraft Labs lists a 30-hour development and submission window ending **27 December 2026 at 8 pm IST**. The [official Unstop listing](https://unstop.com/hackathons/ai-agent-hackathon-2026-cosmicraft-labs-1852831) calls for a public source repository and README, a working deployment and a public demonstration video of at most three minutes. The public page showed registration closed. The authenticated form, field lengths, team eligibility and declarations remain unverified. The alternatives below are working copy. Use the form's actual limits before submitting.
+The [official listing](https://unstop.com/hackathons/ai-agent-hackathon-2026-cosmicraft-labs-1852831) calls for public source, a working deployment and a public demonstration video of at most three minutes. Eligibility and the authenticated submission fields remain unverified.
 
 **Provenance.** ScamBait AI builds on a pre-existing application. The [migration record](../MIGRATION.md) and commit history distinguish the imported code from later work. Do not present all of it as built during the event. Check eligibility for a project with an existing foundation before accepting any declaration.
 
@@ -18,7 +18,7 @@ Suspicious calls and messages often arrive in fragments. ScamBait AI follows the
 
 **Project description**
 
-A job offer asks for a registration fee. A second message threatens account closure and uses the same link. A third person quotes the offer and asks how to recover a payment. ScamBait AI treats these as separate conversations. It reassesses intent as each participant adds context and keeps a checklist of what the evidence supports. A reviewer can follow a link back to the message, reject an extraction and inspect the resulting report revision. The same investigation logic handles incoming calls, SMS, Telegram text and an isolated playground. The offline demonstration uses fictional inputs and deterministic responses.
+A job offer asks for a registration fee. A second message threatens account closure and uses the same link. A third person quotes the offer and asks how to recover a payment. ScamBait AI treats these as separate conversations. It reassesses intent as each participant adds context and keeps a checklist of what the evidence supports. A reviewer can follow a link back to the message, reject an extraction and inspect the resulting report revision. The same investigation logic handles incoming calls, SMS and Telegram text. The offline demonstration uses fictional inputs and deterministic responses.
 
 **Detailed description**
 
@@ -28,7 +28,7 @@ ScamBait AI keeps each conversation separate and reassesses the speaker's purpos
 
 Reviewers can inspect a proposed amount or payment address in the source message. When two cases share an eligible identifier, the interface shows the reason for the connection. If a reviewer rejects the only shared observation, the link disappears. The report updates while earlier versions remain available. A claimed payment stays distinct from an independently verified transaction.
 
-The playground demonstrates this process with fictional conversations and local decisions. It shares the investigation code used by the voice and text adapters. The prototype supports English, Hindi and mixed-language messages, with measurable gaps in indirect speech, recovery requests and changing speaker roles. It is designed to help a person review evidence and respond consistently. It cannot verify account ownership, guarantee financial recovery or file an official complaint.
+The public website illustrates a suspicious conversation and provides native handoffs when destinations are enabled. The reviewed cases in the walkthrough use synthetic fixtures. Real channel delivery and provider accuracy remain unverified.
 
 ## Supporting fields
 
@@ -39,7 +39,7 @@ The playground demonstrates this process with fictional conversations and local 
 | Agent behavior | Read bounded context, reconsider intent, evaluate risk and select a permitted response. Respect consent and human decisions. Stop when appropriate and prepare a reviewable report. |
 | Architecture | One FastAPI worker serves a React dashboard, processes channel events and commits decisions to SQLite. Server-sent events refresh the interface. Voice media uses a separate WebSocket. |
 | Stack | Python, FastAPI, SQLite, React, TypeScript, Vite, Tailwind, Twilio and Telegram text. Provider-backed configurations use Cerebras and OpenAI. |
-| Practical use | A support team can triage a forwarded request. A fraud analyst can inspect repeated payment instructions. Trainers can rehearse the difference in the synthetic playground. |
+| Practical use | A support team can triage a forwarded request. A fraud analyst can inspect repeated payment instructions. |
 | Differentiation | A reviewer can see which exact message created a link and how removing that observation changes the current case, the related case and their reports. Similar language alone cannot establish identity. |
 | Challenges | Keeping speaker changes separate from intent, preventing stale replies after withdrawal, distinguishing demands from losses and maintaining report versions after a correction. |
 | Evidence | In a controlled replay, 240 adapter runs represented 60 unique scenarios. All 240 reports agreed with their own case snapshots. The four channels agreed on report facts for 59 scenarios. See [methods and limitations](evaluation/intent-and-checklist-results.md). |
@@ -48,14 +48,14 @@ The playground demonstrates this process with fictional conversations and local 
 
 ## Recording and links
 
-Use the [timed narration, exact inputs and fallback sequence](demo.md). The local recording is about 2 minutes 3 seconds. Its simulated mode must remain visible. If judges require a live model demonstration, obtain explicit budget approval and record a bounded provider-backed run before publication.
+Use the [updated walkthrough](demo.md). The previous rehearsal used an older interface. Keep that recording private.
 
 | Submission item | Current result | Required check |
 |---|---|---|
 | [Source](https://github.com/diyaavirmani/scam-bait-ai) and [README](../README.md) | Private. Public access blocked. | Resolve historical image privacy and reuse permissions, then obtain explicit visibility approval. Check anonymously. |
 | [Architecture](architecture.md) and [evaluation](evaluation/phase13-summary.md) | Available within the repository | Verify relative links from the public README after publication. |
-| Application and playground | No public URL available | Authorize isolated hosting, run the [deployment checks](operations.md) and open the root and playground in a fresh browser. |
-| Video | Local narrated MP4 and captions only | Approve hosting. Verify signed-out playback, duration, readable text and sound. |
+| Application | No verified public URL | Authorise hosting, run the [deployment checks](operations.md) and verify the public site. |
+| Video | The previous local recording shows the older interface. | Record the current interface and approve publication before using a video link. |
 | Unstop | No submission made | Check the team's authenticated form and all declarations. Paste verified public links only after approval. |
 
 Suggested GitHub About text is "Investigate suspicious calls and messages with context-aware assistance, source-linked evidence, human review and versioned reports." Suggested topics include `ai-agent`, `fraud-detection`, `fastapi`, `react`, `twilio` and `telegram-bot`.
@@ -67,5 +67,5 @@ Suggested GitHub About text is "Investigate suspicious calls and messages with c
 | Idea, development and feasibility (40%) | One case pipeline, protected assistance, source review, relationship changes and reproducible exports | Intent and checklist gaps, unverified live AI and eligibility of prior work |
 | UI/UX (25%) | Ten local browser journeys, mobile controls and keyboard review | Assistive technology and physical devices remain untested |
 | Deployment and implementation (15%) | Working local application with an isolated hosting configuration | Public hosting and smoke testing remain blocked |
-| Explanation and presentation (10%) | README, diagrams, timed walkthrough and narrated recording | Public video link pending |
+| Explanation and presentation (10%) | README, diagrams and a revised walkthrough | Public video link pending |
 | Quiz (10%) | Participant activity | Outside engineering verification |

@@ -2,7 +2,9 @@
 
 [Configuration](configuration.md) · [API](api.md) · [Operations](operations.md)
 
-One FastAPI worker serves the dashboard and the public playground. [Runtime](../app/runtime.py) owns the SQLite connection, event bus and optional model clients. Case locks, active calls, pending reports and stream subscribers live in that process. Restarting loses those in-memory objects. A file-backed database can recover committed records.
+One FastAPI worker serves the public information site and the operator dashboard. [Runtime](../app/runtime.py) owns the SQLite connection, event bus and optional model clients. Case locks, active calls, pending reports and stream subscribers live in that process. Restarting loses those in-memory objects. A file-backed database can recover committed records.
+
+The public site does not open the case store or an event stream in the browser. It receives only explicitly published service destinations in server-rendered attributes. The telephone and SMS links hand control to a device application. The Telegram link opens the configured bot. A phone click cannot prove that a call started or identify a caller. Only authenticated operators can see real transcripts. Browser requests never select a call by a guessed number.
 
 ## From a message to a decision
 
@@ -55,7 +57,7 @@ flowchart TD
 
 [Evidence records](../app/evidence.py) distinguish a requested amount from a reported payment and preserve corrections. A reviewer can replace an observation only with another supported value from that investigation. A case review changes the assessment. An item review changes how one observation is used.
 
-[Exact networks](../app/networks.py) join eligible suspected or confirmed cases through shared identifiers. A name, amount or IFSC code alone cannot join cases. [Related cases](../app/related.py) also compare sender wording independently. A repeated script can suggest a lead without establishing a shared sender. Synthetic and real records are separated for matching. Playground comparisons stay within the visitor's session. [Campaign groups](../app/campaigns.py) exclude playground cases and never decide fraud.
+[Exact networks](../app/networks.py) join eligible suspected or confirmed cases through shared identifiers. A name, amount or IFSC code alone cannot join cases. [Related cases](../app/related.py) also compare sender wording independently. A repeated script can suggest a lead without establishing a shared sender. Synthetic and real records are separated for matching. Internal fixture comparisons stay within their authenticated session. [Campaign groups](../app/campaigns.py) exclude internal test cases and never decide fraud.
 
 ## Report lifecycle
 
