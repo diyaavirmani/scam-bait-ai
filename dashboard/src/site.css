@@ -108,15 +108,17 @@ html:has(#site-nav[open]) { overflow: hidden; }
   /* Reserve the whole transcript from the first frame so later turns never move the card. */
   .call :where(.transcript, .utterance, dl) { animation: show-turn .32s ease-out backwards; }
   .call .utterance { animation-delay: .55s; }
-  .call .utterance.agent { animation-delay: 1.85s; }
-  .call dl { animation-delay: 3s; }
+  .call .utterance + .utterance { animation-delay: 1.85s; }
+  .call .utterance + .utterance + .utterance { animation-delay: 3s; }
+  .call .utterance + .utterance + .utterance + .utterance { animation-delay: 4.15s; }
+  .call dl { animation-delay: 5.15s; }
 }
 .call time { font-variant-numeric: tabular-nums; color: var(--hover); font-size: .9rem; font-weight: 700; }
 .call .transcript, .call dl div { justify-content: space-between; }
 .call .transcript span { display: inline-flex; align-items: center; gap: .36rem; font-size: .84rem; font-weight: 600; color: var(--body); }
-.utterance { margin-top: 1rem; padding-left: 1rem; border-left: 3px solid var(--stroke); }
+.utterance { overflow-wrap: anywhere; margin-top: .75rem; padding-left: 1rem; border-left: 3px solid var(--stroke); }
 .utterance strong { font-size: .92rem; }
-.site .utterance p { font-size: clamp(1rem,1.18vw,1.25rem); margin-top: .18rem; line-height: 1.58; color: #233e61; }
+.site .utterance p { font-size: clamp(1rem,1.1vw,1.125rem); margin-top: .12rem; line-height: 1.48; color: #233e61; }
 .utterance.agent { border-color: var(--blue); }
 .agent strong { color: var(--hover); }
 .site mark { font-weight: 700; color: var(--navy); background: #e5dcff; padding: .03em .2em; border-radius: .22rem; }
@@ -165,6 +167,9 @@ html:has(#site-nav[open]) { overflow: hidden; }
 .site footer nav { flex-wrap: wrap; row-gap: .3rem; }
 .site footer small { margin-top: 1.4rem; }
 
+@media (min-width: 52rem) {
+  #channels .columns { grid-template-columns: 1fr 1fr; }
+}
 @media (min-width: 80rem) {
   .site-head nav, .site-head .cta { font-size: clamp(1rem,1.14vw,1.1875rem); }
   .site .columns p { max-width: 40ch; font-size: clamp(1rem,1.22vw,1.25rem); }

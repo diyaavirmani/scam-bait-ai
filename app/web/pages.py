@@ -4,10 +4,11 @@ from __future__ import annotations
 import re
 from html import escape
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+
+from app.config import ACCOUNT_SID, BOT_USERNAME, PHONE_NUMBER, valid_origin, valid_telegram_secret
 
 router = APIRouter()
 
@@ -31,26 +32,20 @@ def _origin(request: Request) -> str:
     if settings is None:
         return ""
     base = settings.public_site_url or settings.public_base_url
-    if re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", base) and urlsplit(base).hostname:
-        return base
-    return ""
+    return base if valid_origin(base) else ""
 
 
 def destinations(settings) -> dict[str, str]:
     """Only deliberately published service addresses enter public HTML."""
-    from app.channels.sms import configured
-    if settings is None or not settings.is_live or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", settings.public_base_url):
+    if settings is None or not settings.is_live or not valid_origin(settings.public_base_url):
         return {}
     public = {}
-    number = re.compile(r"[+][1-9][0-9]{7,14}")
     if (settings.publish_voice and settings.voice_enabled and settings.twilio_auth_token
-            and re.fullmatch(r"AC[0-9a-fA-F]{32}", settings.twilio_account_sid)
-            and number.fullmatch(settings.twilio_phone_number)):
+            and ACCOUNT_SID.fullmatch(settings.twilio_account_sid)
+            and PHONE_NUMBER.fullmatch(settings.twilio_phone_number)):
         public["voice"] = settings.twilio_phone_number
-    if settings.publish_sms and configured(settings) and number.fullmatch(settings.twilio_sms_number):
-        public["sms"] = settings.twilio_sms_number
-    if (settings.telegram_bot_token and settings.telegram_webhook_secret and
-            re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{1,28}bot", settings.public_telegram_username, re.I | re.ASCII)):
+    if (settings.telegram_bot_token and valid_telegram_secret(settings.telegram_webhook_secret) and
+            BOT_USERNAME.fullmatch(settings.public_telegram_username)):
         public["telegram"] = settings.public_telegram_username
     return public
 

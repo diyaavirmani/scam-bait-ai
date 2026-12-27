@@ -103,7 +103,7 @@ async function main() {
     await p.goto(base);
     await p.setViewportSize({width:1280,height:720});
     await p.locator('.headline').waitFor();
-    assert.equal(await p.locator('#channels .off').count(), 3);
+    assert.equal(await p.locator('#channels .off').count(), 2);
     assert.equal(await p.locator('#channels a').count(), 0);
     const bar = p.locator('.call .audio path').nth(20);
     await p.waitForFunction(() => document.querySelector('.call .audio path').getAnimations().length > 0);
@@ -127,7 +127,9 @@ async function main() {
     assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
     assert.equal(await bar.evaluate(e=>e.getAnimations().length), 0);
     const script = p.locator('.call .transcript, .call .utterance, .call dl');
-    assert.deepEqual(await script.evaluateAll(els => els.map(el => getComputedStyle(el).opacity)), ['1','1','1','1']);
+    assert.deepEqual(await script.evaluateAll(els => els.map(el => getComputedStyle(el).opacity)), Array(6).fill('1'));
+    assert.deepEqual(await p.locator('.utterance strong').allTextContents(), ['Suspected Caller','AI Persona','Suspected Caller','AI Persona']);
+    assert.match(await p.locator('.call').innerText(), /hiring@example.com/);
     await p.addStyleTag({ content: '.call :is(.transcript, .utterance, dl) { animation-play-state: paused !important; }' });
     await p.emulateMedia({reducedMotion:'no-preference'});
     await p.locator('.call').scrollIntoViewIfNeeded();
@@ -135,12 +137,12 @@ async function main() {
     const stages = await script.evaluateAll(els => {
       const animations = els.map(el => el.getAnimations()[0]);
       const box = els[0].closest('figure');
-      return [400, 1000, 2350, 3500].map(ms => {
+      return [400, 1000, 2350, 3500, 4650, 5700].map(ms => {
         for (const animation of animations) animation.currentTime = ms;
         return { height: box.offsetHeight, visible: els.map(el => Number(getComputedStyle(el).opacity)) };
       });
     });
-    assert.deepEqual(stages.map(s => s.visible), [[1,0,0,0],[1,1,0,0],[1,1,1,0],[1,1,1,1]]);
+    assert.deepEqual(stages.map(s => s.visible), Array.from({length:6}, (_,i)=>Array.from({length:6}, (_,j)=>Number(j<=i))));
     assert.equal(new Set(stages.map(s => s.height)).size, 1);
     metrics.frames = await p.evaluate(async () => {
       const times = [];
@@ -159,7 +161,7 @@ async function main() {
     await p.goto(base);
     await p.locator('.headline').waitFor();
     assert.deepEqual(await p.locator('#channels a').evaluateAll(els=>els.map(e=>e.href)),
-                     ['tel:+12025550101','sms:+12025550102','https://t.me/example_fixture_bot']);
+                     ['tel:+12025550101','https://t.me/example_fixture_bot']);
     await p.getByText('Copy number').first().click();
     await p.getByText('Number copied').waitFor();
     assert.equal(await p.evaluate(()=>window.copied),'+12025550101');

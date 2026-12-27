@@ -48,8 +48,7 @@ async def test_public_destinations_require_specific_publish_choices_and_private_
                        public_site_url="https://front.invalid")
     assert destinations(private) == {}
     live = replace(private, publish_voice=True, publish_sms=True, public_telegram_username="fictional_test_bot")
-    assert destinations(live) == dict(voice=live.twilio_phone_number, sms=live.twilio_sms_number,
-                                      telegram=live.public_telegram_username)
+    assert destinations(live) == dict(voice=live.twilio_phone_number, telegram=live.public_telegram_username)
     assert destinations(replace(live, app_mode="synthetic_demo")) == {}
     assert destinations(replace(live, app_mode="local_dev")) == {}
     assert destinations(replace(live, twilio_auth_token="", telegram_webhook_secret="")) == {}
@@ -61,7 +60,7 @@ async def test_public_destinations_require_specific_publish_choices_and_private_
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://backend.invalid") as c:
         html = (await c.get("/")).text
         assert "private-" not in html and live.twilio_account_sid not in html and "backend.invalid" not in html
-        assert 'data-voice="+12025550101"' in html and 'data-sms="+12025550102"' in html
+        assert 'data-voice="+12025550101"' in html and 'data-sms=' not in html and live.twilio_sms_number not in html
         assert 'data-telegram="fictional_test_bot"' in html
         assert 'content="https://front.invalid/preview.png"' in html
         assert "playground" not in html.lower()
