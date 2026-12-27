@@ -1,0 +1,198 @@
+{
+  "compatible_recovery": 29,
+  "compatible_updates": 83,
+  "initial_totals": 200,
+  "operations": {
+    "final totals and sources": [
+      "ev-gjz3ydpc2w",
+      "ev-iz9956h4qy",
+      "ev-s9yue2xgph",
+      "ev-5cndc7inzu",
+      "ev-e5txnrn8y7",
+      "ev-ks5ra2z4ug",
+      "ev-tf8px779hz",
+      "ev-rbxd4y6qdg",
+      "ev-wphh3f6395",
+      "ev-jshfwg3ang"
+    ],
+    "final totals and sources duplicate": [
+      "ev-cqsusyuwc9",
+      "ev-wpws8uv4st"
+    ],
+    "item": [
+      "ev-r3w9y3u4f2",
+      "ev-zzmtj5fwah",
+      "ev-gv75z2qh7p",
+      "ev-g9dgzctipa",
+      "ev-7jutu4ca4q",
+      "ev-u3a4vrb6c9",
+      "ev-wxq3tzc4md",
+      "ev-kksy2km2ft",
+      "ev-qu95wi56b9",
+      "ev-7sk9fq2rci",
+      "ev-5xu6zfjnra",
+      "ev-vb6zt7nnf8",
+      "ev-9h3nm4uuhf",
+      "ev-xkwxyhq4qk",
+      "ev-ia48ciffnw",
+      "ev-zv4it5mkwc",
+      "ev-qdpuuih5nc",
+      "ev-wdt8ykdyka",
+      "ev-7x7q4unjvi",
+      "ev-gbn27tu56x",
+      "ev-jckzyiqsw5",
+      "ev-srj58djvrv",
+      "ev-6cu9z6sqmc",
+      "ev-kmeetpnsx7",
+      "ev-68rs2xf65t",
+      "ev-75ij9rkcty",
+      "ev-srm6m98nxn",
+      "ev-5jvyzdzxyk",
+      "ev-nikqzfxuyv",
+      "ev-xnaqna6am3",
+      "ev-76gwgsffep",
+      "ev-zwc9thab5q",
+      "ev-vn3qi9fkt2",
+      "ev-xnh7bjbi4s",
+      "ev-genrbyp7bv",
+      "ev-ggwhqd2zzy",
+      "ev-rnu5cygh8n",
+      "ev-qp9sdyzan8",
+      "ev-dirv7qa9up",
+      "ev-k847is5e23",
+      "ev-wqhyutqdy6",
+      "ev-nnka2yka6n",
+      "ev-fiyxwyradv",
+      "ev-k5eqkkc2i2",
+      "ev-8bgnb8hsrk",
+      "ev-g8eg86thna",
+      "ev-i4di5pk2e8",
+      "ev-e5dpbxpnjn",
+      "ev-kreiigztes",
+      "ev-u2exex9g5a",
+      "ev-v8zne3te7s",
+      "ev-t2yqkz8g29",
+      "ev-mx66yggeps",
+      "ev-hmg293k8h3",
+      "ev-emhhnxaf6q",
+      "ev-biyspejrpr",
+      "ev-yjmdtzera9",
+      "ev-3n96fdkeve",
+      "ev-v7gatpafyk",
+      "ev-86gx9juwdr",
+      "ev-gbw3a66dfm",
+      "ev-7f8rybbnvj",
+      "ev-zcs95vr6y5",
+      "ev-sqg8gb5h25",
+      "ev-cp9pqxjqh4"
+    ],
+    "item duplicate": [
+      "ev-8w3ziv84nw",
+      "ev-utaatmbv2n",
+      "ev-6x5y8gqrhp",
+      "ev-j6utq9nb27",
+      "ev-j874p9n3tt",
+      "ev-cmbw9tecgj"
+    ],
+    "recovery": [
+      "rec-cdt58mf8c2",
+      "rec-f2eefyffqk",
+      "rec-zc3d22dqv6",
+      "rec-7v64hgxjif",
+      "rec-t8r767iyqd",
+      "rec-dsik6mfmcy",
+      "rec-er5kkaswsp",
+      "rec-hhjba3myz8",
+      "rec-xq9g4jumzj",
+      "rec-mhsxkrnky2",
+      "rec-dpjzvdnqag",
+      "rec-rihg62hznw",
+      "rec-2f5w2xjf4i",
+      "rec-7hie6jj3dc",
+      "rec-33migyensi",
+      "rec-p7hx2bksgd",
+      "rec-dehk3b7m7c",
+      "rec-pwmnjksnr7",
+      "rec-9vbkrqyvus"
+    ],
+    "recovery cross surface peer": [
+      "rec-xsjm5kwcby"
+    ],
+    "recovery final totals and sources": [
+      "rec-eax2jncmmy",
+      "rec-cppehckyre",
+      "rec-pqz4w67ms5",
+      "rec-uhj5tgetp7",
+      "rec-pajvzqene6"
+    ],
+    "recovery prior value absent": [
+      "rec-45xrzamdwn",
+      "rec-4h4e4yka38",
+      "rec-q348uzgwvz",
+      "rec-bqcr8ewnwh"
+    ],
+    "recovery unsupported final cache_invalidation_failure": [
+      "rec-adxhjm4rsn"
+    ],
+    "recovery unsupported final stale_version": [
+      "rec-e27syi467s"
+    ],
+    "recovery unsupported final validation_error": [
+      "rec-f9hjp5v79p"
+    ],
+    "recovery unsupported relationship cache_invalidation_failure": [
+      "rec-ceqiimgz6v"
+    ],
+    "recovery unsupported relationship commit_failure": [
+      "rec-ep29vb5wv2"
+    ],
+    "recovery unsupported relationship duplicate_delivery": [
+      "rec-vfiidx6rqr"
+    ],
+    "recovery unsupported relationship projection_timeout": [
+      "rec-aa6rixnqkp"
+    ],
+    "recovery unsupported relationship reader_restart": [
+      "rec-hqsc573ewc"
+    ],
+    "recovery unsupported relationship validation_error": [
+      "rec-2syk5zgxfd"
+    ],
+    "recovery unsupported relationship worker_restart": [
+      "rec-w6j2sw3xxu"
+    ],
+    "recovery unsupported relationship write_timeout": [
+      "rec-aeqi59yupt"
+    ],
+    "unsupported duplicate": [
+      "ev-whws5ccqyz",
+      "ev-iytfeauu4d"
+    ],
+    "unsupported relationship": [
+      "ev-rn45gb63pi",
+      "ev-f6drgrenai",
+      "ev-vpmejnqwp4",
+      "ev-2k9cqaecjc",
+      "ev-995r4qp9f3",
+      "ev-4zacy6biyd",
+      "ev-km6c7fz3j7",
+      "ev-mgtbakakea",
+      "ev-frde8393kv",
+      "ev-3fjuxtxr55",
+      "ev-psgiyze7te",
+      "ev-ba9wtwrnzq",
+      "ev-fvi862tgdt",
+      "ev-te75zhrvfw",
+      "ev-e4gxksrcej"
+    ]
+  },
+  "superseded_positions": {
+    "expected": 20,
+    "extra": 0,
+    "matched": 13,
+    "missed": 7,
+    "observed": 13,
+    "precision": 1.0,
+    "recall": 0.65
+  }
+}
