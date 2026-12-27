@@ -4,7 +4,8 @@
   python -m evals.run --suite lifecycle                          one suite (see SUITES)
   python -m evals.run --suite requests --git-ref a608f87         request counts here and at another commit
   python -m evals.run --compare A/report.json B/report.json      regression comparison of two reports
-  python -m evals.run --live --suite detection --max-requests N --max-usd X   designed, never run (see evals/live.py)
+  python -m evals.run --suite verification                       offline plan for the bounded application probes
+  python -m evals.run --live --suite detection --max-requests N --max-usd X   paired synthetic demo only
 
 Offline runs blank every provider key in the process before the app is imported, block network access for the
 whole run (blocked attempts are counted in the report) and use scripted fake providers. Outputs: report.json
@@ -47,7 +48,7 @@ STATIC_LIMITATIONS = [
 
 def _parse(argv: Optional[list[str]]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="python -m evals.run", description="ScamBait AI evaluation harness")
-    ap.add_argument("--suite", default="offline", choices=("offline", *SUITES))
+    ap.add_argument("--suite", default="offline", choices=("offline", "verification", *SUITES))
     ap.add_argument("--out", default=str(ROOT / "out" / "evals"))
     ap.add_argument("--app-root", default="", help="evaluate the app package from another checkout")
     ap.add_argument("--git-ref", default="", help="also count provider requests at this commit (temporary worktree)")
@@ -251,26 +252,30 @@ def requests_at_ref(ref: str, here: Optional[dict]) -> dict:
 
 
 def _live(args: argparse.Namespace) -> int:
-    import app.config  # noqa: F401  (loads .env exactly as the app does; builds no client)
-    from evals.live import LiveRefused, check_live_allowed
+    from app.config import Settings
+    from evals import report as rpt
+    from evals.live import LiveRefused, BudgetExceeded, check_live_allowed
     try:
         check_live_allowed(args.suite, args.max_requests, args.max_usd)
-    except LiveRefused as e:
-        print(f"Refused: {e}")
+        started = rpt.now_ist()
+        if args.suite == "verification":
+            from evals.verification import verify
+            res = asyncio.run(verify(args.max_requests, args.max_usd))
+        else:
+            # The historical real_test file cannot be sent to paid endpoints.
+            from evals.paired_probe import run_pairs
+            res = asyncio.run(run_pairs(Settings(), args.max_requests, args.max_usd))
+    except (LiveRefused, BudgetExceeded) as exc:
+        print(f"Refused: {exc}")
         return 2
-    from evals import report as rpt
-    from evals.live import run_live_detection
-    rows = [json.loads(line) for line in open(ROOT / "testset" / "detection_real_test.jsonl", encoding="utf-8")]
-    started = rpt.now_ist()
-    res = asyncio.run(run_live_detection(rows, args.max_requests, args.max_usd))
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    rep = {"run": {"test_mode": "live", "git": rpt.git_info(ROOT), "external_apis_used": "yes",
+    rep = {"run": {"test_mode": "live", "git": rpt.git_info(ROOT), "external_apis_used": "yes" if res["actual_requests"] else "no",
                    "started_ist": started.strftime("%Y-%m-%d %H:%M:%S IST"),
-                   "finished_ist": rpt.now_ist().strftime("%Y-%m-%d %H:%M:%S IST")}, "live_detection": res}
+                   "finished_ist": rpt.now_ist().strftime("%Y-%m-%d %H:%M:%S IST")}, "live_" + args.suite: res}
     (out / "report.live.json").write_text(json.dumps(rep, indent=1, default=str), encoding="utf-8")
     print(json.dumps(res, indent=1, default=str)[:4000])
-    return 0
+    return 0 if res["complete"] else 1
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -287,6 +292,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1 if res["regressions"] else 0
     if args.live:
         return _live(args)
+    if args.suite == "verification":
+        from evals.verification import plan
+        print(json.dumps({"mode": "dry_run", "plan": plan()}, indent=2))
+        return 0
     from evals.fakes import network_guard, offline_environment
     had_keys = offline_environment()
     if args.app_root:

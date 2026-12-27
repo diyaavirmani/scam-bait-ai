@@ -21,7 +21,7 @@ def test_plan_and_refusal_never_construct_transports(monkeypatch, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["mode"] == "dry_run"
     assert result["plan"]["scenarios"] == 5 and result["plan"]["sender_turns"] == 13
-    assert result["plan"]["estimated_usd_ceiling"] == .06
+    assert result["plan"]["estimated_usd_ceiling"] == 2.20
     assert result["plan"]["distribution"] == {"cerebras.flag": 5, "openai.decisions": 5}
     monkeypatch.setenv("CI", "1")
     with pytest.raises(SystemExit):
@@ -44,7 +44,9 @@ def test_entire_probe_must_fit_budget_before_dispatch(monkeypatch):
         probe.reserve(5, settings, 9, 1)
     with pytest.raises(BudgetExceeded):
         probe.reserve(5, settings, 10, .05)
-    assert probe.reserve(5, settings, 10, .07).requests == 10
+    with pytest.raises(BudgetExceeded):
+        probe.reserve(5, settings, 10, 2.19)
+    assert probe.reserve(5, settings, 10, 2.20).requests == 10
 
 
 async def test_pair_once_with_real_parsers_no_retries_and_only_aggregates():
@@ -101,9 +103,11 @@ async def test_transport_rejects_extra_attempts_before_they_leave_the_client():
         sent.append(request.url.host)
         return httpx.Response(503, json={})
 
+    body = dict(model="gpt-6-luna", input="Synthetic message", questions=probe.decisions.QUESTIONS,
+                prompt_cache_key=probe.decisions.CACHE_KEY)
     meter = probe.Meter(httpx.MockTransport(respond), dict.fromkeys(probe.STEPS, 1))
     async with httpx.AsyncClient(transport=meter) as client:
-        await client.post("https://api.openai.com/v1/decisions")
+        await client.post("https://api.openai.com/v1/decisions", json=body)
         with pytest.raises(BudgetExceeded):
-            await client.post("https://api.openai.com/v1/decisions")
+            await client.post("https://api.openai.com/v1/decisions", json=body)
     assert sent == ["api.openai.com"]

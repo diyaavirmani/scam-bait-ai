@@ -12,7 +12,6 @@ import asyncio
 import hashlib
 import json
 import math
-import statistics
 from collections import Counter, defaultdict
 from unittest.mock import patch
 
@@ -26,14 +25,11 @@ from app.events import Bus
 from app.models import Verdict
 from app.persona.safety import redact_secrets
 from app.providers.cerebras import CerebrasClient
-from app.providers.openai_client import OpenAIClient, usage_counts
-from app.usage import estimate_cost
+from app.providers.openai_client import OpenAIClient
 from evals.dataset import SCENARIOS_PATH
-from evals.live import Budget, BudgetExceeded, LiveRefused, USD_CEILING_PER_REQUEST, check_live_allowed
+from evals.live import BudgetExceeded, LiveRefused, Meter, STEPS, USD_CEILING_PER_REQUEST, quiet_provider_logs, reserve
 from evals.phase3 import binary
 from evals.schema import DATASET_VERSION, load_cases
-
-STEPS = ("cerebras.flag", "openai.decisions")
 
 
 def samples():
@@ -74,78 +70,9 @@ def plan(rows, settings: Settings) -> dict:
                       "Decisions output length is unknown. Cerebras shows a cap, not expected usage.",
         "usd_assumptions_per_request": {step: USD_CEILING_PER_REQUEST[step] for step in STEPS},
         "estimated_usd_ceiling": round(len(rows) * sum(USD_CEILING_PER_REQUEST[s] for s in STEPS), 6),
-        "cost_note": "Assumption from evals.live. Decisions has no verified price here. "
+        "cost_note": "Full-context reservations in evals.live. "
                      "Verify current account limits and pricing before approval. No invoice data.",
     }
-
-
-def reserve(count: int, settings: Settings, max_requests: int, max_usd: float) -> Budget:
-    check_live_allowed("detection", max_requests, max_usd)
-    if settings.app_mode not in ("local_dev", "live") or settings.demo_mode or not math.isfinite(max_usd):
-        raise LiveRefused("Require a non-demo environment and a finite spending cap")
-    budget = Budget(max_requests, max_usd)
-    for _ in range(count):
-        for step in STEPS:
-            budget.charge(step)
-    return budget
-
-
-class Meter(httpx.AsyncBaseTransport):
-    """Enforce the reservation on actual HTTP attempts, even if a client changes."""
-    def __init__(self, transport, reserved):
-        self.transport = transport
-        self.reserved = reserved
-        self.calls = Counter()
-        self.timeouts = Counter()
-        self.refusals = Counter()
-        self.usage = defaultdict(list)
-
-    async def handle_async_request(self, request):
-        step = {"api.cerebras.ai": STEPS[0], "api.openai.com": STEPS[1]}.get(request.url.host)
-        if not step or self.calls[step] >= self.reserved[step]:
-            raise BudgetExceeded("HTTP request outside reservation")
-        self.calls[step] += 1
-        try:
-            response = await self.transport.handle_async_request(request)
-            await response.aread()
-        except httpx.TimeoutException:
-            self.timeouts[step] += 1
-            raise
-        try:
-            body = response.json()
-        except ValueError:
-            return response
-        if isinstance(body, dict):
-            self.usage[step].append(usage_counts(body.get("usage")))
-            answers = body.get("answers") if step == STEPS[1] else body.get("choices")
-            if isinstance(answers, list) and any(
-                    a.get("type") == "refusal" or isinstance(a.get("message"), dict) and a["message"].get("refusal")
-                    for a in answers if isinstance(a, dict)):
-                self.refusals[step] += 1
-        return response
-
-    async def aclose(self):
-        await self.transport.aclose()
-
-    def summary(self, step: str, model: str, results: list[Verdict]):
-        times = sorted(v.ms for v in results if v.ms is not None)
-        errors = Counter(v.error for v in results if not v.available)
-        provider, operation = step.split(".")
-        usage = self.usage[step]
-        costs = [estimate_cost(provider, model, operation, **row)[0] for row in usage]
-        priced = bool(costs) and len(costs) == self.calls[step] and None not in costs
-        tokens = {}
-        for key in ("input_tokens", "output_tokens", "cached_tokens"):
-            values = [row[key] for row in usage if row[key] is not None]
-            tokens[key] = {"sum": sum(values) if values else None, "responses": len(values)}
-        return {
-            "model": model, "http_requests": self.calls[step], "valid": sum(v.available for v in results),
-            "invalid": errors["bad_output"], "errors": errors,
-            "refusal_responses": self.refusals[step], "http_timeouts": self.timeouts[step],
-            "operation_ms": {"median": statistics.median(times), "p95": times[math.ceil(.95 * len(times)) - 1]}
-            if times else None,
-            "reported_tokens": tokens, "estimated_usd": round(sum(costs), 8) if priced else None,
-        }
 
 
 def strategies(window: list[dict], c: Verdict, d: Verdict) -> tuple[dict, bool]:
@@ -185,18 +112,32 @@ async def compare(rows, settings, meter: Meter) -> dict:
                 opinions += second
                 for arm, result in predictions.items():
                     outputs[arm].append((label, result))
+                if meter.stopped:
+                    break
     return {
-        "providers": {p: meter.summary(step, model, answers[step]) for p, step, model in
-                      (("cerebras", STEPS[0], settings.flag_model), ("openai", STEPS[1], settings.decisions_model))},
+        "providers": {step.split(".")[0]: meter.summary(step, answers[step]) for step in STEPS},
         "conditional_second_opinions": opinions,
         "scope": "Detector comparison only. Full pairs collected once. Conditional arms use only selected answers. "
-                 "Refusals can overlap invalid responses. Latency includes local waiting and unsuccessful attempts.",
+                 "Refusals can overlap invalid responses. Latency measures attempted HTTP round trips.",
         "strategies": {arm: {
             "binary": binary([(label == "scam", {"scam": True, "not_scam": False, "unknown": None}[result])
                               for label, result in values if label in ("scam", "legitimate")]),
             "assistance_verdicts_before_routing": Counter(v for k, v in values if k == "assistance"),
         } for arm, values in outputs.items()},
     }
+
+
+async def run_pairs(settings, max_requests, max_usd):
+    rows = list(samples())
+    if len(rows) != 5 or runtime._runtime is not None:
+        raise LiveRefused("Run the five synthetic pairs in a separate process")
+    budget = reserve(len(rows), settings, max_requests, max_usd)
+    meter = Meter(httpx.AsyncHTTPTransport(retries=0, trust_env=False), budget.by_step)
+    async with quiet_provider_logs():
+        result = await compare(rows, settings, meter)
+    complete = not meter.stopped and all(item["valid"] == len(rows) for item in result["providers"].values())
+    return dict(result, complete=complete, stopped=meter.stopped, actual_requests=sum(meter.calls.values()),
+                reserved_usd=budget.usd_upper_bound, reserved_requests=budget.by_step, billed_usd=None)
 
 
 def main(argv=None):
@@ -210,12 +151,12 @@ def main(argv=None):
         rows = list(samples())
         report = {"mode": "dry_run", "plan": plan(rows, settings)}
         if args.live:
-            budget = reserve(len(rows), settings, args.max_requests, args.max_usd)
-            meter = Meter(httpx.AsyncHTTPTransport(retries=0), budget.by_step)
-            report.update(mode="live", results=asyncio.run(compare(rows, settings, meter)))
+            report.update(mode="live", results=asyncio.run(run_pairs(settings, args.max_requests, args.max_usd)))
     except (LiveRefused, BudgetExceeded) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2))
+    if args.live and not report["results"]["complete"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
