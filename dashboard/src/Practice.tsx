@@ -105,7 +105,7 @@ export function Practice({call}: {call: boolean}) {
           <h1>{call ? 'Follow your call' : 'Follow your chat'}</h1></div>
         {target ? <a className="cta" href={(call ? 'tel:' : 'https://t.me/') + target}
           target={call ? undefined : '_blank'} rel="noopener noreferrer"><Icon size={18}/>
-          {call ? 'Call ' + target : 'Open @' + target}</a> : <p>Channel unavailable. Please try again later.</p>}
+          {call ? 'Call ' + target : 'Open @' + target}</a> : <a className="outline-link" href="#script">Read the script</a>}
       </div>
       <nav className="pr-jump" aria-label="Practice sections">
         <a href="#script">Script</a><a href="#transcript">Transcript · {view?.messages.length || 0}</a>
@@ -113,7 +113,14 @@ export function Practice({call}: {call: boolean}) {
       </nav>
       <div className="pr-grid">
         <aside>
-          <section>
+          {!target && !token ? <section>
+            <h2>Practice script only</h2>
+            <p>{call ? 'The service number isn’t published. You can rehearse the call below.' :
+              'The bot link isn’t published. You can rehearse the messages below.'}</p>
+            <a className="outline-link" href={call ? '/try/telegram' : '/try/call'}>
+              {call ? 'View Telegram practice' : 'View call practice'}
+            </a>
+          </section> : <section>
             <h2>{token ? (view ? 'Session paired' : 'Opening session…') : 'Connect your session'}</h2>
             {!token && <>
               {call ? <p>Call from an authorised, trial-verified phone. Rates may apply. Listen to the consent notice. If offered, press <b>2</b> for English practice or <b>4</b> for Hindi. Note the code and speak when prompted. You can pair after your first line.</p>
@@ -131,7 +138,7 @@ export function Practice({call}: {call: boolean}) {
                 forget();
               }}>Disconnect view</button></>}
             {error && <p role="alert">{error}</p>}
-          </section>
+          </section>}
           <section id="script">
             <h2>Practice script</h2>
             <p>Play a fictional recruiter. {call ? 'Say' : 'Send'} one line at a time and wait for the reply. Use made-up details only. Never pay or share private information.</p>
@@ -143,7 +150,7 @@ export function Practice({call}: {call: boolean}) {
         <div>
           <section id="transcript">
             <div className="pr-head"><h2>{view?.closed ? 'Practice report' : 'Live transcript'}</h2>
-              <strong role="status">{error ? 'Check connection' : !token ? 'Waiting for code' : !view ? 'Connecting…' :
+              <strong role="status">{error ? 'Check connection' : !target && !token ? 'Preview only' : !token ? 'Waiting for code' : !view ? 'Connecting…' :
                 view.closed ? 'Complete' : view.mode === 'persona' ? 'Persona active' : 'Listening'}</strong></div>
             {view ? <>
               <p>{new Date(view.started).toLocaleString()} · {turns} incoming turns{view.closed && <> · Last update {new Date(view.updated).toLocaleTimeString()}</>}</p>
@@ -153,7 +160,7 @@ export function Practice({call}: {call: boolean}) {
                 <button className="cta" onClick={() => window.print()}><Printer size={18}/> Print / Save PDF</button>
                 <button className="outline-link" disabled={!view.items.length} onClick={() => csv(view, channel)}><FileDown size={18}/> Evidence CSV</button>
               </div>}
-            </> : <p>Pair to see only your own conversation. {call ? 'Speech appears after each completed turn.' : 'Messages appear as the bot receives them.'}</p>}
+            </> : !target && !token ? <p>Live tracking requires a connected session.</p> : <p>Pair to see only your own conversation. {call ? 'Speech appears after each completed turn.' : 'Messages appear as the bot receives them.'}</p>}
             <div className="pr-log" aria-live="polite">
               {view?.messages.map((m,i) => <div key={i} id={'turn-'+(i+1)} className={m.sender ? 'incoming' : 'reply'}>
                 <small>{i+1} · {m.sender ? 'You' : 'ScamBait AI'} · {new Date(m.time).toLocaleTimeString()} {m.failed && '· Delivery failed'}</small>

@@ -13,16 +13,16 @@ const links = [['Contact', '/contact'], ['Privacy Policy', '/privacy'], ['Terms 
 const destinations = document.getElementById('root')!.dataset;
 const channels = {
   voice: { icon: Phone, label: 'Call the AI Agent', title: 'Twilio Voice Calls', scheme: 'tel:',
-    copy: 'Speak to the AI agent. Trial calls require a verified caller. International rates may apply.', unpublished: 'Calling unavailable' },
+    copy: 'Speak to the AI agent. Trial calls require a verified caller. International rates may apply.', guide: '/try/call', preview: 'View call script' },
   telegram: { icon: Send, label: channelLabels.telegram, title: channelLabels.telegram, scheme: 'https://t.me/',
-    copy: 'Send private text messages through Telegram, not carrier SMS. Leave out photos, documents and voice notes.', unpublished: 'Messaging unavailable' },
+    copy: 'Send private text messages through Telegram, not carrier SMS. Leave out photos, documents and voice notes.', guide: '/try/telegram', preview: 'View message script' },
 };
 type Channel = keyof typeof channels;
 const keys = Object.keys(channels) as Channel[];
 
 function ChannelDetails({ type }: { type: Channel }) {
   const [feedback, setFeedback] = useState('');
-  const { icon: Icon, title, copy, scheme, label, unpublished } = channels[type];
+  const { icon: Icon, title, copy, scheme, label, guide, preview } = channels[type];
   const value = destinations[type];
   const phone = value?.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
   const formatted = phone ? '+1 (' + phone[1] + ') ' + phone[2] + '-' + phone[3] : value;
@@ -45,19 +45,19 @@ function ChannelDetails({ type }: { type: Channel }) {
         <span role="status">{feedback}</span>
       </div>}
       <a className="outline-link" href={scheme + value}>{label}</a>
-    </> : <strong className="off">{unpublished}</strong>}
+    </> : <a className="outline-link" href={guide}>{preview}</a>}
   </div>;
 }
 
 function HeroActions() {
   return <div className="hero-actions">
     {keys.map(type => {
-      const { icon: Icon, label, scheme } = channels[type];
+      const { icon: Icon, label, guide, preview } = channels[type];
       const value = destinations[type];
       const style = type === 'voice' ? 'cta' : 'outline-link';
-      const name = <><Icon size={19} aria-hidden />{label}</>;
-      return value ? <a key={type} className={style} href={scheme + value}>{name}</a> :
-        <button key={type} className={style} disabled>{name}<small>Unavailable</small></button>;
+      return <a key={type} className={style} href={guide}>
+        <Icon size={19} aria-hidden />{value ? label : preview}
+      </a>;
     })}
   </div>;
 }
@@ -99,11 +99,11 @@ function TryIt() {
         const Icon = call ? Phone : MessageSquareMore;
         const value = destinations[type];
         const hint = call ? 'Guided call' : 'Guided text chat';
-        const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : channels.telegram.label}
-          <small>{value ? hint : channels[type].unpublished}</small></span></>;
-        return value
-          ? <a key={type} href={call ? '/try/call' : '/try/telegram'} onClick={() => setExpanded(false)}>{content}</a>
-          : <button key={type} type="button" disabled>{content}</button>;
+        return <a key={type} href={channels[type].guide} onClick={() => setExpanded(false)}>
+          <Icon aria-hidden size={20} /><span>{call ? 'Call' : channels.telegram.label}
+            <small>{value ? hint : 'Practice script only'}</small>
+          </span>
+        </a>;
       })}
     </div>
   </div>;
