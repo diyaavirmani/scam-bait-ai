@@ -71,6 +71,10 @@ async function main() {
           assert.equal(await tryIt.getAttribute('aria-expanded'), 'true');
           const options = p.locator('#try-options');
           assert.equal(await options.locator('button:disabled').count(), 2);
+          assert.match(await options.locator('button').last().innerText(), /^SMS \(via Telegram\)\s+Messaging unavailable$/);
+          assert.equal(await p.locator('#channels h3').last().innerText(), 'SMS (via Telegram)');
+          assert.match(await p.locator('#channels .channel').last().getByText(/not carrier SMS/).innerText(), /through Telegram, not carrier SMS/);
+          assert.match(await p.locator('.headline button').last().innerText(), /^SMS \(via Telegram\)\s+Unavailable$/);
           assert.ok(await options.evaluate(e => {
             const rect = e.getBoundingClientRect();
             return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth;
@@ -85,6 +89,7 @@ async function main() {
           assert.match(await p.locator('h1').innerText(), /Scammers talk.[\s]*Our AI listens./);
           assert.equal(await p.locator('.call figcaption').getByText('ScamBait AI').count(), 0);
         }
+        if (slug !== '/') assert.equal(await p.getByText('SMS (via Telegram)', {exact:false}).count(), 0);
         assert.equal(await p.locator('.brand svg,.brand img,.brand-mark,.headline .kicker').count(), 0);
         assert.equal(await p.getByText(/AI scam investigation/i).count(), 0);
         if (slug === '/' && width >= 1280) {
@@ -207,6 +212,7 @@ async function main() {
     await p.locator('.headline').waitFor();
     assert.equal(await p.locator('.headline button:disabled').count(),1);
     assert.equal(await p.locator('.headline a').getAttribute('href'),'https://t.me/example_fixture_bot');
+    assert.equal(await p.locator('.headline a').innerText(), 'SMS (via Telegram)');
     assert.equal(await p.locator('a[href^="tel:"]').count(),0);
     await p.screenshot({path:out+'/message-only.png'});
     assert.deepEqual(errors,[]);
