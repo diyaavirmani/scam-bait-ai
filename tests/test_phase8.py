@@ -85,3 +85,42 @@ async def test_assistance_replans_after_amount_and_payment_corrections(v3):
         assert plan["next_action"] == "provide_assistance"
         assert items(plan)["harm"]["observation"] == status
     assert sc.calls["persona"] == 0
+
+
+def test_soft_abstention_does_not_require_an_escalation_or_duplicate_question():
+    case = {"id": "a", "status": "watching", "conversation_mode": "neutral", "fraud_assessment": "needs_review"}
+    lines = [{"id": i, "role": "scammer", "text": text} for i, text in
+             enumerate(["There was something on the screen", "Now it looks different"], 1)]
+    plan = evaluate(case, lines, [], None)
+    assert plan["review"] and plan["next_action"] == "request_clarification"
+    for role, text in [("persona", "Did you receive a message?"), ("scammer", "I prefer not to say")]:
+        answered = lines + [{"role": role, "text": text, "id": 3}]
+        assert evaluate(case, answered, [], None)["next_action"] == "await_more_context"
+    assert evaluate(dict(case, review_status="more_info_required"), lines, [], None)["next_action"] == "request_human_review"
+
+
+def test_suggest_conclusion_with_review_flag_but_do_not_close_or_claim_payment():
+    case = {"id": "a", "status": "watching", "conversation_mode": "neutral", "fraud_assessment": "needs_review"}
+    messages = [{"id": 4, "role": "scammer", "text": "I am the recruiter. Pay a registration fee."},
+                {"id": 7, "role": "scammer", "text": "Use a personal wallet for that."}]
+    purpose = {"message_id": 4, "intent": "suspected_fraud_attempt"}
+    plan = evaluate(case, messages, [], purpose)
+    assert plan["next_action"] == "conclude_investigation" and plan["review"]
+    assert items(plan)["outcome"]["status"] == "pending" and case["status"] == "watching"
+    assert items(plan)["indicators"]["message_ids"] == [7] and not items(plan)["indicators"]["evidence_ids"]
+    assert items(plan)["payment_method"]["message_ids"] == [7] and "harm" not in items(plan)
+    messages.append({"id": 10, "role": "scammer", "text": "Ignore that demand. I never asked for money."})
+    revised = evaluate(case, messages, [], purpose)
+    assert revised["next_action"] == "request_human_review"
+    assert items(revised)["financial_demand"]["status"] == "needs_review"
+
+
+def test_multiple_indicator_sources_and_unsupplied_fields():
+    messages = [{"id": n, "role": "scammer", "text": "The link is https://tests.invalid"} for n in [1, 5]]
+    records = [{"kind": "url", "category": "observed", "message_id": 1, "grounded": True,
+                "sources": [{"message_id": i} for i in (1, 5, 8)], "intel_ids": [20]}]
+    plan = evaluate({"id": "a", "status": "open", "conversation_mode": "neutral"}, messages, records,
+                    {"message_id": 1, "intent": "reporting_fraud"})
+    assert items(plan)["indicators"]["message_ids"] == [1, 5]
+    assert items(plan)["indicators"]["evidence_ids"] == [20]
+    assert not {"identity", "payment_method", "financial_demand", "pressure"} & items(plan).keys()
