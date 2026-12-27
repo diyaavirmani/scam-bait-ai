@@ -90,7 +90,7 @@ The dashboard below uses sample cases.
 
 ![Dashboard overview with voice calls, Telegram chats and recent activity](docs/images/phase14/overview-1440.png)
 
-*Overview — see active calls, Telegram chats and cases waiting for review.*
+*See active calls, Telegram chats and cases waiting for review.*
 
 ![Investigation transcript with the source message selected](docs/images/phase14/source.png)
 
