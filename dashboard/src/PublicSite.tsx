@@ -2,111 +2,17 @@ import { Practice } from './Practice';
 import { channelLabels } from './lib/channels';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowUpRight, Check, ChevronDown, Copy, FileText, Globe2, Link2,
-  LockKeyhole, Menu, MessageSquareMore, Phone, Scan, Send, Wallet, X,
+  ArrowUpRight, Check, ChevronDown, FileText, Globe2, Link2,
+  LockKeyhole, Menu, MessageSquareMore, Scan, Wallet, X,
 } from 'lucide-react';
 import { Brand } from './components/Brand';
 import './site.css';
 
-const navigation = [['How it works', '/#process'], ['Channels', '/#channels'], ['FAQ', '/#faq']];
+const navigation = [['How it works', '/#process'], ['FAQ', '/#faq']];
 const links = [['Contact', '/contact'], ['Privacy Policy', '/privacy'], ['Terms of Use', '/terms'], ['Operator dashboard', '/dashboard']];
 const destinations = document.getElementById('root')!.dataset;
-const channels = {
-  voice: { icon: Phone, label: 'Call the AI Agent', title: 'Twilio Voice Calls', scheme: 'tel:',
-    copy: 'Speak to the AI agent. Trial calls require a verified caller. International rates may apply.', unpublished: 'Calling unavailable' },
-  telegram: { icon: Send, label: channelLabels.telegram, title: channelLabels.telegram, scheme: 'https://t.me/',
-    copy: 'Send private text messages through Telegram, not carrier SMS. Leave out photos, documents and voice notes.', unpublished: 'Messaging unavailable' },
-};
-type Channel = keyof typeof channels;
-const keys = Object.keys(channels) as Channel[];
-
-function ChannelDetails({ type }: { type: Channel }) {
-  const [feedback, setFeedback] = useState('');
-  const { icon: Icon, title, copy, scheme, label, unpublished } = channels[type];
-  const value = destinations[type];
-  const phone = value?.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
-  const formatted = phone ? '+1 (' + phone[1] + ') ' + phone[2] + '-' + phone[3] : value;
-  async function copyNumber() {
-    if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      setFeedback('Number copied');
-    } catch {
-      setFeedback('Select the number above to copy it manually.');
-    }
-  }
-  return <div className="channel">
-    <h3><Icon aria-hidden size={23} />{title}</h3>
-    <p>{copy}</p>
-    {value ? <>
-      {type !== 'telegram' && <div className="number">
-        <strong>{formatted}</strong>
-        <button type="button" onClick={copyNumber}><Copy size={16} aria-hidden /> Copy number</button>
-        <span role="status">{feedback}</span>
-      </div>}
-      <a className="outline-link" href={scheme + value}>{label}</a>
-    </> : <strong className="off">{unpublished}</strong>}
-  </div>;
-}
-
-function HeroActions() {
-  return <div className="hero-actions">
-    {keys.map(type => {
-      const { icon: Icon, label, scheme } = channels[type];
-      const value = destinations[type];
-      const style = type === 'voice' ? 'cta' : 'outline-link';
-      const name = <><Icon size={19} aria-hidden />{label}</>;
-      return value ? <a key={type} className={style} href={scheme + value}>{name}</a> :
-        <button key={type} className={style} disabled>{name}<small>Unavailable</small></button>;
-    })}
-  </div>;
-}
-
 function TryIt() {
-  const [expanded, setExpanded] = useState(false);
-  const group = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!expanded) return;
-    function dismiss(event: Event) {
-      if (!group.current?.contains(event.target as Node)) setExpanded(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setExpanded(false);
-        trigger.current?.focus();
-      }
-    }
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('focusin', dismiss);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('focusin', dismiss);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [expanded]);
-
-  return <div ref={group} className="try-it">
-    <button ref={trigger} type="button" className="cta" aria-expanded={expanded}
-      aria-controls="try-options" onClick={() => setExpanded(!expanded)}>
-      Try it! <ArrowDown size={18} aria-hidden />
-    </button>
-    <div id="try-options" hidden={!expanded} role="group" aria-label="Contact options">
-      {keys.map(type => {
-        const call = type === 'voice';
-        const Icon = call ? Phone : MessageSquareMore;
-        const value = destinations[type];
-        const hint = call ? 'Guided call' : 'Guided text chat';
-        const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : channels.telegram.label}
-          <small>{value ? hint : channels[type].unpublished}</small></span></>;
-        return value
-          ? <a key={type} href={call ? '/try/call' : '/try/telegram'} onClick={() => setExpanded(false)}>{content}</a>
-          : <button key={type} type="button" disabled>{content}</button>;
-      })}
-    </div>
-  </div>;
+  return <a className="cta try-it" href="/try/call">Try it <ArrowUpRight size={18} aria-hidden /></a>;
 }
 
 function Header() {
@@ -172,8 +78,8 @@ const faq = [
   ['What does ScamBait AI do?', 'It screens phone calls and private Telegram messages, organises evidence and prepares investigation reports for authorised reviewers.'],
   ['How does the detection agent work?', 'It considers the conversation so far, who made each request and signs of pressure. It can ask for clarification or offer guidance when someone reports a scam.'],
   ['What is a persona demonstration?', 'An authorised tester acts out a fictional scenario. After explicit consent, the AI can play a character if the detector finds a suspicious request. Use invented details only.'],
-  ['How can I call the AI agent?', 'When available, select Call the AI Agent and confirm in your phone app. You can also copy the number under Channels. Trial access is limited to verified callers. International calling rates may apply.'],
-  [`How can I use ${channelLabels.telegram}?`, `Choose ${channelLabels.telegram} and send /start in the bot’s private chat. This feature uses Telegram text messages. If you paste a message, say who sent it and leave out sensitive details.`],
+  ['How can I call the AI agent?', 'Select Try it, then Call. Use the published number and follow the script. Trial access is limited to verified callers. International calling rates may apply.'],
+  [`How can I use ${channelLabels.telegram}?`, `Select Try it, then Messages. Tap Start bot and follow the instructions. This feature uses Telegram text messages. If you paste a message, say who sent it and leave out sensitive details.`],
   ['What evidence can be identified?', 'Examples include payment demands, claimed identities, suspicious links and volunteered contact details. A request for money does not prove a payment took place.'],
   ['Which languages are supported?', 'The agent is designed for English, Hindi and Hinglish. Speech recognition and interpretation can vary. Correct the agent if it misunderstands you.'],
   ['Do international calling charges apply?', 'They may. Check with your carrier before calling, especially across borders.'],
@@ -193,8 +99,7 @@ function Home() {
         <div className="headline">
           <h1>Scammers talk.<em>Our AI listens.</em></h1>
           <p>ScamBait AI detects suspicious calls and messages, uses authorised AI personas to keep conversations going, and organises the evidence for investigation.</p>
-          <HeroActions />
-          {destinations.voice && <small className="call-note">Verified trial callers only. International calling rates may apply.</small>}
+          <div className="hero-actions"><TryIt /></div>
         </div>
         <Example />
       </div>
@@ -209,10 +114,6 @@ function Home() {
         <li><FileText aria-hidden /><h3>Build the investigation</h3><p>Reviewers verify findings, connect related conversations and export structured investigation reports.</p></li>
       </ol>
     </section>
-    <section className="tint" id="channels"><div className="wrap">
-      <span className="kicker">Channels</span><h2>Choose how to get in touch.</h2>
-      <div className="columns">{keys.map(type => <ChannelDetails key={type} type={type} />)}</div>
-    </div></section>
     <section className="wrap clues">
       <div><span className="kicker">What the AI looks for</span><h2>Look closer at the request.</h2>
         <p>The AI follows the conversation across turns in English, Hindi and Hinglish. It distinguishes a payment demand from someone reporting that demand.</p>
@@ -237,10 +138,6 @@ function Home() {
         <p>{a}{i === faq.length - 1 && <> <a href="https://consumer.ftc.gov/articles/what-do-if-you-were-scammed">Payment guidance from the FTC</a></>}</p>
       </details>)}</div>
     </section>
-    <section className="closing tint"><div className="wrap">
-      <h2>Want to see how an investigation works?</h2>
-      <a className="outline-link" href="#channels">View channels <ArrowUpRight size={17} aria-hidden /></a>
-    </div></section>
   </>;
 }
 
@@ -270,9 +167,10 @@ export function PublicSite({ path }: { path: string }) {
     const id = window.location.hash.slice(1);
     if (id) document.getElementById(id)?.scrollIntoView();
   }, []);
+  if (path === '/try/call' || path === '/try/telegram') return <Practice call={path === '/try/call'} />;
   return <div className="site">
     <Header />
-    <main id="content" tabIndex={-1}>{path === '/' ? <Home /> : path.startsWith('/try/') ? <Practice call={path === '/try/call'} /> : <article className="wrap info">
+    <main id="content" tabIndex={-1}>{path === '/' ? <Home /> : <article className="wrap info">
       <Information path={path} />
       <div className="actions"><a className="cta" href="/">Return home</a><a className="outline-link" href="/dashboard"><LockKeyhole size={16} aria-hidden />Operator dashboard</a></div>
     </article>}</main>
