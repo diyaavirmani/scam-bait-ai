@@ -217,16 +217,17 @@ function Guide({session:s}:{session:Session}) {
         {!call && <button title="Copy line" aria-label={'Copy line '+(i+1)} onClick={()=>copy(text,i)}>{copied===i?<Check size={18}/>:<Copy size={18}/>}</button>}
       </li>)}</ol>
       {copyError && <p role="alert">Select the line and copy it manually.</p>}
-      {!token && target && <form onSubmit={e=>{e.preventDefault();s.pair()}}>
+      {!token && <form onSubmit={e=>{e.preventDefault();s.pair()}}>
         <label htmlFor="track">Connect your live transcript</label>
         <p>{call?'From your approved phone, listen to the notice. To consent, press 2 for English or 4 for Hindi. Note the spoken code and start speaking when prompted.':
           <>Send <b>/practice</b> and read the notice. If you agree, send <b>/agree</b>, then line 1. Send <b>/track</b> to get your code.</>}</p>
         <div className="formrow"><input id="track" required autoComplete="off" inputMode="numeric" placeholder="10-digit code" pattern="[0-9]{10}" value={s.code}
           onChange={e=>s.setCode(e.target.value.replace(/\D/g,'').slice(0,10))}/>
           <button className="blue" disabled={s.busy||s.code.length!==10}>{s.busy?'Connecting…':'Show my session'}</button></div>
+        {!target && <p>{call?'The trial number is private. Approved callers can use the number and instructions supplied through the Twilio Console. Enter your viewer code here.':'If you have already started an authorised exercise with the bot, enter its viewer code here.'}</p>}
         <small>Only approved testers receive a code. Keep it private and use it within three minutes.</small>
       </form>}
-      {!target && !token && <p role="status">Script preview only. {call?'The Twilio number':'The Telegram bot'} has not been published.</p>}
+      {!target && !token && <p role="status">{call?'The Twilio number':'The Telegram bot'} has not been published. Public calling or messaging is not available through this page.</p>}
       {token && <p>{view?.closed?'Exercise complete.':call?'Hang up to finish.':'Send /stop to finish.'} <button className="link" onClick={s.disconnect}>Disconnect view</button>{view?.closed && <button className="link" onClick={()=>s.select()}>Start another exercise</button>}</p>}
       {s.error && <p role="alert">{s.error}</p>}
     </div>
@@ -320,7 +321,7 @@ export function Practice({call}:{call:boolean}) {
     </aside>
     <main id="guide">
       <h1>{onCall?'Call':'Messages'}</h1>
-      <p>{onCall?voice.target?'Call the AI agent using the number below (by Twilio). Verified trial callers only. Rates may apply.':'Rehearse the script below. Voice practice requires a published number.':chat.target?'Start a private text conversation with the Telegram bot.':'Rehearse the messages below.'}</p>
+      <p>{onCall?voice.target?'Call the AI agent using the number below (by Twilio). Verified trial callers only. Rates may apply.':'Rehearse the script below. Approved trial callers can pair a private practice call using their viewer code.':chat.target?'Start a private text conversation with the Telegram bot.':'Rehearse the messages below.'}</p>
       <Guide key={active.channel} session={active}/>
       <Extraction session={active}/>
       <Collected sessions={[voice,chat]} review={(s,saved)=>{if(saved)s.select(saved);go('extraction',s.call)}}/>

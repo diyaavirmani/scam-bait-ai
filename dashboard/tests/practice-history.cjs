@@ -26,7 +26,7 @@ assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
     }
     if(pathname==='/'||pathname.startsWith('/try/')){
       const response=await route.fetch();
-      const html=(await response.text()).replace('id="root"','id="root" data-voice="+12025550101" data-telegram="example_fixture_bot"');
+      const html=(await response.text()).replace('id="root"','id="root" data-telegram="example_fixture_bot"');
       await route.fulfill({response,body:html});return;
     }
     await route.continue();
@@ -35,6 +35,8 @@ assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
   assert.equal(await p.getByRole('link',{name:'Try it',exact:true}).count(),2);
   await p.getByRole('link',{name:'Try it',exact:true}).first().click();
   await p.getByRole('heading',{name:'Call',exact:true}).waitFor();
+  assert.equal(await p.locator('a[href^="tel:"]').count(),0);
+  await p.getByLabel('Connect your live transcript').waitFor();
   for(const width of [1440,1280,1024,768,430,390,375]){
     await p.setViewportSize({width,height:900});
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
