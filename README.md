@@ -15,16 +15,7 @@ SCAM-BAIT AI wastes scammers' time and collects evidence. When a scam message or
 | What | Link |
 |---|---|
 | Live website | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com/) |
-| SMS (via Telegram) | [@ScamBaitInvestigationBot](https://t.me/ScamBaitInvestigationBot) (private text only) · [Guided practice](https://scam-bait-ai-api.onrender.com/try/telegram) using /demo |
-| Voice demo | [Browser microphone](https://scam-bait-ai-api.onrender.com/try/call) or Twilio trial for verified callers |
-| Operator dashboard | [/dashboard](https://scam-bait-ai-api.onrender.com/dashboard) (sign-in required) |
-| Backend API | [scam-bait-ai-api.onrender.com](https://scam-bait-ai-api.onrender.com) |
-| Health checks | [/health](https://scam-bait-ai-api.onrender.com/health), [/health/live](https://scam-bait-ai-api.onrender.com/health/live), [/health/ready](https://scam-bait-ai-api.onrender.com/health/ready), [/health/voice](https://scam-bait-ai-api.onrender.com/health/voice) |
-| SMS (via Telegram) webhook (POST) | `https://scam-bait-ai-api.onrender.com/telegram/webhook` |
-| Twilio voice webhook (POST) | `https://scam-bait-ai-api.onrender.com/voice/incoming` |
 | API docs (sign-in required) | [/docs](https://scam-bait-ai-api.onrender.com/docs) |
-| Dashboard pages (sign-in required) | [Overview](https://scam-bait-ai-api.onrender.com/dashboard), [Live Chats](https://scam-bait-ai-api.onrender.com/chats), [Calls](https://scam-bait-ai-api.onrender.com/calls), [Intelligence](https://scam-bait-ai-api.onrender.com/intel), [Network Leads](https://scam-bait-ai-api.onrender.com/networks), [Cases and Export](https://scam-bait-ai-api.onrender.com/cases), [System Status](https://scam-bait-ai-api.onrender.com/system) |
-| Live event stream (sign-in required) | [/api/v1/events/stream](https://scam-bait-ai-api.onrender.com/api/v1/events/stream) |
 | Screenshots | [SMS (via Telegram)](#sms-via-telegram) · [Dashboard](#dashboard) |
 | Demo script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
 | Deploy guide | [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) |
