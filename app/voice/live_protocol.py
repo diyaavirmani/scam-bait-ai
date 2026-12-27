@@ -1,6 +1,6 @@
 """Every GPT-Live and Twilio Media Streams protocol constant used by the voice bridge, in one place.
 
-Sources (fetched 1 Nov 2026, re-checked 20 Dec 2026):
+Sources (fetched 1 Nov 2026, OpenAI and Twilio protocols re-checked 27 Dec 2026):
 - [OAI-WS]   https://developers.openai.com/api/docs/guides/voice-websockets
              URL with no query parameters, Authorization: Bearer header, session.start first, "Wait for
              session.started before sending audio or application commands", session.input_audio.append {audio}
@@ -56,6 +56,7 @@ Not documented anywhere we found (so not used):
 from __future__ import annotations
 
 import binascii
+import sys
 from typing import Any, Optional
 
 # ---------- GPT-Live connection [OAI-WS], [TW-NODE] ----------
@@ -96,6 +97,7 @@ def session_start(model: str, instructions: str, voice: str = VOICE, event_id: s
         "event_id": event_id,
         "session": {
             "model": model,
+            "store": False,
             "instructions": instructions,
             "audio": {"format": dict(AUDIO_FORMAT), "output": {"voice": voice}},
         },
@@ -124,13 +126,44 @@ def session_close() -> dict:
     return {"type": SESSION_CLOSE}
 
 
+# Keep diagnostics useful without reflecting provider-controlled text in logs or events.
+CLOSE_REASONS = {"close_requested", "expired", "content", "remote_hangup", "connection_lost"}
+ERROR_CATEGORIES = {
+    "invalid_request_error", "authentication_error", "invalid_api_key", "permission_denied", "model_not_found",
+    "moderation_blocked", "rate_limit_exceeded", "insufficient_quota", "server_error", "bad_request",
+}
+
+
+def error_category(ev: dict) -> str:
+    err = ev.get("error")
+    if isinstance(err, dict):
+        for field in ("code", "type"):
+            category = err.get(field)
+            if isinstance(category, str) and category in ERROR_CATEGORIES:
+                return category
+    return "unknown"
+
+
+def compatible_session(session: Any) -> bool:
+    """Inspect the resolved format if supplied. Never stream PCMU under a conflicting format."""
+    if not isinstance(session, dict) or not isinstance(session.get("id"), str) or not session["id"].strip():
+        return False
+    if session.get("store", False) is not False:
+        return False
+    audio = session.get("audio", {})
+    if not isinstance(audio, dict):
+        return False
+    fmt = audio.get("format", AUDIO_FORMAT)
+    return isinstance(fmt, dict) and all(fmt.get(k) == v for k, v in AUDIO_FORMAT.items())
+
+
 def usage_seconds(ev: dict) -> Optional[float]:
     """usage.seconds from session.closed or session.usage.updated; None when the provider did not send it."""
     usage = ev.get("usage")
     if not isinstance(usage, dict):
         return None
     sec = usage.get("seconds")
-    if isinstance(sec, bool) or not isinstance(sec, (int, float)) or sec < 0:
+    if isinstance(sec, bool) or not isinstance(sec, (int, float)) or not 0 <= sec <= sys.float_info.max:
         return None
     return float(sec)
 
@@ -203,7 +236,7 @@ def twilio_media_payload(msg: dict[str, Any]) -> Optional[str]:
 
 
 # ---------- start-of-call texts (defined in app/voice/modes.py) ----------
-# Old names kept because scripts/smoke_providers.py reads them. Every call now starts in the neutral, disclosed
+# These compatibility aliases always refer to the neutral, disclosed
 # assistant mode; the Meena decoy is only sent after the orchestrator commits the "persona" mode.
 from app.voice.modes import GREETING, GREETING_COMMENTARY, GREETING_INSTRUCTION  # noqa: E402
 from app.voice.modes import NEUTRAL_INSTRUCTIONS as PERSONA_INSTRUCTIONS  # noqa: E402

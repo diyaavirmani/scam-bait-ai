@@ -161,7 +161,6 @@ class CallBridge:
         self.settings = settings
         self.pause_s = UTTERANCE_PAUSE_S if pause_s is None else pause_s
         self.live: Any = None
-        self.session_id: Optional[str] = None
         self.close_reason: Optional[str] = None
         self.live_started = asyncio.Event()
         self.live_closed = asyncio.Event()
@@ -668,7 +667,7 @@ class CallBridge:
             return
         await self._send_live(lp.session_start(self.settings.live_model, modes.NEUTRAL_INSTRUCTIONS))
         await self._live_loop()
-        if not self._closing and not self._stopping and not self._live_dead:  # a stall already failed the call
+        if not self._closing and not self._stopping and not self._end.is_set():
             await self._fail(f"GPT-Live session ended ({self.close_reason or 'connection closed'})")
 
     async def _live_loop(self) -> None:
@@ -681,6 +680,18 @@ class CallBridge:
                 if not isinstance(ev, dict):
                     continue
                 kind = ev.get("type")
+                if not isinstance(kind, str):
+                    continue
+                if not self.live_started.is_set():
+                    if kind == lp.SESSION_STARTED:
+                        if not lp.compatible_session(ev.get("session")):
+                            await self._fail("GPT-Live session or audio format is incompatible")
+                            return
+                    elif kind == lp.ERROR:
+                        await self._fail(f"GPT-Live startup rejected: {lp.error_category(ev)}")
+                        return
+                    elif kind != lp.SESSION_CLOSED:
+                        continue  # No playback or transcript work before session confirmation.
                 if kind == lp.SESSION_STARTED:
                     await self._on_started(ev)
                 elif kind == lp.OUTPUT_AUDIO_DELTA:
@@ -695,15 +706,15 @@ class CallBridge:
                 elif kind == lp.USAGE_UPDATED:
                     self._usage_seconds = lp.usage_seconds(ev) or self._usage_seconds
                 elif kind == lp.SESSION_CLOSED:
-                    self.close_reason = ev.get("reason")
+                    reason = ev.get("reason")
+                    self.close_reason = reason if isinstance(reason, str) and reason in lp.CLOSE_REASONS else "unknown"
                     self._closed_received = True
                     sec = lp.usage_seconds(ev)
                     if sec is not None:
                         self._usage_seconds = sec
                     return
                 elif kind == lp.ERROR:
-                    err = ev.get("error") or {}
-                    await self._error(f"GPT-Live error: {err.get('code') or err.get('type') or 'unknown'}")
+                    await self._error(f"GPT-Live error: {lp.error_category(ev)}")
         except websockets.ConnectionClosed:
             return
         finally:
@@ -712,13 +723,12 @@ class CallBridge:
     async def _on_started(self, ev: dict) -> None:
         if self.live_started.is_set():
             return
-        self.session_id = (ev.get("session") or {}).get("id")
         self._started_at = self._now()
         self._caller_activity = self._started_at
         self.live_started.set()
         if not self._accepting_media:
             return
-        await self._status("live", detail=f"gpt-live session {self.session_id}" if self.session_id else None)
+        await self._status("live")
         # Caller audio that arrived early goes first, in order, exactly once. Frames that arrive during the flush
         # join the same buffer; the flag flips only when it is empty, with no await in between. A stop during the
         # flush ends it: cleanup discards what is left, and nothing follows session.close.
@@ -757,7 +767,7 @@ class CallBridge:
             await self._apply_plan(plan, self._mode_seq)
 
     async def _on_audio(self, payload: Any) -> None:
-        if not isinstance(payload, str) or not payload:
+        if not isinstance(payload, str) or not payload or not lp.is_b64(payload):
             return
         n = lp.b64_len(payload)
         self.audio_out_bytes += n
