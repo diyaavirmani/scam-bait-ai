@@ -14,7 +14,7 @@ from app.runtime import Runtime, set_runtime
 from app.store import Store
 
 TOKEN = "s3cret-token"
-PROTECTED = ["/", "/chats", "/cases", "/api/v1/cases", "/api/v1/dashboard", "/api/networks", "/alt/api/cases", "/docs",
+PROTECTED = ["/dashboard", "/overview", "/chats", "/cases", "/api/v1/cases", "/api/v1/dashboard", "/api/networks", "/alt/api/cases", "/docs",
              "/openapi.json"]
 
 

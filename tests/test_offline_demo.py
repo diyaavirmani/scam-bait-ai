@@ -86,7 +86,7 @@ async def test_anonymous_entry_keeps_access_controls_and_passive_health(offline)
         rt = runtime.get_runtime()
         assert rt.cerebras is rt.openai is None
         landing = await http.get("/")
-        assert landing.status_code == 307 and landing.headers["location"] == "/playground"
+        assert landing.status_code == 200 and "og:title" in landing.text
         assert (await http.get("/playground")).status_code == 200
         for path in ("/api/v1/cases", "/api/v1/events/stream", "/docs", "/health/diagnostics"):
             assert (await http.get(path)).status_code == 401
@@ -100,9 +100,9 @@ async def test_anonymous_entry_keeps_access_controls_and_passive_health(offline)
             assert all(p["state"] == "not_configured" for p in data["providers"].values())
             assert offline.api_key not in response.text and offline.dashboard_token not in response.text
         assert data["checks"]["model_self_test"] is False
-        assert (await http.get("/", headers={"Authorization": f"Bearer {offline.dashboard_token}"})).status_code == 200
+        assert (await http.get("/dashboard", headers={"Authorization": f"Bearer {offline.dashboard_token}"})).status_code == 200
     async with browser(main.create_app(replace(offline, offline_demo=False), run_startup=False)) as http:
-        assert (await http.get("/")).status_code == 401
+        assert (await http.get("/dashboard")).status_code == 401
 
 
 async def completed(http, path):

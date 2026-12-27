@@ -134,7 +134,7 @@ test('BUG-15 missing dates sort last and equal dates use persisted id', async t 
 });
 
 test('BUG-15 overview and both detail views use the same latest-first order', async t => {
-  for (const [page, channel, title, size] of [['/', 'telegram', 'Latest Identifiers', 8],
+  for (const [page, channel, title, size] of [['/dashboard', 'telegram', 'Latest Identifiers', 8],
       ['/chats', 'telegram', 'Extracted Intel', 20], ['/calls', 'call', 'Extracted Intel', 20]]) {
     const f = { channel, intel:Array.from({length:20}, (_,i) => intel(i+1)) };
     const p = await open(t,page,f);

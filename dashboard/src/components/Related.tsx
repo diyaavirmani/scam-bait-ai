@@ -22,7 +22,7 @@ export function Related({ rows, open, jump }: {
           : <a className="source-link" href={'/cases?case=' + encodeURIComponent(row.via)}>{row.via}</a>}</p>}
         {row.shared.length > 0 && <p>Shared fields · {[...new Set(row.shared.map(i => i.kind.replace(/_/g, ' ')))].join(', ')}</p>}
         {row.script && <p>Text similarity {row.script.similarity.toFixed(2)} / 1</p>}
-        <div className="flex flex-wrap gap-2 text-teal-700">
+        <div className="flex flex-wrap gap-2 text-blue-700">
           {here && <button onClick={() => jump(here)} className="source-link">This source</button>}
           {open ? <button className="source-link" onClick={() => open(row.case_id)}>{label}</button>
             : <a className="source-link" href={'/cases?case=' + encodeURIComponent(row.case_id) + (target ? '&message=' + target : '')}>{label}</a>}

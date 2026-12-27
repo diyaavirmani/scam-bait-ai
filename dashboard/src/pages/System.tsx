@@ -13,7 +13,7 @@ const labels: Record<ProviderState, string> = {
 
 interface CardProps { icon: LucideIcon; label: string; value: string; children?: React.ReactNode; }
 function statusTone(value: string) {
-  if (['Reachable', 'Connected', 'Healthy', 'Operational'].includes(value)) return 'text-teal-800 bg-teal-50';
+  if (['Reachable', 'Connected', 'Healthy', 'Operational'].includes(value)) return 'text-blue-800 bg-blue-50';
   if (['Unavailable', 'Unreachable', 'Offline'].includes(value)) return 'text-red-800 bg-red-50';
   if (['Reconnecting', 'Degraded', 'Stale'].includes(value)) return 'text-amber-900 bg-amber-50';
   return 'text-slate-700 bg-slate-100';

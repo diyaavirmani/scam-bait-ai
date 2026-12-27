@@ -32,7 +32,7 @@ export const Networks = ({ store, openCase }: { store: Store; openCase: (id: str
           {networks.map((n) => (
             <div key={n.network_id} className={`surface p-4 sm:p-5 ${store.flashNetwork === n.network_id ? 'flash' : ''}`}>
               <div className="flex flex-wrap gap-2 justify-between items-start mb-4">
-                <div className="p-2 rounded-lg bg-teal-50 text-teal-700"><NetIcon size={22} /></div>
+                <div className="p-2 rounded-lg bg-blue-50 text-blue-700"><NetIcon size={22} /></div>
                 <div className="flex flex-wrap gap-2">
                   <span className="text-xs font-bold px-2 py-1 rounded-lg bg-yellow-50 text-yellow-800 border border-yellow-200">{n.provisional !== false ? 'Provisional lead' : 'Lead'}, unreviewed</span>
                   <span className="text-xs font-bold px-2 py-1 bg-gray-50 rounded-lg text-slate-600">{n.case_ids.length} cases</span>
@@ -63,7 +63,7 @@ export const Networks = ({ store, openCase }: { store: Store; openCase: (id: str
               </div>
               <div className="flex flex-wrap gap-2">
                 {n.case_ids.map((id) => (
-                  <button key={id} onClick={() => openCase(id)} className="text-xs font-mono px-2.5 py-2 rounded-md bg-teal-50 text-teal-800 font-semibold hover:bg-teal-100">{id}</button>
+                  <button key={id} onClick={() => openCase(id)} className="text-xs font-mono px-2.5 py-2 rounded-md bg-blue-50 text-blue-800 font-semibold hover:bg-blue-100">{id}</button>
                 ))}
               </div>
             </div>

@@ -25,7 +25,7 @@ function saveName(name: string) {
 const ACTIONS = [
   { decision: 'confirmed_scam', label: 'Confirm scam', cls: 'bg-red-50 hover:bg-red-100 text-red-800 border border-red-200',
     help: 'Confirm the fraud assessment. A sender receiving assistance stays excluded from suspect reports.' },
-  { decision: 'not_scam', label: 'Not a scam', cls: 'bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200',
+  { decision: 'not_scam', label: 'Not a scam', cls: 'bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200',
     help: 'Verdict not scam. The case closes and leaves networks and suspect fields.' },
   { decision: 'needs_more_info', label: 'Needs more information', cls: 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300',
     help: 'Recorded only. The verdict stays as it is.' },

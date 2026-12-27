@@ -79,7 +79,7 @@ export interface Review { id: number; case_id: string; decision: string; note: s
 export type EvidenceDecision = Pick<Review, 'decision' | 'note' | 'reviewer' | 'created_at'>;
 export interface ItemReview extends Review { corrected_value?: string | null; kind: string; norm: string; }
 export interface EvidenceRecord {
-  revision?: number; confirmable?: boolean; message_id?: number | null;
+  revision?: number; confirmable?: boolean; transcription_only?: boolean; message_id?: number | null;
   kind: string;
   value: string;
   norm: string;

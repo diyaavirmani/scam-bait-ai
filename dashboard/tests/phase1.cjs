@@ -185,7 +185,7 @@ test('BUG-08 newer network event wins over an earlier slow request', async t => 
 });
 
 test('BUG-02 suspicion and assistance stay separate from confirmed fraud', async t => {
-  const p = await open(t, fixture(), '/');
+  const p = await open(t, fixture(), '/dashboard');
   await seen(p, 'Confirmed scams');
   const summary = await p.locator('main').innerText();
   assert.match(summary, /1\s+Suspected scams/);

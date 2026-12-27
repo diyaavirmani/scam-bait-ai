@@ -243,7 +243,16 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
     app = FastAPI(title="SCAM-BAIT AI", version="2.0.0", lifespan=lifespan)
     app.state.settings = settings
     from app.web.access import DashboardAccess, authorised
-    app.add_middleware(DashboardAccess, token=settings.dashboard_token, offline_demo=settings.offline_demo)
+    from app.web.pages import page
+    from fastapi.exception_handlers import http_exception_handler
+
+    @app.exception_handler(404)
+    async def missing_page(request: Request, exc):
+        if request.method == "GET" and "text/html" in request.headers.get("accept", "") and not request.scope.get("endpoint"):
+            return await asyncio.to_thread(page, "", "", 404)
+        return await http_exception_handler(request, exc)
+
+    app.add_middleware(DashboardAccess, token=settings.dashboard_token)
     app.add_middleware(SafeErrors)  # outermost of ours: also covers errors raised inside DashboardAccess
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.include_router(events_router)

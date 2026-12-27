@@ -1,13 +1,17 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { Playground } from './playground/Playground'
-import App from './App.tsx'
-import './index.css'
+import { lazy, StrictMode, Suspense } from 'react';
+import { createRoot } from 'react-dom/client';
+import { PublicSite } from './PublicSite';
+import './index.css';
 
-// Public visitors never mount the operator store or subscribe to operator events.
-const Page = window.location.pathname.replace(/\/+$/, '') === '/playground' ? Playground : App
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <Page />
-  </React.StrictMode>,
-)
+const Dashboard = lazy(() => import('./App'));
+const Playground = lazy(() => import('./playground/Playground').then(m => ({ default: m.Playground })));
+const path = window.location.pathname.replace(/\/+$/, '') || '/';
+const operator = ['/dashboard', '/overview', '/chats', '/calls', '/intel', '/networks', '/cases', '/export', '/system'];
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Suspense fallback={<p role="status" className="p-8 text-center">Opening workspace…</p>}>
+      {path === '/playground' ? <Playground /> : operator.includes(path) ? <Dashboard /> : <PublicSite path={path} />}
+    </Suspense>
+  </StrictMode>,
+);

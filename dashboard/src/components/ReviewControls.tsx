@@ -5,17 +5,19 @@ type Decision = 'confirmed' | 'rejected' | 'corrected' | 'cleared';
 interface Props {
   disabled: boolean;
   supported: boolean;
+  transcriptionOnly?: boolean;
   decision?: string | null;
   options: {value: string; label: string}[];
   save: (decision: Decision, replacement?: string) => void;
 }
 
-export function ReviewControls({ disabled, supported, decision, options, save }: Props) {
+export function ReviewControls({ disabled, supported, transcriptionOnly, decision, options, save }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [replacement, setReplacement] = useState('');
   return <div className="flex flex-wrap gap-2 mt-3 text-[13px]">
+    {transcriptionOnly && <p className="w-full">Confirming the wording keeps this withdrawn value excluded from current evidence and links.</p>}
     <button disabled={disabled || !supported || decision === 'confirmed'} onClick={() => save('confirmed')}
-      className="min-h-10 px-2.5 py-2 rounded-lg border border-teal-200 hover:enabled:bg-teal-100 bg-teal-50 font-semibold text-teal-800 disabled:opacity-50">Confirm evidence</button>
+      className="min-h-10 px-2.5 py-2 rounded-lg border border-blue-200 hover:enabled:bg-blue-100 bg-blue-50 font-semibold text-blue-800 disabled:opacity-50">{transcriptionOnly ? 'Confirm wording only' : 'Confirm evidence'}</button>
     <button disabled={disabled || decision === 'rejected'} onClick={() => save('rejected')}
       className="min-h-10 px-2.5 py-2 rounded-lg border border-red-200 hover:enabled:bg-red-100 bg-red-50 font-semibold text-red-800 disabled:opacity-50">Reject evidence</button>
     {!!options.length && <button disabled={disabled} className="secondary text-[13px]"

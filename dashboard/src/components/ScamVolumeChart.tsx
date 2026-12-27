@@ -18,7 +18,7 @@ export const ScamVolumeChart = ({ data }: { data: ChartPoint[] }) => {
             <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} tickMargin={8} minTickGap={27} interval="preserveStartEnd" />
             <YAxis allowDecimals={false} tick={tick} axisLine={false} tickLine={false} width={26} />
             <Tooltip isAnimationActive={false} labelFormatter={time => time + ' IST'} />
-            <Area type="linear" dataKey="messages" stroke="#0f766e" strokeWidth={2} fill="#ccfbf1" fillOpacity={0.8} isAnimationActive={false} />
+            <Area type="linear" dataKey="messages" stroke="#2563eb" strokeWidth={2} fill="#dbeafe" fillOpacity={0.8} isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
         {!total && <p className="absolute inset-0 pointer-events-none grid place-items-center">

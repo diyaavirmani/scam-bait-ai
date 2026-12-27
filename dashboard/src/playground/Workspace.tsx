@@ -45,13 +45,13 @@ function EvidenceList({ data, jump, ctrl }: { data: Snapshot; jump: Jump; ctrl: 
           {ids.map(id => <button className="pg-link" key={id} onClick={() => jump(id)}>Message {id}</button>)}
         </div> : <p className="pg-copy">No linked message available.</p>}
         {item.item_id && <ReviewControls disabled={!!ctrl.busy || ctrl.stale || ctrl.running}
-          supported={!!item.confirmable} decision={item.decision}
+          supported={!!item.confirmable} transcriptionOnly={item.transcription_only} decision={item.decision}
           options={data.evidence.filter(other => other.kind === item.kind && other.item_id && other.item_id !== item.item_id &&
             other.confirmable && other.category !== 'rejected').map(other => ({value: String(other.item_id), label: other.value + ' · Message ' + other.message_id}))}
           save={(decision, replacement) => void ctrl.send({ type: 'review', item_id: item.item_id!,
             expected_revision: item.revision ?? 0, decision, replacement_id: replacement ? Number(replacement) : undefined })} />}
         {!!item.reviews?.length && <details className="mt-2"><summary>Review history ({item.reviews.length})</summary>
-          {item.reviews.map((review, index) => <p key={index}>{words(review.decision)} · {time(review.at, true)}</p>)}
+          {item.reviews.map((review, index) => <p key={index}>{review.decision === 'confirmed' && item.transcription_only ? 'Wording confirmed' : words(review.decision)} · {time(review.at, true)}</p>)}
         </details>}
       </article>;
     })}

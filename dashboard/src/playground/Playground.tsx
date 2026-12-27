@@ -67,6 +67,7 @@ function Dialog({ modal, close, ctrl }: { modal: Modal; close: () => void; ctrl:
 
 function Welcome({ ctrl, choose }: { ctrl: Controller; choose: Choose }) {
   const scenarios = ctrl.session!.scenarios;
+  const target = scenarios.find(item => item.id === new URLSearchParams(location.search).get('scenario'));
   const disabled = !!ctrl.busy || ctrl.full || !ctrl.canSend;
   const section = useRef<HTMLElement>(null);
   return <main className="pg-welcome">
@@ -76,7 +77,7 @@ function Welcome({ ctrl, choose }: { ctrl: Controller; choose: Choose }) {
         <p>Explore how ScamBait AI recognises suspicious messages, checks evidence and responds to people who need help.</p>
       </div>
       {scenarios.length > 0 && <button className="pg-btn pg-primary" disabled={disabled}
-        onClick={() => choose('guided', scenarios[0].id, true)}><Play />Try a sample investigation</button>}
+        onClick={() => choose('guided', target?.id ?? scenarios[0].id, !target)}><Play />{target ? 'Start: ' + target.title : 'Try a sample investigation'}</button>}
     </section>
     <div className="grid gap-3 md:grid-cols-3 mt-6 mb-8">
       {modes.map(({ mode, icon: Icon, detail }) => <button key={mode} className="pg-card" disabled={disabled}
@@ -101,7 +102,7 @@ function Welcome({ ctrl, choose }: { ctrl: Controller; choose: Choose }) {
           <span className="min-w-0 flex-1">
             <strong>{s.title}</strong>
             <span className="pg-copy block my-1">{s.description}</span>
-            <span className="text-xs font-medium text-teal-800">{s.steps} messages</span>
+            <span className="text-xs font-medium text-blue-800">{s.steps} messages</span>
           </span>
           <ChevronRight />
         </button>)}

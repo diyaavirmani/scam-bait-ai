@@ -4,7 +4,7 @@ import type { SystemStatus } from '../lib/health';
 import { LayoutDashboard, MessagesSquare, PhoneCall, ShieldAlert, Network, FolderArchive, Cpu, FlaskConical, ArrowUpRight, ChevronLeft, ChevronRight, Inbox, Info, AlertTriangle, AlertCircle } from 'lucide-react';
 
 export const NAV = [
-  { path: '/', label: 'Overview', icon: LayoutDashboard },
+  { path: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { path: '/chats', label: 'Live Chats', icon: MessagesSquare },
   { path: '/calls', label: 'Calls', icon: PhoneCall },
   { path: '/intel', label: 'Intelligence', icon: ShieldAlert },
@@ -60,12 +60,12 @@ export function Layout({ children, path, navigate, systemStatus, connected, bann
   return (
     <div className="operator">
       <aside className="operator-nav flex flex-col min-w-0 lg:overflow-y-auto">
-        <header className="flex items-center justify-between px-4 pt-3 lg:px-5 lg:py-6">
+        <header className="flex items-center justify-between px-4 pt-3 lg:px-5 lg:py-6 lg:border-b border-slate-100">
           <Brand />
           <div className="lg:hidden"><a href="/playground" className="nav-item playground-link"><FlaskConical size={18} />Playground</a></div>
         </header>
         <div className="flex min-w-0 flex-col-reverse lg:flex-col lg:flex-1">
-          <p className="hidden lg:block text-xs uppercase font-semibold tracking-widest text-slate-400 px-6 mt-4">Operator console</p>
+          <p className="hidden lg:block text-xs uppercase font-semibold tracking-widest text-slate-500 px-6 mt-4">Operator console</p>
           <div className="flex items-center lg:block">
             <button aria-label="Scroll navigation left" className="nav-scroll" disabled={edges.start} onClick={() => scrollNav(-1)}>
               <ChevronLeft size={17} />
@@ -83,17 +83,17 @@ export function Layout({ children, path, navigate, systemStatus, connected, bann
               <ChevronRight size={17} />
             </button>
           </div>
-          <div className="hidden lg:block border-t border-white/10 mx-3 py-4">
+          <div className="hidden lg:block border-t border-slate-100 mx-3 py-4">
             <a href="/playground" className="nav-item playground-link">
               <FlaskConical size={18} />Playground<ArrowUpRight className="ml-auto" size={16} />
             </a>
           </div>
         </div>
-        <div className="px-4 lg:px-6 pb-2.5 lg:py-5 lg:border-t border-white/10 flex gap-x-3 gap-y-2 flex-wrap lg:flex-col items-center justify-between lg:items-start text-xs">
-          <div role="status" className={'inline-flex gap-2 items-center font-semibold ' + STATUS_TONE[systemStatus]}>
+        <div className="px-4 lg:px-6 pb-2.5 lg:py-5 lg:border-t border-slate-100 flex gap-x-3 gap-y-2 flex-wrap lg:flex-col items-center justify-between lg:items-start text-xs">
+          <div role="status" className={'inline-flex gap-2 items-center font-semibold rounded-full border px-3 py-1.5 ' + STATUS_TONE[systemStatus]}>
             <span className="w-2 h-2 rounded-full bg-current" />System {systemStatus}
           </div>
-          <span className="text-slate-300">{connected ? 'Live updates on' : 'Reconnecting to stream'}</span>
+          <span className="text-slate-600">{connected ? 'Live updates on' : 'Reconnecting to stream'}</span>
         </div>
       </aside>
       <main ref={main} className="min-w-0 overflow-y-auto">
@@ -104,16 +104,16 @@ export function Layout({ children, path, navigate, systemStatus, connected, bann
 }
 
 const STATUS_TONE: Record<SystemStatus, string> = {
-  'Local demo': 'text-teal-300', Checking: 'text-slate-200', Unknown: 'text-slate-200', Operational: 'text-teal-300',
-  Degraded: 'text-amber-300', Offline: 'text-rose-300',
+  'Local demo': 'text-green-800 bg-green-50 border-green-200', Checking: 'text-slate-700 bg-slate-50', Unknown: 'text-slate-700 bg-slate-50', Operational: 'text-green-800 bg-green-50 border-green-200',
+  Degraded: 'text-amber-800 bg-amber-50', Offline: 'text-rose-800 bg-rose-50',
 };
 
 export const PageHeader = ({ title, subtitle, action }: {
   title: string; subtitle: string; connected: boolean; action?: React.ReactNode;
 }) => (
-  <header className="flex flex-wrap gap-3 justify-between items-center mb-5">
+  <header className="flex flex-wrap gap-3 justify-between items-center mb-5 surface p-4 sm:p-6">
     <div className="flex-1 basis-72">
-      <h1 className="text-2xl sm:text-[28px] leading-tight font-bold tracking-tight" tabIndex={-1}>{title}</h1>
+      <h1 className="text-2xl leading-tight font-bold tracking-tight" tabIndex={-1}>{title}</h1>
       <p className="text-slate-600 text-sm mt-1.5 max-w-3xl">{subtitle}</p>
     </div>
     {action}

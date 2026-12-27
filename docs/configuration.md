@@ -14,7 +14,7 @@ env -i HOME="$HOME" PATH="$PATH" PYTHON_DOTENV_DISABLED=1 \
   .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Open [the playground](http://127.0.0.1:8000/playground) and choose a guided scenario. Use only fictional messages. Opening `/` anonymously redirects here in offline mode. Check [readiness](http://127.0.0.1:8000/health/ready) for `offline_demo: true` and `provider: simulated`. The model self-test stays false. Restarting the worker clears the database and visitor sessions.
+Open [the playground](http://127.0.0.1:8000/playground) and choose a guided scenario. Use only fictional messages. The public homepage at `/` links here. Operator navigation starts at `/dashboard`. Check [readiness](http://127.0.0.1:8000/health/ready) for `offline_demo: true` and `provider: simulated`. The model self-test stays false. Restarting the worker clears the database and visitor sessions.
 
 To use a file instead, copy [`.env.example`](../.env.example) to a new `.env` in an isolated checkout and run `bash scripts/run.sh` with the virtual environment installed. Existing process variables override the file. Keep secrets out of the repository. The clean command above deliberately skips dotenv files and inherited integration settings.
 

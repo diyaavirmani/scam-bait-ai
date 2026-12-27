@@ -19,6 +19,8 @@ from app.web.access import PUBLIC_PATHS, PUBLIC_PREFIXES, is_public
 TOKEN = "walk-token"
 # documented public routes and the check each one carries instead of the dashboard token
 DOCUMENTED_PUBLIC = {
+    **{p: "public site without operator data" for p in ("/", "/privacy", "/terms", "/contact", "/icon.svg",
+                                                       "/preview.png", "/jakarta.woff2", "/sitemap.xml", "/robots.txt")},
     "/playground": "static browser entry only",
     "/health": "names and booleans only",
     "/health/live": "names and booleans only",
@@ -82,7 +84,7 @@ async def test_every_non_public_route_needs_the_token(app_and_client):
     must = ["GET /api/v1/cases", "GET /api/v1/cases/{case_id}", "POST /api/v1/cases/{case_id}/review",
             "GET /api/v1/events/stream", "GET /api/v1/cases/{case_id}/export.csv", "GET /api/v1/dashboard",
             "GET /api/networks", "GET /api/v1/usage", "GET /health/diagnostics", "GET /alt/api/cases",
-            "GET /openapi.json", "GET /"]
+            "GET /openapi.json", "GET /dashboard", "GET /overview"]
     for name in must:
         assert name in checked, name
     assert "/voice/stream" in public and "/api/v1/honeypot" in public

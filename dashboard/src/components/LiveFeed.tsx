@@ -49,14 +49,14 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
           <div key={msg.case_id + msg.id} data-message-id={review ? msg.id : undefined}
             aria-current={selected || undefined} tabIndex={review ? -1 : undefined}
             className={cn('flex shrink-0 gap-3 p-3 rounded-xl text-sm max-w-[95%]',
-            selected && review?.highlight && 'ring-2 ring-inset ring-teal-600',
+            selected && review?.highlight && 'ring-2 ring-inset ring-blue-600',
             isScammer ? 'bg-red-50 text-red-900 self-start mr-auto border border-red-100 '
               : isSender ? 'bg-white text-slate-800 self-start mr-auto border border-slate-200 '
-                : 'bg-teal-50 text-teal-900 self-end ml-auto border border-teal-100 ',
+                : 'bg-blue-50 text-blue-900 self-end ml-auto border border-blue-100 ',
             ['undelivered', 'failed', 'canceled'].includes(msg.delivery || '') && 'border-dashed')}>
             <div className={cn('w-8 h-8 rounded-full hidden sm:flex items-center justify-center shrink-0 border',
               isScammer ? 'bg-white border-red-200 text-red-700' : isSender ? 'bg-slate-50 border-slate-200 text-slate-600'
-                : 'bg-white border-teal-200 text-teal-700')}>
+                : 'bg-white border-blue-200 text-blue-700')}>
               {isScammer ? <ShieldAlert size={14} /> : isSender ? <MessageSquare size={14} /> : <User size={14} />}
             </div>
             <div className="min-w-0">
@@ -65,7 +65,7 @@ export const LiveFeed = ({ messages, limit = 10, empty, review }: {
                 {!review && msg.channel && <ChannelBadge channel={msg.channel} />}
                 {imported && <Tag text="Imported" tone="bg-white text-slate-700" />}
                 {review && <span>#{msg.id}</span>}
-                {selected && <Tag text="Linked message" tone="bg-teal-700 text-white" />}
+                {selected && <Tag text="Linked message" tone="bg-blue-700 text-white" />}
                 {review?.evidence.has(msg.id) && <Tag text="Evidence reference" tone="bg-slate-50 text-slate-700" />}
                 {isSender && <Tag {...caseLabel(msg)} />}
                 {!isSender && !imported && <PersonaBadge meta={msg.meta} />}

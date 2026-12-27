@@ -101,7 +101,7 @@ export const SpeedPanel = ({ store }: { store: Store }) => {
             <div key={l.model}>
               <div className="flex justify-between text-xs text-slate-500 mb-1"><span>{l.model}</span><span>{l.rpm_used} of {l.rpm_limit} per min{l.waiting ? ', ' + l.waiting + ' waiting' : ''}</span></div>
               <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full ${l.waiting ? 'bg-yellow-400' : 'bg-teal-600'}`} style={{ width: Math.min(100, (100 * l.rpm_used) / Math.max(1, l.rpm_limit)) + '%' }} />
+                <div className={`h-full rounded-full ${l.waiting ? 'bg-yellow-400' : 'bg-blue-600'}`} style={{ width: Math.min(100, (100 * l.rpm_used) / Math.max(1, l.rpm_limit)) + '%' }} />
               </div>
             </div>
           ))}

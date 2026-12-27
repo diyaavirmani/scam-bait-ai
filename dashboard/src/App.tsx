@@ -9,12 +9,12 @@ import { Networks } from './pages/Networks';
 import { Cases } from './pages/Cases';
 import { System } from './pages/System';
 
-const ALIASES: Record<string, string> = { '/overview': '/', '/export': '/cases' };
+const ALIASES: Record<string, string> = { '/overview': '/dashboard', '/export': '/cases' };
 
 function currentPath(url: URL) {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   const path = ALIASES[p] || p;
-  return NAV.some((n) => n.path === path) ? path : '/';
+  return NAV.some((n) => n.path === path) ? path : '/dashboard';
 }
 
 export default function App() {
@@ -70,7 +70,7 @@ export default function App() {
   );
   return (
     <Layout path={path} navigate={target => { if (target !== path) navigate(target); }} connected={store.connected} systemStatus={store.systemStatus} banner={banner}>
-      {path === '/' && <Overview store={store} />}
+      {path === '/dashboard' && <Overview store={store} />}
       {path === '/chats' && <LiveChats store={store} />}
       {path === '/calls' && <Calls store={store} />}
       {path === '/intel' && <Intelligence store={store} />}

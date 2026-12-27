@@ -20,11 +20,12 @@ import base64
 import binascii
 import hmac
 
-from fastapi.responses import RedirectResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.routing import iter_route_contexts
 
-from app.web.pages import ASSET_RE
+from app.web.pages import ASSET_RE, FILES, PUBLIC_PAGES, page
 
-PUBLIC_PATHS = frozenset({"/playground", "/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
+PUBLIC_PATHS = frozenset({*PUBLIC_PAGES, *FILES, "/robots.txt", "/sitemap.xml", "/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
                           "/api/v1/honeypot", "/sms/incoming", "/sms/status"})
 PUBLIC_PREFIXES = ("/voice/", "/api/v1/playground/")
 REALM = 'Basic realm="SCAM-BAIT case data", charset="UTF-8"'
@@ -55,8 +56,7 @@ def authorised(header: str, token: str) -> bool:
 
 
 class DashboardAccess:
-    def __init__(self, app, token: str, offline_demo: bool = False) -> None:
-        self.offline_demo = offline_demo
+    def __init__(self, app, token: str) -> None:
         self.app = app
         self.token = token or ""
 
@@ -66,10 +66,13 @@ class DashboardAccess:
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
         if authorised(headers.get("authorization", ""), self.token):
             return await self.app(scope, receive, send)
-        if (self.offline_demo and scope["type"] == "http" and scope["path"] == "/"
-                and scope["method"] in ("GET", "HEAD") and not headers.get("authorization")):
-            landing = RedirectResponse("/playground", headers={"Cache-Control": "no-store"})
-            return await landing(scope, receive, send)
+        # Render a static 404 only for missing browser pages. Never pass an
+        # unauthenticated request through to an unknown or future route.
+        if (scope["type"] == "http" and scope["method"] == "GET" and "text/html" in headers.get("accept", "")
+                and not any(route.path_regex.fullmatch(scope["path"].rstrip("/") or "/")
+                            for route in iter_route_contexts(scope["app"].routes))):
+            missing = await run_in_threadpool(page, "", "", 404)
+            return await missing(scope, receive, send)
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return

@@ -34,7 +34,7 @@ export interface Observation {
   delivery: string;
 }
 export interface Evidence {
-  item_id?: number; revision?: number; decision?: string | null; confirmable?: boolean;
+  item_id?: number; revision?: number; decision?: string | null; confirmable?: boolean; transcription_only?: boolean;
   reviews?: {decision: string; at: string}[];
   kind: string;
   value: string;

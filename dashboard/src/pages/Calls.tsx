@@ -42,13 +42,13 @@ export const Calls = ({ store }: { store: Store }) => {
           <div className="min-w-0 flex flex-col gap-4">
             {cd && info && (
               <div className="rounded-xl p-5 text-white bg-[var(--ink)]">
-                <div className="w-11 h-11 bg-white/10 text-teal-200 rounded-lg float-right ml-2 flex items-center justify-center">
+                <div className="w-11 h-11 bg-white/10 text-blue-200 rounded-lg float-right ml-2 flex items-center justify-center">
                   <PhoneCall size={20} />
                 </div>
                 <p className="text-sm text-gray-300">{cd.case.synthetic ? 'Simulated call' : 'Twilio Voice'}</p>
                 <h2 className="text-2xl font-bold mb-2">{info.caller || 'Caller'}</h2>
                 <div className="flex flex-wrap items-center gap-3 border-t border-white/20 pt-3 text-sm font-semibold">
-                  <span className={info.status === 'Failed' ? 'text-red-300' : info.status === 'Live' ? 'text-teal-200' : ''}>{info.status}</span>
+                  <span className={info.status === 'Failed' ? 'text-red-300' : info.status === 'Live' ? 'text-blue-200' : ''}>{info.status}</span>
                   {info.duration != null && <span>{info.duration} s</span>}
                 </div>
                 <p className="mt-2 text-sm text-gray-300">Interaction {cd.case.interaction_type || 'unknown'}

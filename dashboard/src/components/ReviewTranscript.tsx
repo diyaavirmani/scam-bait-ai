@@ -42,7 +42,7 @@ export const ReviewTranscript = ({ cd, message, loading }: {
         <LiveFeed messages={messages} empty="No messages yet" review={{ selected, highlight, evidence: sources }} />
       </div>
       {messages.length > seen && (
-        <button className="text-sm text-teal-700 mt-3 underline" onClick={latest}>View new messages</button>
+        <button className="text-sm text-blue-700 mt-3 underline" onClick={latest}>View new messages</button>
       )}
     </Panel>
   );

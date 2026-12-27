@@ -84,7 +84,7 @@ async function main() {
     const selected = p.locator('[data-message-id][aria-current="true"]');
     const intent = p.getByRole('region', {name:'Participant intent'});
     const filter = group(p,'Filter by channel');
-    await navigate('/', p.getByText('Dashboard Overview', {exact:true}), 'overview');
+    await navigate('/dashboard', p.getByText('Dashboard Overview', {exact:true}), 'overview');
     await view(p, 'overview');
     await btn(p,'Cases and Export').click();
     await btn(filter,'HTTP API').click();

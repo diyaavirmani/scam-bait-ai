@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Report } from '../lib/types';
 
 const role: Record<string, string> = {
-  requested: 'Requested', attempted: 'Attempted payment', failed: 'Failed payment',
+  requested: 'Requested', attempted: 'Attempted payment', reversed: 'Reported reversal',
+  superseded: 'Superseded', quoted: 'Quoted amount', failed: 'Failed payment',
   reported_paid: 'Reported payment', negated: 'Payment denied', reward: 'Claimed reward',
   balance: 'Reported balance', return: 'Promised return', unverified: 'Context uncertain',
 };

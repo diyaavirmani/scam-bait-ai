@@ -52,7 +52,7 @@ const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps
         <span className="eyebrow">{KIND_LABEL[item.kind] || item.kind}</span>
         <span className="font-mono text-base font-semibold">{item.value}</span>
         <span className={'text-xs px-2 py-1 rounded font-semibold ' + (item.category === 'rejected'
-          ? 'bg-red-50 text-red-800' : supported ? 'bg-teal-50 text-teal-800' : 'bg-yellow-50 text-yellow-800')}>
+          ? 'bg-red-50 text-red-800' : supported ? 'bg-blue-50 text-blue-800' : 'bg-yellow-50 text-yellow-800')}>
           {tag}
         </span>
       </div>
@@ -71,7 +71,7 @@ const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps
       {history.length > 0 && <details className="mb-2 text-[13px] text-slate-600">
         <summary className="cursor-pointer font-semibold">Review history ({history.length})</summary>
         {history.slice().reverse().map(r => <p className="mt-1" key={r.id}>
-          {r.decision}{r.corrected_value && ' to ' + r.corrected_value}{r.reviewer ? ' by ' + r.reviewer : ''}, {formatDateTime(r.created_at)}{r.note && ' / ' + r.note}
+          {r.decision === 'confirmed' && item.transcription_only ? 'Wording confirmed' : r.decision}{r.corrected_value && ' to ' + r.corrected_value}{r.reviewer ? ' by ' + r.reviewer : ''}, {formatDateTime(r.created_at)}{r.note && ' / ' + r.note}
         </p>)}
       </details>}
       {item.intel_ids.length ? (
@@ -87,7 +87,7 @@ const EvidenceItem = ({ item, records, caseId, history, open, store }: ItemProps
             </label>
           </div>
           <ReviewControls disabled={pending} supported={item.confirmable ?? supported}
-            decision={item.review?.decision} save={save}
+            transcriptionOnly={item.transcription_only} decision={item.review?.decision} save={save}
             options={records.filter(r => r.kind === item.kind && r.norm !== item.norm && r.intel_ids.length && r.confirmable && r.category !== 'unverified' && r.category !== 'rejected')
               .map(r => ({ value: r.value, label: r.value + ' · Message ' + r.message_id }))} />
           {failure && <div role="alert" className="text-red-700 mt-2">{failure}

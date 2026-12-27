@@ -26,7 +26,7 @@ const noExposure = async p => {
 };
 
 test('All-channel totals come from the server even with only three rows loaded', async t => {
-  const p = await open(t, channels(), '/');
+  const p = await open(t, channels(), '/dashboard');
   for (const [name, value] of [['Investigations', 97], ['Current calls', 2], ['Incoming SMS', 31],
       ['Telegram chats', 14], ['Available reports', 55]]) {
     const label = p.getByText(name, { exact: true });

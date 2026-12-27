@@ -1,10 +1,10 @@
-import { FileCheck2, FolderSearch, MessageSquare, MessagesSquare, PhoneCall } from 'lucide-react';
+import { Reply, Fingerprint, FileCheck2, FolderSearch, MessageSquare, MessagesSquare, PhoneCall } from 'lucide-react';
 import type { Snapshot } from '../lib/types';
 import { Panel } from './Layout';
 
 const counts = [
   ['suspected_scams', 'Suspected scams', 'text-amber-800'], ['confirmed_scams', 'Confirmed scams', 'text-red-700'],
-  ['not_scam', 'Legitimate', 'text-teal-800'], ['unknown', 'Unknown', ''],
+  ['not_scam', 'Legitimate', 'text-blue-800'], ['unknown', 'Unknown', ''],
   ['needs_review', 'Needs review', 'text-amber-800'], ['victim_reports', 'Victim assistance', ''],
   ['active_conversations', 'Active conversations', ''], ['closed_conversations', 'Closed conversations', ''],
 ] as const;
@@ -25,7 +25,7 @@ export const StatsHeader = ({ snapshot }: { snapshot: Snapshot | null }) => {
           (i === 0 ? 'col-span-2 md:col-span-1' : '')}>
           <span className="text-[13px] leading-snug font-medium text-slate-600 col-span-2">{label}</span>
           <strong className="text-[28px] leading-tight tracking-tight">{value ?? 'n/a'}</strong>
-          <Icon size={19} className="text-teal-700" aria-hidden="true" />
+          <Icon size={19} className="text-blue-700" aria-hidden="true" />
         </div>)}
     </section>
   );
@@ -59,16 +59,20 @@ export const Engagement = ({ snapshot }: { snapshot: Snapshot }) => {
       `${t.undelivered_replies} failed or unconfirmed replies`],
   ] as const;
   return (
-    <section aria-label="Engagement" className="surface grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x">
-      {metrics.map(([key, label, subKey, detail]) => (
-        <div key={key} className="px-4 py-3.5" title={[definitions[key], definitions[subKey]].join(' ')}>
-          <div className="flex items-center gap-2">
-            <strong className="text-xl">{t[key]}</strong>
+    <section aria-label="Engagement" className="grid gap-4 md:grid-cols-3">
+      {metrics.map(([key, label, subKey, detail], i) => {
+        const Icon = [Reply, Fingerprint, MessagesSquare][i];
+        const tone = ['bg-purple-50 text-purple-600', 'bg-mint-50 text-green-700', 'bg-red-50 text-red-600'][i];
+        return (
+        <div key={key} className="surface p-4 flex items-center gap-4" title={[definitions[key], definitions[subKey]].join(' ')}>
+          <div className={'shrink-0 rounded-xl p-3 ' + tone}><Icon aria-hidden="true" /></div>
+          <div>
+            <strong className="text-2xl block">{t[key]}</strong>
             <span className="text-[13px] font-semibold">{label}</span>
-          </div>
-          <p className="text-xs leading-relaxed text-slate-600 mt-1">{detail}</p>
+          <p className="text-xs leading-relaxed text-slate-600 mt-1">{detail}</p></div>
         </div>
-      ))}
+        );
+      })}
     </section>
   );
 };
@@ -78,7 +82,7 @@ export const Definitions = ({ snapshot }: { snapshot: Snapshot }) => {
   if (!rows.length) return null;
   return (
     <details className="surface p-4 text-sm">
-      <summary className="font-semibold text-teal-800">How metrics are counted</summary>
+      <summary className="font-semibold text-blue-800">How metrics are counted</summary>
       <dl className="mt-3 divide-y divide-slate-200">
         {rows.map(([key, text]) => <div key={key} className="py-2 grid sm:grid-cols-[14rem_1fr] gap-2">
           <dt className="font-medium first-letter:uppercase">{key.replace(/_/g, ' ')}</dt>

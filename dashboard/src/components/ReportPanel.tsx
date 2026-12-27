@@ -48,7 +48,7 @@ export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
   if (checking && !pending) return <Panel id="case-report" title={title}><p role="status">Checking report status...</p></Panel>;
   return (
     <Panel id="case-report" title={title} right={<span role="status" className={'text-[13px] rounded-md px-2 py-1 font-semibold ' +
-      (status === 'available' ? 'bg-teal-50 text-teal-800' : status === 'failed' ? 'bg-red-50 text-red-800' :
+      (status === 'available' ? 'bg-blue-50 text-blue-800' : status === 'failed' ? 'bg-red-50 text-red-800' :
         status === 'outdated' ? 'bg-amber-50 text-amber-900' : 'bg-slate-100 text-slate-700')}>{LABEL[status]}</span>}>
       {failed && <Notice tone="error">The report request could not be completed. Check the current case and try again.</Notice>}
       {status === 'failed' && <Notice tone="error">The report could not be generated.</Notice>}

@@ -6,7 +6,7 @@
 .pg :where(svg) { width: 18px; height: 18px; flex-shrink: 0; }
 .pg .brand-mark svg { width: 22px; height: 22px; }
 .pg :where(button):disabled { opacity: .6; cursor: not-allowed; }
-.pg-top { background: var(--ink); --focus: #5eead4; }
+.pg-top { @apply bg-white border-b border-slate-200; }
 .pg-top-inner, .pg-alerts, .pg-welcome {
   @apply mx-auto px-5 md:px-8 w-full;
   max-width: 1180px;
@@ -17,30 +17,30 @@
 .pg-actions { @apply ml-auto flex items-center gap-1; }
 .pg-actions .pg-btn { @apply mr-2; }
 .pg-privacy { @apply flex items-start gap-2 text-[13px] text-slate-600 py-3 leading-relaxed; }
-.pg-privacy svg { @apply w-4 h-4 text-teal-700 mt-0.5; }
+.pg-privacy svg { @apply w-4 h-4 text-blue-700 mt-0.5; }
 .pg-banner { @apply bg-amber-50 border border-amber-200 text-amber-950 px-3 py-2 text-[13px] rounded-lg mb-2; }
 .pg-banner[role="alert"] { @apply bg-red-50 border-red-200 text-red-950; }
 .pg-btn, .pg-icon, .pg-link { @apply inline-flex items-center justify-center gap-2 font-semibold; }
 .pg-btn { @apply rounded-lg px-3 min-h-10 text-[13px] border border-slate-300 bg-white leading-snug py-2; }
-.pg-btn:hover:enabled { @apply border-teal-700 text-teal-800; }
-.pg-btn.pg-primary { @apply border-teal-700 bg-teal-700 text-white; }
-.pg-btn.pg-primary:hover:enabled { @apply border-teal-800 bg-teal-800 text-white; }
+.pg-btn:hover:enabled { @apply border-blue-700 text-blue-800; }
+.pg-btn.pg-primary { @apply border-blue-700 bg-blue-700 text-white; }
+.pg-btn.pg-primary:hover:enabled { @apply border-blue-800 bg-blue-800 text-white; }
 .pg-btn.pg-delete { @apply border-red-700 bg-red-700 text-white; }
 .pg-btn.pg-delete:hover:enabled { @apply border-red-800 bg-red-800 text-white; }
 .pg-icon { @apply text-slate-600 rounded-lg w-10 h-10 hover:text-slate-900 hover:bg-slate-100; }
-.pg-actions .pg-icon { @apply text-slate-100 hover:bg-white/10 hover:text-white lg:px-2.5 lg:w-auto; }
-.pg-link { @apply text-teal-800 text-[13px] underline underline-offset-4 hover:text-teal-950 min-h-7; }
+.pg-actions .pg-icon { @apply text-slate-700 hover:bg-slate-100 lg:px-2.5 lg:w-auto; }
+.pg-link { @apply text-blue-800 text-[13px] underline underline-offset-4 hover:text-blue-950 min-h-7; }
 .pg-link svg, .pg-btn svg { @apply w-4 h-4; }
 .pg-copy { @apply text-slate-600 text-[13px] leading-relaxed; }
 .pg-dialog { @apply bg-white text-slate-800 p-5 rounded-xl shadow-lg w-[92%] max-w-md; max-height: 88dvh; }
 .pg-dialog::backdrop { background: rgb(15 23 42 / .5); }
 .pg-tag { @apply inline-block text-xs font-semibold leading-5 px-2.5 py-0.5 rounded-md; }
-.pg-demo { @apply bg-teal-400/15 text-teal-200; }
+.pg-demo { @apply bg-blue-50 text-blue-700; }
 .pg-neutral { @apply bg-slate-100 text-slate-700; }
-.pg-flags .pg-neutral { @apply text-slate-100 bg-white/10; }
+
 .pg-blue { @apply bg-sky-50 text-sky-800; }
 .pg-amber { @apply bg-amber-100 text-amber-900; }
-.pg-green { @apply bg-teal-50 text-teal-800; }
+.pg-green { @apply bg-mint-50 text-green-800; }
 .pg-risk { @apply bg-red-50 text-red-800; }
 
 .pg-welcome { @apply pt-6 pb-10; }
@@ -48,25 +48,22 @@
 .pg-intro h1 { @apply text-3xl sm:text-4xl font-bold tracking-tight; }
 .pg-intro p { @apply text-slate-600 mt-2 max-w-xl text-[15px] leading-relaxed; }
 .pg-intro button { @apply text-sm min-h-12 px-5; }
-.pg-card { @apply flex flex-col gap-2 text-left p-5 bg-white border border-slate-300 rounded-xl; }
+.pg-card { @apply flex flex-col gap-2 text-left p-5 bg-white shadow-sm border border-slate-200 rounded-xl; }
 .pg-card strong { @apply flex items-center justify-between gap-2 w-full text-base tracking-tight mt-1; }
-.pg-card strong svg, .pg-scenario > svg { @apply text-teal-700; }
+.pg-card strong svg, .pg-scenario > svg { @apply text-blue-700; }
 .pg-card .pg-copy { @apply text-sm; }
-.pg-emblem { @apply w-10 h-10 bg-teal-50 text-teal-800 inline-flex items-center justify-center rounded-lg; }
+.pg-emblem { @apply w-10 h-10 bg-blue-50 text-blue-800 inline-flex items-center justify-center rounded-lg; }
 .pg-emblem svg { @apply w-5 h-5; }
 .pg-catalogue { @apply scroll-mt-4; }
-.pg-scenarios { @apply grid md:grid-cols-2 bg-white border border-slate-200 rounded-xl; }
-.pg-scenario { @apply items-center text-left flex gap-3 px-5 py-4; }
+.pg-scenarios { @apply grid md:grid-cols-2 gap-3; }
+.pg-scenario { @apply items-center text-left flex gap-3 px-5 py-4 border bg-white border-slate-200 rounded-xl; }
 .pg-scenario strong { @apply text-[15px] font-semibold; }
 .pg-index { @apply text-xs text-slate-600 font-medium self-start mt-1; }
-.pg-scenario + .pg-scenario { @apply border-t border-slate-200; }
-.pg-card:hover:enabled { @apply border-teal-700; }
-.pg-scenario:hover:enabled { @apply bg-teal-50; }
+.pg-card:nth-child(2) .pg-emblem { @apply bg-purple-50 text-purple-700; }
+.pg-card:nth-child(3) .pg-emblem { @apply bg-mint-50 text-green-700; }
+.pg-card:hover:enabled { @apply border-blue-700; }
+.pg-scenario:hover:enabled { @apply bg-blue-50; }
 .pg-scenario:focus-visible { outline-offset: -3px; }
-@media (min-width: 768px) {
-  .pg-scenario:nth-child(2) { border-top: 0; }
-  .pg-scenario:nth-child(even) { @apply border-l; }
-}
 .pg-import { @apply max-w-2xl mx-auto bg-white rounded-xl p-6 mt-3 mb-8 leading-relaxed border border-slate-200; }
 .pg-input { @apply p-3 bg-white rounded-lg border border-slate-300 text-sm font-normal max-w-full placeholder:text-slate-500; }
 textarea.pg-input { @apply w-full resize-y; }
@@ -89,8 +86,8 @@ textarea.pg-input { @apply w-full resize-y; }
 .pg-row b { @apply font-semibold; }
 .pg-row span { @apply block text-xs mt-1; }
 .pg-mode { @apply flex items-center gap-2.5 font-semibold min-h-11; }
-.pg-mode[aria-current], .pg-row[aria-current] { @apply bg-teal-50 text-teal-900; }
-.pg-mode[aria-current] { @apply bg-teal-700 text-white; }
+.pg-mode[aria-current], .pg-row[aria-current] { @apply bg-blue-50 text-blue-900; }
+.pg-mode[aria-current] { @apply bg-blue-700 text-white; }
 .pg-row:hover:enabled, .pg-mode:not([aria-current]):hover:enabled { @apply bg-slate-100; }
 .pg-chat { grid-area: chat; @apply flex flex-col; }
 .pg-conversation-head { @apply px-5 py-4 flex justify-between gap-2 items-center border-b border-slate-200; }
@@ -103,30 +100,30 @@ textarea.pg-input { @apply w-full resize-y; }
 .pg-blank p { @apply leading-relaxed text-slate-600 mt-2; }
 .pg-bubble { @apply px-4 py-3 rounded-xl leading-relaxed max-w-[88%] border; }
 .pg-bubble time { @apply text-slate-600; }
-.pg-incoming { @apply self-end bg-teal-50 text-teal-950 rounded-br-sm border-teal-200; }
-.pg-incoming b { @apply text-teal-800; }
+.pg-incoming { @apply self-end bg-blue-50 text-blue-950 rounded-br-sm border-blue-200; }
+.pg-incoming b { @apply text-blue-800; }
 .pg-answer { @apply self-start bg-white rounded-bl-sm border-slate-200; }
 .pg-bubble[aria-current] { @apply bg-amber-50 ring-2 ring-amber-600 border-amber-200; }
-.pg-resolved { @apply flex gap-2 font-semibold text-xs text-teal-800 items-center justify-center my-2; }
+.pg-resolved { @apply flex gap-2 font-semibold text-xs text-blue-800 items-center justify-center my-2; }
 .pg-pending { @apply px-5 py-2 text-sm text-slate-600; }
 .pg-playback, .pg-composer { @apply px-5 py-4 border-t border-slate-200; }
 .pg-entry { @apply border border-slate-300 bg-white rounded-lg flex gap-3 items-end p-2; }
-.pg-entry:focus-within { @apply border-teal-700 ring-1 ring-teal-700; }
+.pg-entry:focus-within { @apply border-blue-700 ring-1 ring-blue-700; }
 .pg .pg-entry textarea { @apply resize-none flex-1 min-w-0 px-1 text-sm max-h-40 placeholder:text-slate-500; outline: none; }
 .pg-playback progress { appearance: none; @apply rounded overflow-hidden bg-slate-200; }
 .pg-playback progress::-webkit-progress-bar { @apply bg-slate-200; }
-.pg-playback progress::-webkit-progress-value { @apply bg-teal-700; }
-.pg-playback progress::-moz-progress-bar { @apply bg-teal-700; }
+.pg-playback progress::-webkit-progress-value { @apply bg-blue-700; }
+.pg-playback progress::-moz-progress-bar { @apply bg-blue-700; }
 .pg-transport { @apply flex flex-wrap gap-2 mt-3 mb-2; }
 .pg-tabs { grid-area: tabs; @apply border-b-0 rounded-t-xl flex px-2; }
 .pg-tabs button { @apply flex-1 flex items-center gap-1.5 justify-center text-[13px] font-semibold text-slate-600 min-h-12 border-b-[3px] border-transparent; }
 .pg-tabs button:hover { @apply bg-slate-50; }
-.pg-tabs button[aria-pressed=true] { @apply border-teal-700 text-teal-800; }
+.pg-tabs button[aria-pressed=true] { @apply border-blue-700 text-blue-800; }
 .pg-tabs button:first-child { display: none; }
-.pg-counter { @apply inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-md bg-teal-50 text-teal-800 text-xs font-bold; }
+.pg-counter { @apply inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-md bg-blue-50 text-blue-800 text-xs font-bold; }
 .pg-findings { grid-area: findings; @apply overflow-y-auto px-5 py-4 rounded-b-xl; }
 .pg-heading { @apply flex items-center gap-2 text-base font-bold tracking-tight mb-3; }
-.pg-heading svg { @apply text-teal-700; }
+.pg-heading svg { @apply text-blue-700; }
 .pg-assessment { @apply border-b border-slate-200 pb-4 mb-4; }
 .pg-facts { @apply grid items-start gap-x-2 gap-y-1.5 mt-3 text-[13px] leading-relaxed; grid-template-columns: 43% minmax(0, 1fr); }
 .pg-facts dt { @apply text-slate-600; }
@@ -135,7 +132,7 @@ textarea.pg-input { @apply w-full resize-y; }
 .pg-timeline { @apply ml-2 border-l border-slate-200; }
 .pg-timeline li { @apply relative pl-4 pb-4 text-[13px]; }
 .pg-timeline time { @apply text-xs text-slate-600; }
-.pg-timeline li::before { @apply absolute top-1 h-2 w-2 rounded-full bg-teal-700; left: -4px; content: ''; }
+.pg-timeline li::before { @apply absolute top-1 h-2 w-2 rounded-full bg-blue-700; left: -4px; content: ''; }
 @media (min-width: 900px) and (max-width: 1279px) {
   .pg-workspace { @apply px-4 gap-x-3; }
   .pg-sidebar { @apply px-2; }
@@ -201,7 +198,7 @@ textarea.pg-input { @apply w-full resize-y; }
 @media (max-width: 374px) {
   .pg-flags { @apply flex-col items-end gap-0; }
   .pg-top-inner .pg-tag { @apply py-0 bg-transparent; }
-  .pg-top-inner .pg-amber { @apply text-amber-200; }
+  .pg-top-inner .pg-amber { @apply text-amber-800; }
   .pg-transport { @apply gap-1; }
   .pg-transport .pg-btn { @apply px-1; }
   .pg-playback .pg-link { @apply text-xs; }

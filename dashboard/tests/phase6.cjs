@@ -278,5 +278,5 @@ test('Unlabelled notices retain their context, suspicious links remain inert and
   await button(p, 'Preview conversation').click();
   await seen(p, text);
   assert.equal(f.calls.find(c => c.path === 'preview').body.messages[0].text, text);
-  assert.equal(await p.locator('a').count(), 0);
+  assert.deepEqual(await p.locator('a').evaluateAll(links => links.map(a => a.getAttribute('href'))), ['/']);
 });

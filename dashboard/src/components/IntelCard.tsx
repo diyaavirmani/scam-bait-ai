@@ -17,8 +17,8 @@ export const IntelTags = ({ item }: { item: Intel }) => (
         {item.category === 'rejected' ? 'Rejected, excluded from evidence' : 'Unverified, not evidence'}
       </span>
     )}
-    {item.category === 'human_reviewed' && <span className="text-xs text-teal-700">Reviewed</span>}
-    {item.category === 'corrected' && <span className="text-xs text-teal-700">Corrected</span>}
+    {item.category === 'human_reviewed' && <span className="text-xs text-blue-700">Reviewed</span>}
+    {item.category === 'corrected' && <span className="text-xs text-blue-700">Corrected</span>}
     {item.role && ROLE_LABEL[item.role] && (
       <span className="text-xs font-semibold px-1.5 py-0.5 rounded border bg-white text-slate-600 border-slate-200">
         {ROLE_LABEL[item.role]}
@@ -43,7 +43,7 @@ export const IntelCard = ({ items, max = 50, empty }: { items: Intel[]; max?: nu
         return (
           <div key={(item.case_id || '') + item.kind + item.value + idx}
             className={`flex flex-wrap items-center gap-2 p-2.5 rounded-lg border ${isGrounded(item) ? 'bg-slate-50 border-slate-200' : 'bg-white border-dashed border-yellow-300'}`}>
-            <div className="text-teal-700 bg-teal-50 p-1.5 rounded-md"><Icon size={16} /></div>
+            <div className="text-blue-700 bg-blue-50 p-1.5 rounded-md"><Icon size={16} /></div>
             <span className="text-sm font-medium text-slate-700 font-mono break-all">{item.value}</span>
             <IntelTags item={item} />
             <span className="ml-auto text-xs font-semibold text-slate-600 bg-white px-1.5 py-0.5 rounded border border-slate-200">

@@ -55,6 +55,13 @@ export function useInvestigation() {
     setFailure(undefined);
     setStale(false);
     retry.current = undefined;
+    if (id && location.search) {
+      const url = new URL(location.href);
+      if (url.searchParams.has('scenario')) {
+        url.searchParams.delete('scenario');
+        history.replaceState(history.state, '', url);
+      }
+    }
     remember(id);
   }
 
@@ -128,7 +135,7 @@ export function useInvestigation() {
     setRunning(false);
     try {
       const result = await request<Session>(reset ? '/reset' : '/session', {});
-      const id = !reset && remembered(result);
+      const id = !reset && !new URLSearchParams(location.search).has("scenario") && remembered(result);
       setSession(result);
       if (reset) setSessionVersion(v => v + 1);
       switchTo(id || undefined);
