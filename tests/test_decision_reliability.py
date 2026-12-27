@@ -19,6 +19,7 @@ from test_v3_voice_fakes import until
     ("Mere account se paise kat gaye.", "reported_paid"),
     ("मैंने पैसे भेज दिए थे।", "reported_paid"),
     ("I already sent them my password.", "possible_harm"),
+    ("I already sent them the 4 digit PIN.", "possible_harm"),
     ("I cannot access my account anymore.", "possible_harm"),
 ])
 def test_recovery_and_payment_have_different_evidence(line, status):
@@ -38,6 +39,17 @@ def test_recovery_and_payment_have_different_evidence(line, status):
 ])
 def test_disclosure_does_not_manufacture_payment(line):
     assert interpret(line, "The merchant requested a transfer.").transaction not in {"reported_paid", "possible_harm"}
+
+
+def test_first_turn_payment_denial_is_not_an_instruction():
+    signal = interpret("No, I didn't send any money.")
+    assert signal.intent == Intent.UNKNOWN
+    assert signal.transaction == "denied"
+
+
+def test_reported_institutional_instruction():
+    signal = interpret("The bank asked me to verify the amount.")
+    assert signal.intent == Intent.REPORT and signal.kind == "help"
 
 
 def test_sender_only_and_conditional_fraud_resolution():

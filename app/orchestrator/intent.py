@@ -100,7 +100,7 @@ _INCIDENT_ACCOUNT = re.compile(
 _REPORT = re.compile(
     r"\b(?:i|we|my \w+)\s+(?:(?:just|have|had|also|was|were) ){0,2}(?:got|received|was sent|was asked|was told|got sent)\b"
     r"|\b(?:got|received) (?:an? |this |that )?(?:\w+ ){0,3}(?:text|message|call|mail|email|sms|threat)\b"
-    r"|\b(?:agent|seller|merchant|broker|admin|caller|officer|manager|stranger|scammer) (?:is |was )?(?:asking for|wants? (?:him|her|them|me)|told (?:him|her|them|me)|demand\w*)\b"
+    r"|\b(?:bank|company|employer|organisation|agent|seller|merchant|broker|admin|caller|officer|manager|stranger|scammer) (?:is |was )?(?:asked (?:me|us|her|him|them) to|asking for|wants? (?:him|her|them|me)|told (?:him|her|them|me)|demand\w*)\b"
     r"|\b(?:they|someone|somebody|caller|he|she|a man|an agent|a stranger)\b.{0,40}\b"
     r"(?:said|told me|called me|asked|asking|demanded|threatening|wants? me|sent me|messaged me|claim\w*)\b"
     r"|\b(?:sms|message|text|mail|call|notice) (?:that )?i (?:got|received)|\b(?:it|the message|the sms) (?:says|asks|reads)\b"
@@ -425,6 +425,10 @@ def _harm(speaker: str, previous: str, kind: str, reported: bool, risk: bool) ->
         return Signal(Intent.HELP, "explicit_help_request", kind, "uncertain", reported, risk)
     debit = _DEBIT.search(speaker)
     paid = _SENT.search(speaker) or debit or (kind == "reported_loss" and safety._TRANSFER.search(speaker))
+    # A numeric length or reference on a shared credential is not a payment.
+    exposure = _DISCLOSURE.search(speaker)
+    if exposure and _ACCESS.search(speaker) and not (debit or _PAYMENT_SUBJECT.search(speaker)):
+        paid = False
     if kind != "reported_loss":
         if _COMPROMISE.search(speaker) and not safety._HYPOTHETICAL.search(speaker):
             if not (safety._UNCERTAIN.search(speaker) or safety._NEGATION.search(speaker)
@@ -439,8 +443,8 @@ def _harm(speaker: str, previous: str, kind: str, reported: bool, risk: bool) ->
         loss = _LOSS.search(speaker) and (
             _AFFECTED.search(speaker) or _AFFECTED.search(previous) or safety._FAMILY.search(speaker)
             or safety._FAMILY.search(previous) or _RECOVER.search(speaker))
-        exposure = _DISCLOSURE.search(speaker) and (
-            _CONTEXT.search(speaker) or _CONTEXT.search(previous) or _ADVICE.search(speaker)
+        exposure = exposure and (
+            _ACCESS.search(speaker) or _CONTEXT.search(speaker) or _CONTEXT.search(previous) or _ADVICE.search(speaker)
             or re.search(r"theft|trick|misuse|fake|phish|stolen|chura|hack|locked out|गलत इस्तेमाल|धोखा", speaker))
         if not (debit or _COMPROMISE.search(speaker) or loss or exposure):
             if paid and not debit and re.search(r"\b(?:receipt|invoice|reimburse\w*)\b", speaker + " " + previous):
@@ -533,6 +537,11 @@ def interpret(text: str, previous: str = "") -> Signal:
             return Signal(Intent.RECOVERY, "recovery_request", "help", correction, True, risk)
         target = Intent.VERIFY if verify else Intent.HELP if advice else Intent.REPORT
         return Signal(target, "participant_correction", "help", correction, True, risk)
+    # A standalone denial supplies payment status without establishing
+    # either a request for assistance or a demand directed at the listener.
+    if correction == "denied" and _AFFECTED.search(own) and (
+            _PAYMENT_SUBJECT.search(own) or safety._FINANCIAL.search(own)):
+        return Signal(Intent.UNKNOWN, "participant_correction", transaction="denied")
     harm = _harm(own, prior, kind, reported, risk)
     if harm:
         return harm

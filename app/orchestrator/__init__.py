@@ -341,13 +341,21 @@ async def _sender_context(case_id: str) -> str:
     return (await _sender_contexts(case_id))[0]
 
 
-def _start_reply(st: CaseState, request) -> asyncio.Task:
+def _start_reply(st: CaseState, mode: str, request) -> asyncio.Task:
     """Track queued and active requests so an admitted stop or report can cancel either."""
+    async def dispatch():
+        # The event loop can admit help or a stop between queuing this
+        # coroutine and running it, including during a fast-stage event write.
+        if (st.closed or st.termination_pending or assistance_pending(st.case_id)
+                or st.snap.mode == "automated_observation" or mode == "bait" and not _persona_possible(st)):
+            return None, "superseded"
+        return await request()
+
     def clear(task):
         if st.reply_task is task:
             st.reply_task = None
 
-    st.reply_task = asyncio.create_task(request)
+    st.reply_task = asyncio.create_task(dispatch())
     st.reply_task.add_done_callback(clear)
     return st.reply_task
 
@@ -355,11 +363,6 @@ def _start_reply(st: CaseState, request) -> asyncio.Task:
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
                        missing: list[str]) -> tuple[Optional[PersonaTurn], Optional[str]]:
     """Returns (turn, error_kind). Never raises."""
-    # The event loop can admit help or a stop between queuing this
-    # coroutine and running it, including during a fast-stage event write.
-    if (st.closed or st.termination_pending or assistance_pending(st.case_id)
-            or st.snap.mode == "automated_observation" or mode == "bait" and not _persona_possible(st)):
-        return None, "superseded"
     # The session may record suspicion, but external prompts must never
     # include roleplay strategy or a list of private facts to ask for.
     if mode == "bait" and get_runtime().settings.app_mode != "synthetic_demo":
@@ -841,7 +844,7 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
         if (fv.verdict == "scam" and (fv.p_cerebras or 0) >= ensemble.load_config()["hi"]
                 and "task" not in early and mid == st.last_scammer_mid and _persona_possible(st)
                 and not st.termination_pending and not assistance_pending(st.case_id)):
-            early["task"] = _start_reply(st, start_bait())
+            early["task"] = _start_reply(st, "bait", start_bait)
 
     try:
         final, reason = await _detect(ensemble.detect_opening(window, st.case_id, on_fast), "detection")
@@ -951,7 +954,7 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
                          "a clarification has already been offered")]) if cs.snap.mode == "clarification"
                          else Plan(), "orchestrator")
         if task is None:
-            task = _start_reply(st, _run_persona(st, *persona_args(mode)))
+            task = _start_reply(st, mode, lambda: _run_persona(st, *persona_args(mode)))
         try:
             turn, err = await task
         except asyncio.CancelledError:
