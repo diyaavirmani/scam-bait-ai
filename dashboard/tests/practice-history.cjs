@@ -36,6 +36,7 @@ assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
   await p.getByRole('link',{name:'Try it',exact:true}).first().click();
   await p.getByRole('heading',{name:'Call',exact:true}).waitFor();
   assert.equal(await p.locator('a[href^="tel:"]').count(),0);
+  await p.getByRole('button',{name:'Twilio phone'}).click();
   await p.getByLabel('Connect your live transcript').waitFor();
   for(const width of [1440,1280,1024,768,430,390,375]){
     await p.setViewportSize({width,height:900});

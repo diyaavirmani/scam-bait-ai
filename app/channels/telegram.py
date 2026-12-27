@@ -194,7 +194,7 @@ async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: 
             code = rt.viewers.issue("telegram", case["id"])
             await api.send_message(chat_id, f"Private practice page code: {code}. Use once within 3 minutes. Do not share.")
         else:
-            await api.send_message(chat_id, "Start an authorised /practice exercise and send the first fictional line before /track.")
+            await api.send_message(chat_id, "Start a /demo exercise and send the first fictional line before /track.")
         return True
     if command == "practice":
         if not eligible:
@@ -210,6 +210,7 @@ async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: 
     if command in ("start", "reset", "stop"):
         if settings.is_live:
             await set_consent(store, ref + ":practice", "")
+            await set_consent(store, ref + ":demo", "")
         if command == "stop" and settings.consent_required:
             await set_consent(store, ref, "")
         await _close(chat, ref, "telegram_" + command)
@@ -315,10 +316,40 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
             command = COMMAND.match(text.strip())
             if command and command.group(1).lower() in ("start", "reset", "stop"):
                 await store.mark_seen(prefix + "control")
+        # Public exercises require an authenticated private webhook and their own
+        # notice. Never grant the registered tester command to a new sender.
+        version = settings.consent_notice_version
+        can_demo = bool(key and settings.is_live and settings.consent_required and version
+                        and type(sender_id) is int and sender_id == chat_id)
+        command_text = text.strip().lower()
+        if command_text in ("/demo", "/start demo"):
+            if not can_demo:
+                await api.send_message(chat_id, "Practice needs a private chat and a configured privacy notice.")
+            elif case:
+                await api.send_message(chat_id, "Send /stop first, then /demo.")
+            elif not rt.viewers.allow(ref, start=True):
+                await api.send_message(chat_id, "Please wait ten minutes before starting another exercise.")
+            elif await api.deliver_message(chat_id, PRACTICE_NOTICE + " " + settings.consent_notice_url) == "accepted":
+                await set_consent(store, ref + ":demo", version)
+                await set_consent(store, ref + ":practice", "notice:" + version)
+            return
+        public = can_demo and await has_consent(store, ref + ":demo", version)
+        match = COMMAND.match(text.strip())
+        if public and (not match or match.group(1).lower() != "practice"):
+            eligible = True
         if await _control(chat, api, chat_id, ref, text, eligible=eligible, case=case):
             return
         version = settings.consent_notice_version
         grant = ref + ":practice"
+        if public and (case and case.get("synthetic") or
+                       not case and await has_consent(store, grant, "ready:" + version)):
+            if len(text) > 400 or not rt.viewers.allow(ref):
+                await api.send_message(chat_id, "Use up to 400 characters per line and wait for each reply.")
+                return
+            if case and await store.count_messages(case["id"], "scammer") >= 8:
+                await _close(chat, ref, "practice_limit")
+                await api.send_message(chat_id, "Exercise complete. Use /demo to try again.")
+                return
         practice = False
         if case and settings.is_live and case.get("synthetic"):
             if not eligible or not await has_consent(store, grant, case["id"] + ":" + version):
@@ -343,7 +374,7 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
             await store.mark_seen(marker)
         done, stop = asyncio.Event(), asyncio.Event()
         chat.pending[done] = stop
-        task = _background(_respond(chat, cid, chat_id, text, api, done, stop, chat.epoch, bool(key)))
+        task = _background(_respond(chat, cid, chat_id, text, api, done, stop, chat.epoch, bool(key), public and practice))
         if key:
             # The orchestrator persists the masked sender before any detector or persona call.
             # Hold assignment order only until that commit, not until model work finishes.
@@ -359,7 +390,7 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
 
 
 async def _respond(chat: _Chat, cid: str, chat_id: int, text: str, api: TelegramAPI,
-                   done: asyncio.Event, stop: asyncio.Event, epoch: int, webhook: bool) -> None:
+                   done: asyncio.Event, stop: asyncio.Event, epoch: int, webhook: bool, public: bool = False) -> None:
     observed = get_runtime().channels.telegram if webhook else None
     try:
         typing = asyncio.create_task(_keep_typing(api, chat_id, stop))
@@ -392,6 +423,8 @@ async def _respond(chat: _Chat, cid: str, chat_id: int, text: str, api: Telegram
             outcome = "failed" if orchestrator.reply_superseded(reply) else await api.deliver_message(chat_id, reply.text)
             if reply.message_id:
                 await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, outcome)
+            if public and reply.turn >= 8:
+                await _close(chat, (await get_runtime().store.get_case(cid))["external_id"], "practice_limit")
             if observed:
                 observed.record("processed")
                 if outcome == "accepted":

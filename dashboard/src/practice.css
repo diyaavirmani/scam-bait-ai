@@ -97,3 +97,9 @@
 .practice .mobile-channel button[aria-pressed=true]{color:#164dbc;background:#e4eeff}
 .practice .mobile-action{display:flex;margin-top:1rem}
 }
+.practice .browser-voice label{display:block;font-weight:500;margin:1rem 0;line-height:1.55}
+.practice .browser-voice input{min-height:0;width:1.1rem;height:1.1rem;vertical-align:middle;accent-color:var(--blue);margin-right:.6rem;padding:0}
+.practice .browser-voice a{color:var(--blue);text-decoration:underline}
+.practice .voice-options{display:flex;gap:.5rem;flex-wrap:wrap;margin:.8rem 0}
+.practice .voice-options button{min-height:44px;padding:.5rem .9rem;border-radius:.65rem;border:1px solid var(--line);font-weight:600}
+.practice .voice-options button[aria-pressed=true]{color:#174bb6;background:#eaf1ff;border-color:#a5bff8}
