@@ -21,6 +21,7 @@ type View = {
 function csv(view: View, channel: string) {
   const rows = [['Channel', 'Started', 'Ended', 'Duration', 'Assessment', 'Type', 'Value', 'Source turn', 'First seen'],
     ...view.items.map(i => [channel, view.started, view.ended || "", elapsed(view), view.assessment, i.kind, i.value, String(i.turn), i.time])];
+  if (!view.items.length) rows.push([channel, view.started, view.ended || '', elapsed(view), view.assessment, '', '', '', '']);
   const content = rows.map(row => row.map(cell => {
     const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(cell) ? "'" + cell : cell;
     return '"' + safe.replace(/"/g, '""') + '"';
@@ -32,6 +33,8 @@ function csv(view: View, channel: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
 
+type SavedView = {token:string; expiry:number; view?:View};
+
 function useSession(call: boolean, browser=false) {
   const channel = browser ? 'browser' : call ? 'call' : 'telegram';
   const storeKey = 'practice-' + channel;
@@ -41,18 +44,62 @@ function useSession(call: boolean, browser=false) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [view, setView] = useState<View>();
+  const historyKey = storeKey+'-history';
+  const [archive,setArchive] = useState<SavedView[]>(()=>{
+    try { return (JSON.parse(sessionStorage.getItem(historyKey)||'[]') as SavedView[]).filter(s=>s.expiry>Date.now()); }
+    catch { return []; }
+  });
+  const archiveTokens = archive.map(s=>s.token).join(',');
+  useEffect(()=>{
+    sessionStorage.setItem(historyKey,JSON.stringify(archive.map(({token,expiry})=>({token,expiry}))));
+  },[archive,historyKey]);
+  useEffect(()=>{
+    const controller = new AbortController();
+    async function refreshArchive() {
+      for (const saved of archive) {
+        if (controller.signal.aborted) return;
+        if (saved.expiry<=Date.now()) {setArchive(items=>items.filter(i=>i.token!==saved.token));continue;}
+        try {
+          const res = await fetch('/practice/view',{method:'POST',headers:{
+            'X-Practice-Channel':channel,'X-Practice-View':saved.token,
+          },signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])});
+          if (controller.signal.aborted) return;
+          if (res.status===403) setArchive(items=>items.filter(i=>i.token!==saved.token));
+          else if (res.ok) {
+            const data:View=await res.json();
+            if (!controller.signal.aborted) setArchive(items=>items.map(i=>i.token===saved.token?{...i,view:data}:i));
+          }
+        } catch { /* Keep private history during transient outages. */ }
+      }
+    }
+    refreshArchive();
+    const timer=window.setInterval(refreshArchive,10000);
+    return ()=>{controller.abort();clearInterval(timer)};
+  },[archiveTokens,channel]);
 
-
+  function select(saved?:SavedView) {
+    const expiry=Number(sessionStorage.getItem(storeKey+'-expiry'));
+    setArchive(items=>[
+      ...items.filter(i=>i.token!==saved?.token && i.token!==token),
+      ...(token && expiry>Date.now() ? [{token,expiry,view}] : []),
+    ]);
+    if (saved) {
+      sessionStorage.setItem(storeKey,saved.token);
+      sessionStorage.setItem(storeKey+'-expiry',String(saved.expiry));
+      setToken(saved.token);setView(saved.view);setError('');setCode('');
+    } else forget();
+  }
 
   function forget() {
     sessionStorage.removeItem(storeKey);
+    sessionStorage.removeItem(storeKey+'-expiry');
     setToken(''); setView(undefined); setError(''); setCode('');
   }
 
   function activate(value:string) {
       sessionStorage.setItem(storeKey, value);
       sessionStorage.setItem(storeKey+'-expiry', String(Date.now()+1800000));
-      setToken(value); setCode(''); setError('');
+      setView(undefined); setToken(value); setCode(''); setError('');
   }
 
   async function pair() {
@@ -109,11 +156,11 @@ function useSession(call: boolean, browser=false) {
     forget();
   }
 
-  async function pdf() {
+  async function pdf(exportToken=token) {
     setBusy(true);
     try {
       const res = await fetch('/practice/view', {method:'POST',headers:{
-        'X-Practice-Channel':channel,'X-Practice-View':token,'X-Practice-Export':'pdf'}});
+        'X-Practice-Channel':channel,'X-Practice-View':exportToken,'X-Practice-Export':'pdf'}});
       if (!res.ok || !res.headers.get('content-type')?.includes('application/pdf')) throw Error();
       const link = document.createElement('a');
       link.href = URL.createObjectURL(await res.blob());
@@ -124,7 +171,7 @@ function useSession(call: boolean, browser=false) {
     finally { setBusy(false); }
   }
 
-  return {browser,activate,channel,call,target,token,view,busy,error,code,setCode,pair,disconnect,pdf};
+  return {browser,activate,channel,call,target,token,view,busy,error,code,setCode,pair,disconnect,pdf,archive,select};
 }
 
 type Session = ReturnType<typeof useSession>;
@@ -175,18 +222,19 @@ function Guide({session:s}:{session:Session}) {
         {!call && <button title="Copy line" aria-label={'Copy line '+(i+1)} onClick={()=>copy(text,i)}>{copied===i?<Check size={18}/>:<Copy size={18}/>}</button>}
       </li>)}</ol>
       {copyError && <p role="alert">Select the line and copy it manually.</p>}
-      {s.browser && <BrowserVoice token={token} closed={view?.closed} turn={n+1} activate={s.activate}/>}
-      {!token && target && <form onSubmit={e=>{e.preventDefault();s.pair()}}>
+      {s.browser && <BrowserVoice key={token} token={token} closed={view?.closed} turn={n+1} activate={s.activate}/>}
+      {!token && !s.browser && <form onSubmit={e=>{e.preventDefault();s.pair()}}>
         <label htmlFor="track">Connect your live transcript</label>
         <p>{call?'From your approved phone, listen to the notice. To consent, press 2 for English or 4 for Hindi. Note the spoken code and start speaking when prompted.':
           <>Tap Start or send <b>/demo</b>. Read the notice. If you agree, send <b>/agree</b>, then line 1. Send <b>/track</b> to get your code.</>}</p>
         <div className="formrow"><input id="track" required autoComplete="off" inputMode="numeric" placeholder="10-digit code" pattern="[0-9]{10}" value={s.code}
           onChange={e=>s.setCode(e.target.value.replace(/\D/g,'').slice(0,10))}/>
           <button className="blue" disabled={s.busy||s.code.length!==10}>{s.busy?'Connecting…':'Show my session'}</button></div>
+        {!target && <p>{call?'The trial number is private. Approved callers can use the number and instructions supplied through the Twilio Console. Enter your viewer code here.':'If you have already started an authorised exercise with the bot, enter its viewer code here.'}</p>}
         <small>Keep your code private and use it within three minutes.</small>
       </form>}
-      {!s.browser && !target && !token && <p role="status">Script preview only. {call?'The Twilio number':'The Telegram bot'} has not been published.</p>}
-      {token && (!s.browser||view?.closed) && <p>{view?.closed?'Exercise complete.':call?'Hang up to finish.':'Send /stop to finish.'} <button className="link" onClick={s.disconnect}>Disconnect view</button></p>}
+      {!s.browser && !target && !token && <p role="status">{call?'The Twilio number':'The Telegram bot'} has not been published. Public calling or messaging is not available through this page.</p>}
+      {token && (!s.browser||view?.closed) && <p>{view?.closed?'Exercise complete.':call?'Hang up to finish.':'Send /stop to finish.'} <button className="link" onClick={s.disconnect}>Disconnect view</button>{view?.closed && <button className="link" onClick={()=>s.select()}>Start another exercise</button>}</p>}
       {s.error && <p role="alert">{s.error}</p>}
     </div>
     <PhonePreview session={s}/>
@@ -213,25 +261,25 @@ function Extraction({session:s}:{session:Session}) {
   </div>;
 }
 
-function Collected({sessions,review}:{sessions:Session[],review:(s:Session)=>void}) {
+function Collected({sessions,review}:{sessions:Session[],review:(s:Session,saved?:SavedView)=>void}) {
   return <section id="collected" className="panel"><h2>Collected</h2>
-    <p>Current paired sessions in this tab · Times shown in your local time zone</p>
+    <p>Paired sessions in this tab (available for thirty minutes) · Times shown in your local time zone</p>
     <table><thead><tr>{['Session','Start time','End time','Duration','Findings','Download'].map(k=><th key={k}>{k}</th>)}</tr></thead>
-      <tbody>{sessions.map(s=>{
-        const v=s.view;
+      <tbody>{sessions.flatMap(s=>[{token:s.token,view:s.view,expiry:0},...s.archive].map(record=>{
+        const v=record.view;
         if (!v) return null;
-        return <tr key={s.channel}>
-          <td data-label="Session"><button className="link" onClick={()=>review(s)}>{s.browser?'Browser call':s.call?'Twilio':'Telegram'}</button></td>
+        return <tr key={record.token}>
+          <td data-label="Session"><button className="link" onClick={()=>review(s,record.token===s.token?undefined:record)}>{s.browser?'Browser call':s.call?'Call':'Telegram'}</button></td>
           <td data-label="Start time">{stamp(v.started)}</td>
           <td data-label="End time">{v.ended ? stamp(v.ended) : v.closed?'Not recorded':'In progress'}</td>
           <td data-label="Duration">{elapsed(v)}</td>
           <td data-label="Findings">{v.items.length}</td>
           <td data-label="Download">{v.closed ? <div className="downloads">
-            <button disabled={!v.items.length} title={v.items.length?'Export findings':'No evidence yet'} onClick={()=>csv(v,s.channel)}>CSV</button>
-            <button disabled={s.busy} onClick={s.pdf}>PDF</button></div>:'After completion'}</td>
+            <button title={v.items.length?'Export findings':'Export session metadata'} onClick={()=>csv(v,s.channel)}>CSV</button>
+            <button disabled={s.busy} onClick={()=>s.pdf(record.token)}>PDF</button></div>:'After completion'}</td>
         </tr>;
-      })}</tbody></table>
-    {!sessions.some(s=>s.view) && <p>Pair a call or chat to see its timeline and downloads.</p>}
+      }))}</tbody></table>
+    {!sessions.some(s=>s.view||s.archive.some(a=>a.view)) && <p>Pair a call or chat to see its timeline and downloads.</p>}
     {sessions.map(s=>s.error && <p role="alert" key={s.channel}>{s.error}</p>)}
   </section>;
 }
@@ -246,16 +294,18 @@ export function Practice({call}:{call:boolean}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [finished,setFinished]=useState<string>();
   useEffect(()=>{
+    if(finished) return;
     for (const s of [browser,voice,chat]) {
       if (!s.view?.closed) continue;
       const key='finished-'+s.channel;
-      if(sessionStorage.getItem(key)===s.view.started) continue;
-      sessionStorage.setItem(key,s.view.started);
+      const completed=(sessionStorage.getItem(key)||'').split(',');
+      if(completed.includes(s.view.started)) continue;
+      sessionStorage.setItem(key,[...completed,s.view.started].slice(-100).join(','));
       setFinished(s.channel);
-      dialog.current?.showModal();
+      if (!dialog.current?.open) dialog.current?.showModal();
       break;
     }
-  },[browser.view?.closed,browser.view?.started,voice.view?.closed,chat.view?.closed,voice.view?.started,chat.view?.started]);
+  },[browser.view?.closed,browser.view?.started,voice.view?.closed,chat.view?.closed,voice.view?.started,chat.view?.started,finished]);
 
   function go(id:string, next=onCall) {
     setMenu(false); setSection(id); setOnCall(next);
@@ -277,30 +327,24 @@ export function Practice({call}:{call:boolean}) {
       <a href="/privacy"><ShieldCheck size={17}/>Privacy</a>
     </aside>
     <main id="guide">
-      <div className="mobile-channel" aria-label="Choose a channel">
-        <button aria-pressed={onCall} onClick={()=>go('guide',true)}>Voice call</button>
-        <button aria-pressed={!onCall} onClick={()=>go('guide',false)}>Telegram chat</button>
-      </div>
       <h1>{onCall?'Call':'Messages'}</h1>
-      {onCall && voice.target && <div className="voice-options">
+      {onCall && <div className="voice-options">
         <button aria-pressed={!phone} onClick={()=>setPhone(false)}>Browser call</button>
         <button aria-pressed={phone} onClick={()=>setPhone(true)}>Twilio phone</button>
       </div>}
       <p>{active.browser?'Use your microphone. Tap Speak one line for each turn. No phone number needed.':
-        onCall?'Call the AI agent using the number below. Verified Twilio trial callers only. Rates may apply.':
+        onCall&&!voice.target?'Approved trial callers can pair a private call using a viewer code.':onCall?'Call the AI agent using the number below. Verified Twilio trial callers only. Rates may apply.':
         chat.target?'Start a private text conversation with the Telegram bot.':'Rehearse the messages below.'}</p>
-      {active.target && <a className="mobile-action blue" href={(onCall?'tel:':'https://t.me/')+active.target+(onCall?'':'?start=demo')}
-        target={onCall?undefined:'_blank'} rel="noopener noreferrer">
-        {onCall?'Dial '+active.target:'Start bot'}</a>}
       <Guide key={active.channel} session={active}/>
       <Extraction session={active}/>
-      <Collected sessions={[browser,voice,chat]} review={s=>{setPhone(s.channel==='call');go('extraction',s.call)}}/>
+      <Collected sessions={[browser,voice,chat]} review={(s,saved)=>{if(saved)s.select(saved);setPhone(s.channel==='call');go('extraction',s.call)}}/>
     </main>
-    <dialog ref={dialog} aria-labelledby="finished">
+    <dialog ref={dialog} aria-labelledby="finished" onClose={()=>setFinished(undefined)}>
       <h2 id="finished">{finished==='telegram'?'Chat':'Call'} complete</h2>
       <p>Your transcript and collected evidence are ready to review on this page.</p>
       <button className="blue" onClick={()=>{dialog.current?.close();setPhone(finished==='call');go('extraction',finished!=='telegram')}}>Review session <ArrowRight size={17}/></button>
       <button className="link" onClick={()=>{dialog.current?.close();go('collected')}}><FileDown size={17}/> Downloads</button>
+      <button className="link" onClick={()=>dialog.current?.close()}>Dismiss</button>
     </dialog>
   </div>;
 }
