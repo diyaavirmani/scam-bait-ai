@@ -46,7 +46,7 @@
   .action, .filter-btn, .secondary {
     @apply inline-flex items-center justify-center gap-2 min-h-10 py-2 px-3 rounded-lg text-sm font-semibold border disabled:opacity-60;
   }
-  .action { @apply text-white border-blue-700 bg-blue-700 enabled:hover:bg-blue-800; }
+  .action { @apply text-white border-blue-600 bg-blue-600 enabled:hover:bg-blue-700; }
   .filter-btn, .secondary { @apply bg-white border-slate-300 text-slate-700 enabled:hover:border-blue-700 enabled:hover:text-blue-800; }
   .filter-btn[aria-pressed="true"] { @apply text-blue-700 bg-blue-50 border-blue-400 enabled:hover:bg-blue-100; }
   .case-option { @apply w-full text-left p-3 rounded-lg text-sm border border-slate-200 hover:border-slate-400; }
@@ -68,8 +68,29 @@
   @apply flex items-center shrink-0 gap-3 text-sm px-3 min-h-11 font-medium text-slate-600 rounded-lg hover:bg-slate-100 hover:text-slate-900;
 }
 .operator-nav .nav-item[aria-current] { @apply bg-blue-50 text-blue-700 font-semibold; }
-.operator-nav .playground-link { @apply text-blue-700 hover:bg-blue-50 font-semibold; }
 .operator-nav .nav-item svg { flex-shrink: 0; }
+.operator-nav .nav-item:focus-visible { outline-offset: -3px; }
+.operator #workspace { padding-bottom: env(safe-area-inset-bottom); }
+.operator [data-message-id][aria-current] { border-color: var(--focus); }
+@media (pointer: coarse) {
+  .operator :is(.source-link, summary) { min-height: 2.5rem; padding-block: .5rem; }
+  .operator :is(.filter-btn, .secondary, .action, .nav-item) { min-height: 2.75rem; }
+}
+@media print {
+  /* Only print the current report. Exclude the transcript, drafts and previous versions. */
+  .operator:has(.print-report) {
+    display: block;
+    height: auto;
+    color: #000;
+  }
+  .operator:has(.print-report) :has(.print-report) { display: block; overflow: visible; padding: 0; }
+  .operator:has(.print-report) :not(.print-report, .print-report *, :has(.print-report)) { display: none; }
+  .operator:has(.print-report) .surface { box-shadow: none; border: none; }
+  .print-report { display: block; overflow-wrap: anywhere; }
+  .print-report :is(h2,h3,h4) { break-after: avoid; }
+  .print-report li { break-inside: avoid; }
+  .print-report button { color: inherit; text-decoration: none; }
+}
 @media (max-width: 1023px) {
   .operator { grid-template-columns: 100%; grid-template-rows: auto minmax(0, 1fr); }
   .operator-nav .nav-item { @apply gap-2 text-[13px] px-2.5 min-h-10; }

@@ -21,6 +21,12 @@ export default function App() {
   const store = useStore();
   const [url, setUrl] = useState(() => new URL(window.location.href));
   const path = currentPath(url);
+  // Search stays in memory. Never put a pasted evidence value in browser history.
+  const [caseSearch, setCaseSearch] = useState('');
+  useEffect(() => {
+    const item = NAV.find(entry => entry.path === path);
+    if (item) document.title = item.label + ' | ScamBait AI';
+  }, [path]);
   useEffect(() => {
     const onPop = () => setUrl(new URL(window.location.href));
     window.addEventListener('popstate', onPop);
@@ -44,10 +50,12 @@ export default function App() {
     else next.searchParams.delete('message');
     navigate(next.href, replace);
   };
-  const setCaseChannel = (channel: string) => {
+  const filterCases = (changes: Record<string, string>) => {
     const next = new URL(url);
-    if (channel) next.searchParams.set('channel', channel);
-    else next.searchParams.delete('channel');
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.searchParams.set(key, value);
+      else next.searchParams.delete(key);
+    }
     next.searchParams.delete('case');
     next.searchParams.delete('message');
     navigate(next.href);
@@ -75,7 +83,8 @@ export default function App() {
       {path === '/calls' && <Calls store={store} />}
       {path === '/intel' && <Intelligence store={store} />}
       {path === '/networks' && <Networks store={store} openCase={openCase} />}
-      {path === '/cases' && <Cases store={store} channel={url.searchParams.get('channel') || ''} filter={setCaseChannel}
+      {path === '/cases' && <Cases store={store} params={url.searchParams} filter={filterCases}
+        search={caseSearch} setSearch={setCaseSearch}
         selected={url.searchParams.get('case')} message={url.searchParams.get('message')} select={openCase} />}
       {path === '/system' && <System store={store} />}
     </Layout>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { RefreshCw, Database, Cpu, BrainCircuit, Radio, Server, PhoneCall, MessagesSquare, MessageSquare, type LucideIcon } from 'lucide-react';
 import type { Health } from '../lib/types';
 import type { Store } from '../lib/store';
@@ -13,7 +14,7 @@ const labels: Record<ProviderState, string> = {
 
 interface CardProps { icon: LucideIcon; label: string; value: string; children?: React.ReactNode; }
 function statusTone(value: string) {
-  if (['Reachable', 'Connected', 'Healthy', 'Operational'].includes(value)) return 'text-blue-800 bg-blue-50';
+  if (['Reachable', 'Connected', 'Healthy', 'Operational'].includes(value)) return 'text-emerald-800 bg-emerald-50';
   if (['Unavailable', 'Unreachable', 'Offline'].includes(value)) return 'text-red-800 bg-red-50';
   if (['Reconnecting', 'Degraded', 'Stale'].includes(value)) return 'text-amber-900 bg-amber-50';
   return 'text-slate-700 bg-slate-100';
@@ -29,13 +30,13 @@ const StatusCard = ({ icon: Icon, label, value, children }: CardProps) => (
   </div>
 );
 
-const ProviderCard = ({ item, ...props }: Pick<CardProps, 'icon' | 'label'> & { item?: Provider }) => (
-  <StatusCard {...props} value={item ? labels[item.state] || 'Unknown' : 'Unknown'}>
+const ProviderCard = ({ item, missing, ...props }: Pick<CardProps, 'icon' | 'label'> & { item?: Provider; missing: string }) => (
+  <StatusCard {...props} value={item ? labels[item.state] || 'Unknown' : missing}>
     {item?.fallback_used && <p>Fallback used</p>}
     {item?.operation === 'startup' && <p>Startup check only</p>}
     {item?.decisions_state && <p>Decisions: {labels[item.decisions_state]}</p>}
-    {item?.last_success && <p>Last success {formatDateTime(item.last_success)} ({item.last_latency_ms} ms)</p>}
-    {item?.last_failure && <p>Last failure {formatDateTime(item.last_failure)} ({item.last_failure_category})</p>}
+    {item?.last_success && <p>Last success {formatDateTime(item.last_success)}{item.last_latency_ms != null && ' (' + item.last_latency_ms + ' ms)'}</p>}
+    {item?.last_failure && <p>Last failure {formatDateTime(item.last_failure)}{item.last_failure_category && ' (' + item.last_failure_category + ')'}</p>}
   </StatusCard>
 );
 
@@ -60,11 +61,18 @@ const ChannelCard = ({ channel, health, ...props }: Pick<CardProps, 'icon' | 'la
 
 export const System = ({ store }: { store: Store }) => {
   const h = store.health;
+  const [refreshing, setRefreshing] = useState(false);
+  const busy = refreshing || store.systemStatus === 'Checking';
+  const missing = busy ? 'Checking' : 'Status unavailable';
+  const refresh = async () => {
+    setRefreshing(true);
+    try { await store.refreshHealth(); } finally { setRefreshing(false); }
+  };
   return (
     <div>
       <PageHeader title="System Health" subtitle="Updated every 15 seconds. Provider status reflects recent requests. Channel configuration alone cannot confirm live operation."
-        connected={store.connected} action={<button onClick={store.refreshHealth} className="secondary">
-          <RefreshCw size={16} />Refresh health
+        connected={store.connected} action={<button onClick={refresh} disabled={busy} aria-busy={busy} className="secondary">
+          <RefreshCw size={16} aria-hidden="true" />{busy ? 'Checking health...' : 'Refresh health'}
         </button>} />
       <section className="mb-6">
         <h2 className="eyebrow mb-3">Infrastructure</h2>
@@ -74,11 +82,12 @@ export const System = ({ store }: { store: Store }) => {
           <StatusCard icon={Radio} label="Live event stream (SSE)" value={store.connected ? 'Connected' : 'Reconnecting'} />
         </div>
       </section>
-      <section className="mb-6">
+      <section className="mb-6" aria-label="AI providers" aria-busy={busy}>
         <h2 className="eyebrow mb-3">AI providers</h2>
+        {!h && !busy && <p role="status" className="text-sm text-slate-700 mb-3">Health data is unavailable. Refresh to check again.</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <ProviderCard icon={Cpu} label="Cerebras" item={h?.providers?.cerebras} />
-          <ProviderCard icon={BrainCircuit} label="OpenAI" item={h?.providers?.openai} />
+          <ProviderCard missing={missing} icon={Cpu} label="Cerebras" item={h?.providers?.cerebras} />
+          <ProviderCard missing={missing} icon={BrainCircuit} label="OpenAI" item={h?.providers?.openai} />
         </div>
       </section>
       <section className="mb-6">

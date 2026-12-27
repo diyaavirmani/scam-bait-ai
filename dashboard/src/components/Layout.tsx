@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Brand } from './Brand';
 import type { SystemStatus } from '../lib/health';
-import { LayoutDashboard, MessagesSquare, PhoneCall, ShieldAlert, Network, FolderArchive, Cpu, FlaskConical, ArrowUpRight, ChevronLeft, ChevronRight, Inbox, Info, AlertTriangle, AlertCircle } from 'lucide-react';
+import { LayoutDashboard, MessagesSquare, PhoneCall, ShieldAlert, Network, FolderArchive, Cpu, ChevronLeft, ChevronRight, Inbox, Info, AlertTriangle, AlertCircle } from 'lucide-react';
 
 export const NAV = [
   { path: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -59,10 +59,11 @@ export function Layout({ children, path, navigate, systemStatus, connected, bann
   };
   return (
     <div className="operator">
+      <a href="#workspace" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:p-3 focus:bg-white">Skip to workspace</a>
       <aside className="operator-nav flex flex-col min-w-0 lg:overflow-y-auto">
         <header className="flex items-center justify-between px-4 pt-3 lg:px-5 lg:py-6 lg:border-b border-slate-100">
           <Brand />
-          <div className="lg:hidden"><a href="/playground" className="nav-item playground-link"><FlaskConical size={18} />Playground</a></div>
+          <span className="lg:hidden text-xs font-semibold text-slate-600">Operator console</span>
         </header>
         <div className="flex min-w-0 flex-col-reverse lg:flex-col lg:flex-1">
           <p className="hidden lg:block text-xs uppercase font-semibold tracking-widest text-slate-500 px-6 mt-4">Operator console</p>
@@ -83,11 +84,6 @@ export function Layout({ children, path, navigate, systemStatus, connected, bann
               <ChevronRight size={17} />
             </button>
           </div>
-          <div className="hidden lg:block border-t border-slate-100 mx-3 py-4">
-            <a href="/playground" className="nav-item playground-link">
-              <FlaskConical size={18} />Playground<ArrowUpRight className="ml-auto" size={16} />
-            </a>
-          </div>
         </div>
         <div className="px-4 lg:px-6 pb-2.5 lg:py-5 lg:border-t border-slate-100 flex gap-x-3 gap-y-2 flex-wrap lg:flex-col items-center justify-between lg:items-start text-xs">
           <div role="status" className={'inline-flex gap-2 items-center font-semibold rounded-full border px-3 py-1.5 ' + STATUS_TONE[systemStatus]}>
@@ -96,7 +92,7 @@ export function Layout({ children, path, navigate, systemStatus, connected, bann
           <span className="text-slate-600">{connected ? 'Live updates on' : 'Reconnecting to stream'}</span>
         </div>
       </aside>
-      <main ref={main} className="min-w-0 overflow-y-auto">
+      <main id="workspace" ref={main} tabIndex={-1} className="min-w-0 overflow-y-auto">
         <div className="max-w-[1440px] mx-auto p-4 sm:p-6 xl:p-8">{banner}{children}</div>
       </main>
     </div>

@@ -5,7 +5,7 @@ import type { CaseData } from '../lib/types';
 import { ReportPanel } from '../components/ReportPanel';
 import { Reference } from '../components/Communication';
 import { LiveFeed } from '../components/LiveFeed';
-import { formatTime } from '../lib/utils';
+import { formatDateTime } from '../lib/utils';
 import { Empty, PageHeader, Panel } from '../components/Layout';
 import { IntelCard } from '../components/IntelCard';
 import { DetailStatus, DetectionPanel, LoadMore, ModeNote, VerdictBadge } from './LiveChats';
@@ -62,7 +62,7 @@ export const Calls = ({ store }: { store: Store }) => {
                 {calls.map(c => (
                   <button key={c.id} onClick={() => setSel(c.id)} aria-current={row.id === c.id || undefined} className="case-option flex flex-wrap items-center gap-2">
                     <Reference item={c} />
-                    <span className="text-xs text-slate-600">{c.synthetic ? 'Simulation' : 'Voice'} · {c.status} · {formatTime(c.updated_at)}</span>
+                    <span className="text-xs text-slate-600">{c.synthetic ? 'Simulation' : 'Voice'} · {c.status} · {formatDateTime(c.updated_at)}</span>
                     <VerdictBadge c={c} />
                   </button>
                 ))}
@@ -73,7 +73,8 @@ export const Calls = ({ store }: { store: Store }) => {
           <div className="min-w-0 flex flex-col gap-4">
             {!cd ? <DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} /> : <>
               <ModeNote c={cd.case} />
-              <Panel title={cd.case.status === 'closed' ? 'Transcript' : 'Live Transcript'}>
+              <Panel title={cd.case.status === 'closed' ? 'Transcript' : 'Live Transcript'}
+                right={<a className="source-link text-[13px]" href={'/cases?case=' + encodeURIComponent(cd.case.id)}>Open case</a>}>
                 <div className="max-h-[460px] overflow-y-auto">
                   <LiveFeed messages={cd.messages.map(m => ({ ...m, channel: 'call', fraud_assessment: cd.case.fraud_assessment,
                     victim_report: cd.case.victim_report, verdict: cd.case.verdict }))} limit={cd.messages.length}

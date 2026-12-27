@@ -5,8 +5,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const [origin, output] = process.argv.slice(2);
 const input = require('node:readline').createInterface({ input: process.stdin })[Symbol.asyncIterator]();
-const sizes = [[320, 640], [360, 800], [390, 844], [430, 932], [768, 1024], [1024, 768],
-  [1280, 720], [1366, 768], [1440, 900], [1920, 1080]];
+const sizes = [[320, 640], [360, 800], [375, 812], [390, 844], [412, 915], [430, 932], [768, 1024], [820, 1180], [1024, 768],
+  [1280, 720], [1366, 768], [1440, 900], [1536, 864], [1920, 1080]];
 const results = { screens: {}, errors: [], workflows: [], requests: {}, timing: {} };
 const write = () => fs.writeFile(path.join(output, 'matrix.json'), JSON.stringify(results, null, 2));
 const pause = ms => new Promise(r => setTimeout(r, ms));

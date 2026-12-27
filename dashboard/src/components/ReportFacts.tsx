@@ -8,7 +8,7 @@ const role: Record<string, string> = {
   balance: 'Reported balance', return: 'Promised return', unverified: 'Context uncertain',
 };
 
-export function ReportFacts({ report }: { report: Report }) {
+export function ReportFacts({ report, jump }: { report: Report; jump?: (id: number) => void }) {
   const facts = report.analytics;
   if (!facts) return null;
   const { active, human_reviewed, rejected, corrected, unverified } = facts.evidence;
@@ -23,8 +23,14 @@ export function ReportFacts({ report }: { report: Report }) {
         <li key={i} className="py-2 flex justify-between flex-wrap gap-x-2">
           <span>{role[row.role] || 'Context uncertain'}{row.corrected && ' (corrected)'}</span>
           <strong>{row.value || 'Amount unspecified'}</strong>
-          <small className="w-full text-xs text-slate-600">Source message ID {row.message_id}
-            {!!row.correction_message_ids.length && ' · Updated in ' + row.correction_message_ids.join(', ')}</small>
+          <small className="w-full text-xs text-slate-600">
+            {jump ? <button className="source-link" onClick={() => jump(row.message_id)}>
+              Source message ID {row.message_id}
+            </button> : 'Source message ID ' + row.message_id}
+            {row.correction_message_ids.map(id => <span key={id}> · {jump
+              ? <button className="source-link" onClick={() => jump(id)}>Updated in {id}</button>
+              : 'Updated in ' + id}</span>)}
+          </small>
         </li>)}</ul>
     </>}
     {facts.unresolved.length > 0 && <p className="mt-2">Unresolved items include {facts.unresolved.map(x => x.split('_').join(' ')).join(', ')}.</p>}

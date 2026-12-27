@@ -7,8 +7,12 @@ const channels: Record<string, string> = {
   sms: 'Twilio SMS', telegram: 'Telegram', api: 'HTTP API', call: 'Twilio Voice',
 };
 
+const channelTone: Record<string, string> = {
+  call: 'bg-emerald-50 text-emerald-800', sms: 'bg-violet-50 text-violet-800', telegram: 'bg-blue-50 text-blue-800',
+};
+
 export const ChannelBadge = ({ channel }: { channel: string }) => (
-  <span className="inline-block text-xs font-semibold rounded px-2 py-0.5 bg-slate-100 text-slate-700">
+  <span className={'inline-block text-xs font-semibold rounded px-2 py-0.5 ' + (channelTone[channel] || 'bg-slate-100 text-slate-700')}>
     {channels[channel] || 'Unknown channel'}
   </span>
 );

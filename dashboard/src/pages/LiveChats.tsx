@@ -2,7 +2,7 @@ import { Participant } from '../components/Participant';
 import { useEffect, useMemo, useState } from 'react';
 import { sortedRows, useCaseDetail, type DetailState, type Store } from '../lib/store';
 import type { Case, CaseData, Health } from '../lib/types';
-import { assessment, caseLabel, reportState, rollingSummary, deciderLabel, detections, formatTime, pct, personaMeta, seconds } from '../lib/utils';
+import { assessment, caseLabel, reportState, rollingSummary, deciderLabel, detections, formatDateTime, pct, personaMeta, seconds } from '../lib/utils';
 import { Empty, Notice, PageHeader, Panel } from '../components/Layout';
 import { ChannelBadge, ChannelFilter, CommunicationStats, Completion, Reference } from '../components/Communication';
 import { LiveFeed } from '../components/LiveFeed';
@@ -83,7 +83,7 @@ export const SpeedPanel = ({ store }: { store: Store }) => {
   const steps = Object.values(store.speed);
   const limits = Object.values(store.ratelimit);
   return (
-    <Panel title="Cerebras Speed Meter">
+    <Panel title="Provider response times">
       {steps.length === 0 ? <Empty text="No model calls yet" /> : (
         <div className="space-y-2">
           {steps.map((s: any) => (
@@ -141,7 +141,7 @@ export const LiveChats = ({ store }: { store: Store }) => {
                   <div className="flex flex-wrap items-center gap-2"><ChannelBadge channel={c.channel} /><Reference item={c} /></div>
                   {c.last_message && <p className="truncate my-2">{c.last_message}</p>}
                   <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-600">
-                    <VerdictBadge c={c} />{c.status} · {formatTime(c.last_message_at || c.updated_at)}
+                    <VerdictBadge c={c} />{c.status} · {formatDateTime(c.last_message_at || c.updated_at)}
                   </div>
                 </button>
               ))}
@@ -152,7 +152,10 @@ export const LiveChats = ({ store }: { store: Store }) => {
           {row && cd && (
             <>
               <Panel title="Transcript" right={<ChannelBadge channel={cd.case.channel} />} className="lg:col-start-2">
-                <p className="mb-3 text-xs text-slate-600"><Reference item={cd.case} /> · {cd.case.status} · {scammerTurns} of {maxTurns} sender messages</p>
+                <div className="mb-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-x-2">
+                  <span><Reference item={cd.case} /> · {cd.case.status} · {scammerTurns} of {maxTurns} sender messages</span>
+                  <a className="source-link text-[13px]" href={'/cases?case=' + encodeURIComponent(cd.case.id)}>Open case</a>
+                </div>
                 <ModeNote c={cd.case} />
                 <div className="h-[min(440px,50dvh)]"><LiveFeed messages={cd.messages.map((m) => ({
                   ...m, channel: cd.case.channel, fraud_assessment: cd.case.fraud_assessment,

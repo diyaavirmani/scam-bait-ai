@@ -1,5 +1,6 @@
 import { ReportDownload, ReportFacts } from './ReportFacts';
 import { useState } from 'react';
+import { Printer } from 'lucide-react';
 import type { Store } from '../lib/store';
 import type { CaseData, Report } from '../lib/types';
 import { formatDateTime, reportState } from '../lib/utils';
@@ -10,7 +11,9 @@ const LABEL = {
   outdated: 'Outdated', failed: 'Failed',
 };
 
-const ReportBody = ({ report, generated }: { report: Report; generated?: string | null }) => (
+const ReportBody = ({ report, generated, jump }: {
+  report: Report; generated?: string | null; jump?: (id: number) => void;
+}) => (
   <div className="text-sm text-slate-700 leading-relaxed space-y-3">
     <p className="text-[13px] text-slate-600">
       {report.generated_by === 'deterministic' ? 'Case record' : 'Model-written'}
@@ -20,15 +23,15 @@ const ReportBody = ({ report, generated }: { report: Report; generated?: string 
     {report.modus_operandi && <p>{report.modus_operandi}</p>}
     {Array.isArray(report.key_points) && <ul className="list-disc pl-5">{report.key_points.map((k, i) => <li key={i}>{k}</li>)}</ul>}
     {report.risk && <p className="text-[13px] text-slate-600">Risk: {report.risk}. {report.recommended_action && 'Recommended: ' + report.recommended_action}</p>}
-    <ReportFacts report={report} />
+    <ReportFacts report={report} jump={jump} />
     {!!report.identifiers_removed && <p className="text-xs text-yellow-800">
       {report.identifiers_removed} unsupported or ineligible identifiers omitted.
     </p>}
   </div>
 );
 
-export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
-  cd: CaseData; title?: string; checking?: boolean; store?: Store;
+export const ReportPanel = ({ cd, title = 'Case Report', checking, store, jump }: {
+  cd: CaseData; title?: string; checking?: boolean; store?: Store; jump?: (id: number) => void;
 }) => {
   const path = '/api/v1/cases/' + encodeURIComponent(cd.case.id);
   const current = reportState(cd);
@@ -56,10 +59,17 @@ export const ReportPanel = ({ cd, title = 'Case Report', checking, store }: {
         {error ? 'The newer report could not be generated.' : 'The case has changed.'} This previous version may be incomplete or incorrect.
       </Notice>}
       {status === 'generating' && report && <Notice tone="info">Showing a previous version while the new report is generated.</Notice>}
-      {report && <ReportBody report={report} generated={generated_at} />}
-      {report && status === 'available' && <span className="inline-block mt-3 mr-2">
+      {report && <div className={status === 'available' ? 'print-report' : undefined}>
+        <h2 className="hidden print:block text-xl font-bold mb-3">ScamBait AI · {title} · {cd.case.id}
+          {!!cd.case.synthetic && ' · Synthetic'}</h2>
+        <ReportBody report={report} generated={generated_at} jump={jump} />
+      </div>}
+      {report && status === 'available' && <div className="mt-3 flex flex-wrap gap-2">
         <ReportDownload path={path} version={report.version} />
-      </span>}
+        <button type="button" className="secondary" onClick={() => window.print()}>
+          <Printer size={16} aria-hidden="true" />Print report
+        </button>
+      </div>}
       {!!previous.length && (
         <details className="text-sm text-slate-700 mt-3">
           <summary className="cursor-pointer font-semibold">Previous versions ({previous.length})</summary>
