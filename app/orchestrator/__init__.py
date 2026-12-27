@@ -218,7 +218,7 @@ def _cancel_investigations(st: CaseState) -> None:
     """Stop work whose result can no longer apply (terminal review, assistance). Results that still arrive are
     discarded by the resolver anyway."""
     me = asyncio.current_task()
-    for t in [*st.decision_tasks, st.call_batch_task, st.recheck_task]:
+    for t in [*st.decision_tasks, st.call_batch_task, st.recheck_task, st.reply_task]:
         if t is not None and t is not me and not t.done():
             t.cancel()
     st.call_lines.clear()
@@ -341,9 +341,25 @@ async def _sender_context(case_id: str) -> str:
     return (await _sender_contexts(case_id))[0]
 
 
+def _start_reply(st: CaseState, request) -> asyncio.Task:
+    """Track queued and active requests so an admitted stop or report can cancel either."""
+    def clear(task):
+        if st.reply_task is task:
+            st.reply_task = None
+
+    st.reply_task = asyncio.create_task(request)
+    st.reply_task.add_done_callback(clear)
+    return st.reply_task
+
+
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
                        missing: list[str]) -> tuple[Optional[PersonaTurn], Optional[str]]:
     """Returns (turn, error_kind). Never raises."""
+    # The event loop can admit help or a stop between queuing this
+    # coroutine and running it, including during a fast-stage event write.
+    if (st.closed or st.termination_pending or assistance_pending(st.case_id)
+            or st.snap.mode == "automated_observation" or mode == "bait" and not _persona_possible(st)):
+        return None, "superseded"
     # The session may record suspicion, but external prompts must never
     # include roleplay strategy or a list of private facts to ask for.
     if mode == "bait" and get_runtime().settings.app_mode != "synthetic_demo":
@@ -686,6 +702,8 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
     st.last_scammer_mid = max(st.last_scammer_mid, mid)
     signal = intent.interpret(text, context)
     kind = _protect(st, signal) if not st.closed and not ending else ""
+    if (kind or ending) and st.reply_task and not st.reply_task.done():
+        st.reply_task.cancel()
     if kind:
         # set with last_scammer_mid, before any await: the turn that answers this message (its own, or an earlier
         # one it is coalesced into) sees the claim and decides it against the committed state
@@ -818,8 +836,12 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
         if st.closed or st.last_scammer_mid != mid or assistance_pending(st.case_id) or st.termination_pending:
             return
         await _emit_detection(st, _verdict_data(fv))
-        if fv.verdict == "scam" and "task" not in early and _persona_possible(st):
-            early["task"] = asyncio.create_task(start_bait())
+        # Do not speculate on a band estimate, regex fallback or the
+        # listener's reply to an earlier turn. Wait for adjudication.
+        if (fv.verdict == "scam" and (fv.p_cerebras or 0) >= ensemble.load_config()["hi"]
+                and "task" not in early and mid == st.last_scammer_mid and _persona_possible(st)
+                and not st.termination_pending and not assistance_pending(st.case_id)):
+            early["task"] = _start_reply(st, start_bait())
 
     try:
         final, reason = await _detect(ensemble.detect_opening(window, st.case_id, on_fast), "detection")
@@ -832,6 +854,7 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
         early["obsolete"] = True
         return
     shown = final or FinalVerdict(verdict="unknown", stage="final", decided_by="none")
+    early["inconclusive"] = shown.reason_code == "insufficient_context"
     st.decisions_available = shown.decisions_available
     detection = _verdict_data(shown)
     if final is None:
@@ -901,15 +924,42 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
             task.cancel()
         return Reply(case_id=st.case_id, text="", turn=st.scammer_count, verdict=st.verdict,
                      scam_type=st.scam_type, mode="neutral")
-    if task is not None and mode == "bait":
+    if task is not None and mode != "bait":
+        task.cancel()
+        task = None
+    if mode == "neutral" and early.get("inconclusive"):
+        from app.checklist import clarification_available
+        if clarification_available(mem["history"]) and intent.clarification_needed(mem["history"]):
+            def clarify(cs: CaseState) -> Plan:
+                if (cs.snap.mode != "neutral" or cs.snap.review != "unreviewed" or cs.basis != "failure"
+                        or cs.termination_pending or assistance_pending(cs.case_id)):
+                    return Plan()
+                return Plan(changes=[Change("mode", "clarification", "insufficient_context",
+                                            "clarify who is requesting assistance")])
+            await _apply(st, clarify, "orchestrator")
+            if st.snap.mode == "clarification":
+                mode = "clarification"
+    if mode == "clarification":
+        question = {"hi": "क्या आप किसी मिले हुए संदेश के बारे में पूछ रहे हैं?",
+                    "hinglish": "Kya aap kisi mile hue message ke baare mein pooch rahe hain?"}
+        turn = PersonaTurn(reply=question.get(language, "Are you asking about a message you received?"),
+                           reply_source="policy")
+        err = None
+    else:
+        if st.snap.mode == "clarification" and mode == "neutral":
+            await _apply(st, lambda cs: Plan(changes=[Change("mode", "neutral", "clarification_sent",
+                         "a clarification has already been offered")]) if cs.snap.mode == "clarification"
+                         else Plan(), "orchestrator")
+        if task is None:
+            task = _start_reply(st, _run_persona(st, *persona_args(mode)))
         try:
             turn, err = await task
         except asyncio.CancelledError:
-            turn, err = None, "error"
-    else:
-        if task is not None:  # the final decision did not allow the persona: drop the pending bait reply
-            task.cancel()
-        turn, err = await _run_persona(st, *persona_args(mode))
+            if asyncio.current_task().cancelling():
+                raise
+            return await _suppress_reply(st)
+        if err == "superseded":
+            return await _suppress_reply(st)
 
     if st.closed or st.termination_pending or assistance_pending(st.case_id):
         return await _suppress_reply(st)
@@ -923,7 +973,7 @@ async def _turn(st: CaseState, latest: str, decision: completion.Completion) -> 
         if err == "rate_limit_quota":
             await _emit(st, "task.retrying", {"step": "persona", "model": rt.settings.persona_model,
                                               "retry_in_ms": 0, "reason": "quota"})
-    style = "neutral" if mode == "bait" and rt.settings.app_mode != "synthetic_demo" else mode
+    style = "neutral" if mode == "clarification" or mode == "bait" and rt.settings.app_mode != "synthetic_demo" else mode
     if turn is not None:  # persona_turn already applied the conversation rules (repeats, re-asks, recall)
         text, flags = reply_guard(turn.reply, language, mode=style)
     else:  # a canned line: varied against this case's recent replies

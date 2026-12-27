@@ -61,6 +61,7 @@ class CaseState:
     legit_close: bool = False
     recheck_running: bool = False
     recheck_task: Optional[asyncio.Task] = None
+    reply_task: Optional[asyncio.Task] = None  # cancellable model work, never the inbound request
     intel_kinds: set = field(default_factory=set)
     last_scammer_mid: int = 0
     answered_upto: int = 0

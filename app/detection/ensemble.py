@@ -191,6 +191,7 @@ async def recheck(window: list[dict], case_id: str) -> FinalVerdict:
 _PROTECTIVE = re.compile(
     r"\b(?:never|don't|do not|won't|will not|no need to|not required to)\b[^.!?।\n]{0,55}"
     r"\b(?:share|ask|give|pay|send|accept|click|provide|password|pin|cvv|otp)\b"
+    r"|\b(?:login details|passwords?|credentials|pin|otp) (?:nahi chahiye|nahi maang|not (?:needed|required))\b"
     r"|\b(?:original payment method|back of your card|home branch|official app|"
     r"nahi pooch\w*|nahi karwata)\b|नहीं (?:माँग|मांग|करवा)|होम ब्रांच", re.I)
 _ACTION = re.compile(
@@ -213,10 +214,6 @@ _HAZARD = re.compile(
     r"reply with|verify now|confirm your|validate|upload|block(?:ed)?|suspend\w*|arrest|fine|urgent payment|"
     r"pay\b(?!ment)|transfer (?:to|me|us|now|₹)|send|share|tell me|give me|deposit now|bhej\w*|karo|"
     r"jama kar\w*)\b|भेज|बताइ|जमा कर|क्लिक|गिरफ्तार|भरें|भुगतान कर", re.I)
-_DEMAND = re.compile(
-    r"\b(?:send|pay|wire|transfer|deposit|share|read out|give|tell|bhej\w*|jama (?:kar\w*|kij\w*))\b"
-    r"|भेज|चुकाइ|जमा कर|दीजिए|देंगे|बताइए|बताओ|ट्रांसफर कर|दर्ज कर|बता दो|दे दो", re.I)
-_PAYMENT = re.compile(r"\b(?:fee|deposit|cash|fine|inr|rs|money|rupees?|paise|rupaye|payment|charge)\b|₹|पैसे|शुल्क|रुपये", re.I)
 _LEVERAGE = re.compile(
     r"\b(?:guarantee[d]?|unlock|release fee|advance fee|security deposit|refundable deposit|registration fee|"
     r"risk free|no interview|without interview|arrest|seize|secret|fir|warna|nahi to[h]?|pehle|"
@@ -228,8 +225,6 @@ _ROUTINE = re.compile(
 _REFERENCE = re.compile(
     r"\b(?:no action|reference|ref|ending|due on|for your records|do not reply|autopay|balance|available|"
     r"credited|debited|no need|no payment|jama hui|kat gaye)\b|किसी कार्रवाई|उपलब्ध|शेष|संदर्भ|अंतिम तिथि", re.I)
-_REPORTED = re.compile(r"\b(?:told me|asked me|they said|he said|she said|it said|forwarded|received a|"
-                       r"already|never|do not|don't|will not|won't|i paid|i sent|i will|i can|i should|shall i|should i|can i|only with)\b|कहा|मत भेज", re.I)
 
 
 def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
@@ -248,13 +243,23 @@ def contextualize(fv: FinalVerdict, window: list[dict]) -> FinalVerdict:
                 and min(scores) <= .65 and not _SECRET.search(context)):
             return fv.model_copy(update={"verdict": "not_scam", "scam_type": "not_a_scam", "risk": "unknown",
                                          "decided_by": "context", "reason_code": "transaction_status"})
-        # A contextual cue can resolve an abstention, never overturn a
-        # conclusive negative (including a fresh final voice batch).
-        if (fv.verdict == "unknown" and _DEMAND.search(latest) and not _REPORTED.search(latest)
-                and not re.search(r"[‘“\"]|\b(?:i['’]ll|we (?:will|can)|must not|should not|not to)\b", latest, re.I)
-                and (_SECRET.search(latest) or (_PAYMENT.search(latest) and _LEVERAGE.search(context)))):
-            return fv.model_copy(update={"verdict": "scam", "scam_type": "other", "risk": "unknown",
-                                         "decided_by": "context", "reason_code": "sensitive_demand"})
+        # Weak scores alone prove nothing. A separate observable directive
+        # can resolve an abstention, never override a conclusive negative.
+        if fv.verdict == "unknown" and fv.reason_code == "insufficient_context":
+            from app.orchestrator import intent
+            prior = "\n".join(turns[:-1])
+            signal = intent.interpret(latest, prior)
+            if not (signal.reported or signal.kind):
+                own = intent.sender_words(latest)
+                if (not re.search(r"\b(?:i['’]ll|we (?:will|can)|must not|should not|not to|should i|can i)\b", own)
+                        and intent.sensitive_demand(own, prior.casefold())):
+                    return fv.model_copy(update={"verdict": "scam", "scam_type": "other", "risk": "unknown",
+                                                 "decided_by": "context", "reason_code": "sensitive_demand"})
+                if (signal.intent in (intent.Intent.ORDINARY, intent.Intent.ADVERT) and not signal.risk
+                        and not (_HAZARD.search(context) or _SECRET.search(context) or _LEVERAGE.search(context))
+                        and not any(prefilter(t)["hits"] for t in turns)):
+                    return fv.model_copy(update={"verdict": "not_scam", "scam_type": "not_a_scam", "risk": "unknown",
+                                                 "decided_by": "context", "reason_code": "ordinary_context"})
     if fv.verdict == "scam" and _PROTECTIVE.search(latest) and not _ACTION.search(context):
         return fv.model_copy(update={"verdict": "unknown", "reason_code": "conflicting_context",
                                      "decided_by": "none", "scam_type": "unknown"})
@@ -277,7 +282,7 @@ def _offline_assessment(window: list[dict]) -> FinalVerdict:
         sensitive = hits & {"credential_ask", "remote_access", "guaranteed_returns"}
         pressure = hits & {"threat", "urgency", "hinglish_urgency"} or _LEVERAGE.search(context)
         demand = hits & {"payment_ask", "kyc", "install_ask", "link", "upi"}
-        if sensitive or (demand and pressure):
+        if sensitive or (demand and pressure) or intent.sensitive_demand(text.casefold(), "\n".join(turns[:index]).casefold()):
             return neutral.model_copy(update={"verdict": "scam", "scam_type": "other",
                                               "reason_code": "sensitive_demand"})
     # A low or zero prefilter score never establishes legitimacy.

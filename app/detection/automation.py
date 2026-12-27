@@ -133,21 +133,41 @@ _MENU_CONTEXT = _phrases("to speak", "for english", "for hindi", "to continue", 
 _DISCLOSURE = _words("automated prerecorded swachalit स्वचालित रिकॉर्डेड")
 _BROADCAST = _words("message alert call announcement system assistant sandesh कॉल संदेश")
 _SYSTEM = re.compile(
-    r" (?:automated|automatic|recorded|pre ?recorded|virtual|system generated|computer generated|swachalit|स्वचालित|रिकॉर्डेड|स्वत:|रिकॉर्ड किया गया)"
+    r" (?:automated|automatic|auto|recorded|pre ?recorded|virtual|system generated|computer generated|swachalit|स्वचालित|रिकॉर्डेड|स्वत:|रिकॉर्ड (?:किया|की)(?: गया| हुआ| हुई)?)"
     r"(?: [^ ]+){0,2} (?:assistant|service|system|response|reply|notification|survey|notice|information|schedule|"
     r"recording|reminder|confirmation|announcement|helpline|update|menu|bot|message|call|alert|prompt|voice|"
-    r"sandesh|seva|suchna|soochna|सहायक|सूचना|सेवा|संदेश|कॉल|घोषणा|मेनू|जवाब|पुष्टि|आवाज़) "
+    r"line|desk|check|instructions|offer|receipt|verification|sandesh|seva|suchna|soochna|"
+    r"सहायक|सूचना|सेवा|संदेश|कॉल|घोषणा|मेनू|जवाब|पुष्टि|उत्तर|जाँच|आवाज़) "
+    r"| (?:welcome to (?:[^ ]+ ){0,4}bot|bot mein (?:aapka )?swa+gat|computer voice|you are listening to a recording|"
+    r"your (?:position|place) in (?:line|the queue)|computer se (?:[^ ]+ ){1,3}transfer|you are being connected) "
     r"| (?:chatbot|ivr) (?:here|hoon|hun|hai|speaking|menu|system) "
     r"| (?:this|i|our) (?:is|am|m) (?:a |an |your )?(?:chatbot|bot|recording) ")
 _TRANSFER = _phrases("transfer you", "pass you", "switch you", "connect you to", "forward you")
 _ATTRIBUTED = _phrases("it said", "it says", "message says", "they said", "the recording says", "the bot said",
                        "i read", "i heard", "reading out", "it read", "usne kaha", "लिखा है", "कहा कि")
 _INTRODUCTION = re.compile(
-    r" (?:this is|i m|i am|main|मैं) [^ ]+ (?:from|here|speaking|hoon|hun|bol|हूँ|हूं|बोल) "
+    r" (?:this is|i m|i am|main|मैं) [^ ]+ (?:from|at|here|speaking|hoon|hun|bol|हूँ|हूं|बोल) "
     r"| (?:hello |hi )?[^ ]+ (?:here|speaking) (?:from|how|can|i|did|you) "
     r"| (?:mai[n]?|मैं) (?:[^ ]+ ){1,4}(?:bol rah[ai]|बोल रह[ाी]) "
     r"| (?:i am|i m|this is) (?:the |a |an )?(?:human|agent|representative|operator) "
     r"| (?:i can see|i have|i ve) (?:your|the) (?:case|notes|request|ticket|file) ")
+# Match introductions before removing punctuation. "I am transferring you
+# to a recording" describes a *future* segment. Do not count it as one.
+_INTRO_CLAUSE = re.compile(
+    r"^(?:(?:hi|hello|hey|namaste|नमस्कार)[,!. ]+)?(?:"
+    r"(?:it['’]s|it is|i['’]m|this is|i am) (?-i:[A-Z][a-z]+)[,!.]"
+    r"|(?:main|mai|मैं) (?!menu\b)[^ ,।.!?]+(?: (?:ji|ma['’]?am|sir|madam|जी|सर|मैडम))?(?:[,।.!]|(?: [^ ,।.!?]+){0,3} (?:se|से|हूँ|हूं|hoon|hun)(?=[ ,।.!]))"
+    r"|[^ ,।.!?]+ (?:here|speaking|bol rah[ai]|बोल रह[ाी]|hoon|hun|हूँ|हूं)(?=[ ,।.!])"
+    r"|[^ ,।.!?]+ from (?:[^ ,.!?]+ ){1,4}here\b)", re.I)
+_TRANSFER_NOTICE = re.compile(
+    r" (?:i|i ll|let me|i m|i will|we ll|main|मैं) (?:[^ ]+ ){0,7}"
+    r"(?:play|switch|pass|transfer|connect|put on|लगा|जोड़[^ ]*|sunaa?\w*|laga|daal) "
+    r"| (?:से जोड़[^ ]*|to the recording|put you through) "
+    r"| (?:now|ab|अब|आगे|अगले|will|next) (?:[^ ]+ ){0,5}"
+    r"(?:recording|machine|recorder|automated|automatic|bot|मशीन|स्वचालित|रिकॉर्ड|रिकॉर्डिंग|यंत्र) "
+    r"| (?:bot|menu|recording|machine|automatic|automated) (?:[^ ]+ ){0,4}(?:will|next|take over|ab) ")
+_RECORDING_START = re.compile(
+    r"^ (?:recorded|recording|robot|(?:[^ ]+ ){1,3}(?:recording|robot|information line)|system (?:update|alert)) ")
 _ROUTING = _phrases("press a key", "choose an option", "select an option", "select from", "to repeat",
                     "choose from", "stay connected", "vikalp chunein", "विकल्प चुनें", "विकल्प चुनिए",
                     "विकल्प के लिए", "दोहराने के लिए")
@@ -237,19 +257,26 @@ class _Line:
     notification: bool = False
     details: bool = False
     self_introduction: bool = False
+    transfer_notice: bool = False
 
 
-def _context(line: _Line, words: set[str], joined: str) -> None:
+def _context(line: _Line, words: set[str], joined: str, text: str, announced: bool) -> None:
     """Keep contextual cues separate from neutral subject/intent vocabulary."""
     def contains(phrases: tuple[str, ...]) -> bool:
         return any(f" {p} " in joined for p in phrases)
 
-    line.reported = contains(_REPORTING) or contains(_ATTRIBUTED)
+    line.reported = contains(_REPORTING) or contains(_ATTRIBUTED) or bool(re.search(
+        r'["“‘].{0,60}(?:press|recorded|automated|automatic|bot|स्वचालित|रिकॉर्ड)', text, re.I))
     # A promised transfer is not itself the next speaker.
     question = line.tokens[0] in _QUESTION_STARTS or ("or" in words and not words & _IVR_VERBS
                 and bool(words & {"human", "person", "real", "agent"}))
-    promised = contains(_TRANSFER) and bool(words & _PERSONAL)
-    if not (question or line.reported or promised) and _SYSTEM.search(joined):
+    introduction = bool(_INTRO_CLAUSE.search(text.strip()) or _INTRODUCTION.search(joined)
+                        or contains(("my name is", "mera naam", "मेरा नाम")))
+    line.transfer_notice = bool(not line.reported and _TRANSFER_NOTICE.search(joined)
+                                and (introduction or words & _PERSONAL or "main" in words))
+    promised = line.transfer_notice or contains(_TRANSFER) and bool(words & _PERSONAL)
+    if not (question or line.reported or promised) and (
+            _SYSTEM.search(joined) or announced and _RECORDING_START.search(joined)):
         line.announce.add("system identification")
         line.live.clear()
         line.broadcast = True
@@ -267,7 +294,10 @@ def _context(line: _Line, words: set[str], joined: str) -> None:
     # Do not classify a notice described by its recipient as a recording.
     if line.personal and contains(_TRANSFERRED):
         line.responds = True
-    if line.reported or contains(_TRANSFER):
+    if introduction and not line.reported:
+        line.self_introduction = True
+        line.personal = True
+    if line.reported or promised or contains(_TRANSFER):
         line.ivr.clear()
         line.announce.clear()
     elif not (line.personal or line.address or line.responds):
@@ -323,7 +353,7 @@ def _lines(observations: Sequence[TurnObservation]) -> list[_Line]:
         line.promo = _found(words, joined, _PROMO_WORDS, _PROMO_PHRASES)
         line.trans = _found(words, joined, _TRANS_WORDS, _TRANS_PHRASES)
         line.service = _found(words, joined, _SERVICE_WORDS, _SERVICE_PHRASES)
-        _context(line, words, joined)
+        _context(line, words, joined, text, bool(lines and lines[-1].transfer_notice))
         short = len(tokens) <= SHORT_LINE_WORDS
         line.short_question = short and ("?" in text or tokens[0] in _QUESTION_STARTS)
         if not line.broadcast and persona_words is not None and len(tokens) <= 25 and o.overlapped_persona is not True:
