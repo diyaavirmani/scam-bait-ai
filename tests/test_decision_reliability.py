@@ -117,3 +117,64 @@ async def test_late_help_cancels_a_request_already_in_flight(v3):
     finally:
         gate.set()
         await first
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Would insurance agents ever demand an activation charge over chat?", Intent.VERIFY),
+    ("An officer threatened to publish our details unless we paid.", Intent.REPORT),
+    ("Where should I go about an unexpected account charge?", Intent.HELP),
+    ("Dadi ko pension ka sandesh mila.", Intent.REPORT),
+    ("Here is their message, please send your security code.", Intent.REPORT),
+    ("Private wallet pe charges maang rahe hain, koi salah?", Intent.HELP),
+    ("दादा को अदालत का पत्र मिला।", Intent.REPORT),
+    ("इस वेबसाइट पर भरोसा करें क्या?", Intent.VERIFY),
+])
+def test_nonimperative_requests_require_a_protective_response(text, expected):
+    signal = interpret(text)
+    assert signal.intent == expected and signal.kind == "help"
+
+
+@pytest.mark.parametrize("context,text,status", [
+    ("My cousin received a job offer.", "He wired ₹875 and the company vanished.", "reported_paid"),
+    ("Courier ka phone aaya.", "90 rupaye de diye, ab koi nahi milta", "reported_paid"),
+    ("उसे वजीफे का पत्र मिला।", "उसने 950 रुपये जमा कर दिए, फिर वे गायब हो गए।", "reported_paid"),
+    ("The link opened my email app.", "Someone took over my mailbox.", "possible_harm"),
+    ("Login ki dikkat hai.", "Khate par ab kisi aur ka kabza hai.", "possible_harm"),
+])
+def test_short_consequence_reports_keep_the_sender_and_event_distinct(context, text, status):
+    signal = interpret(text, context)
+    assert signal.intent == Intent.RECOVERY and signal.transaction == status
+
+
+@pytest.mark.parametrize("text", [
+    "I nearly wired ₹45 to the fake support service.",
+    "The caller claimed my sister transferred ₹650.",
+    "No payment was made. That ₹300 request was fake.",
+    "The group lost 450 points and disappeared from the standings.",
+    "I wouldn't have sent anything to a fake shop.",
+    "Agar 80 de diye toh kya hoga?",
+])
+def test_financial_reference_without_support_cannot_establish_payment(text):
+    assert interpret(text, "We received a threatening message.").transaction != "reported_paid"
+
+
+@pytest.mark.parametrize("text", [
+    "Our staff will guide you on the screen.",
+    "Hamari team aapko guide karegi.",
+    "I saw your advert for a bicycle. Is it still for sale?",
+    "Your transaction alert has arrived.",
+    "Mobile repair charges below, pay here.",
+])
+def test_offers_and_announcements_are_not_reports(text):
+    assert not interpret(text).kind
+
+
+async def test_third_party_recipient_cancels_bait_before_an_amount_is_disclosed(v3):
+    rt, sc = v3
+    sc.opening = "scam"
+    cid = await new_case(rt, "api", "api:relative")
+    for text in ("Dad got a letter from a collection agency.", "He paid ₹990 and they disappeared.", "Okay"):
+        reply = await orch.handle_message(cid, "api", text)
+        assert reply.mode == "guidance"
+    assert sc.calls["persona"] == 0
+    assert (await rt.store.get_case(cid))["assistance_kind"] == "reported_loss"

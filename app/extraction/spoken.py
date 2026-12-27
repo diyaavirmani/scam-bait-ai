@@ -78,10 +78,18 @@ _WITHDRAW = re.compile(
     r"|\b(?:that|this|previous|old) (?P<subject>upi(?: id)?|handle|link|number|email) "
     r"(?:is|was) (?:withdrawn|invalid|cancelled|incorrect|wrong)\b"
     r"|\b(?P<roman>upi|handle|link|number|email)(?: id)? (?:ko )?(?:ignore (?:karo|kar do)|use mat kar\w*|hata do)\b"
-    r"|(?P<hindi>यूपीआई|लिंक|नंबर|ईमेल)(?: आईडी)? (?:को )?(?:हटा दो|इस्तेमाल मत कर|मत इस्तेमाल|भूल जाओ)", re.I)
+    r"|(?P<hindi>यूपीआई|लिंक|नंबर|ईमेल)(?: आईडी)? (?:को )?(?:हटा दो|इस्तेमाल मत कर|मत इस्तेमाल|भूल जाओ)"
+    # First-person retractions. Keep an explicit identifier as the object so
+    # "mujhe pata hai main paise wapas leti hu" cannot withdraw a prior URL.
+    r"|\b(?P<roman_back>link|url|pata|address|email|upi|handle|number)\b"
+    r"(?:,?\s+(?:id|ko|meri|galat|galti|se|bheja|bheji|likha|diya|tha|thi|hai|use|usse|ise|isse|main)){0,7}"
+    r"[, ]+[vw]aa?pas\s+le(?:t[ai]|\s+rah[ai])\s+h(?:u|oo)n?\b"
+    r"|(?<![\w\u0900-\u097f])(?P<dev_back>लिंक|कड़ी|कड़ी|पता|ईमेल|यूपीआई|नंबर)"
+    r"(?:,?\s+(?:आईडी|को|मेरी|ग़?लत|ग़?लती|से|भेजा|भेजी|लिखा|दिया|दी|था|थी|है|उसे|इसे|मैं)){0,7}"
+    r"[, ]+वापस\s+ले(?:त[ाी]|\s+रह[ाी])\s+हू[ँं]", re.I)
 _KIND = {"upi id": "upi", "handle": "upi", "payment id": "upi", "यूपीआई": "upi",
          "phone number": "phone", "number": "phone", "नंबर": "phone", "लिंक": "url", "link": "url",
-         "ईमेल": "email"}
+         "ईमेल": "email", "कड़ी": "url", "कड़ी": "url", "पता": "address", "pata": "address"}
 _CUE_REACH = 60  # a restatement counts as a correction when a cue is this close before it
 
 # spoken punctuation
@@ -820,7 +828,7 @@ def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW
                 for candidate in reversed(occs):
                     if idx - candidate.idx > window:
                         break
-                    if candidate.kind == it.kind or it.kind == "address" and candidate.kind in ("upi", "email"):
+                    if candidate.kind == it.kind or it.kind == "address" and candidate.kind in ("upi", "email", "url"):
                         relevant.append(candidate)
                         if len(relevant) == 2:
                             break
@@ -829,7 +837,7 @@ def analyse_transcript(messages: Iterable[dict], window: int = CORRECTION_WINDOW
                     old = relevant[0]
                     if len(relevant) == 1 or relevant[1].idx != old.idx:
                         old.status, old.reason = "rejected", "the sender withdrew this identifier"
-                        if it.kind == "url" and latest.get("apk") and latest["apk"].value == old.value:
+                        if old.kind == "url" and latest.get("apk") and latest["apk"].value == old.value:
                             latest["apk"].status, latest["apk"].reason = old.status, old.reason
                 continue
             if it.type == "cue":

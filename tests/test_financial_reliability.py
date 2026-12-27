@@ -149,3 +149,40 @@ def test_withdrawn_fee_does_not_return_when_building_persona_memory():
     state = build_state(messages, ["amount: INR 207"])
     assert "INR 207" not in state.known["amount"]
     assert "amount: INR 207" not in (rolling_summary(messages, window=1) or {}).get("details_given", [])
+
+
+async def test_first_person_link_retraction_removes_both_directions_after_confirmation(reports):
+    rt, _ = reports
+    url = "https://mango.example/tea"
+    first, mid = await seed(rt.store, "sms", f"Visit {url}")
+    other, peer = await seed(rt.store, "api", f"Look here {url}")
+    for cid, source in [(first, mid), (other, peer)]:
+        await rt.store.add_intel(cid, "url", url, source)
+    await review_evidence_item(first, EvidenceReviewIn(kind="url", value=url, decision="confirmed"))
+    assert (await case_detail(first))["related"]
+    await rt.store.add_message(first, "scammer", "He said 'लिंक वापस लेता हूँ।'")
+    assert (await case_detail(other))["related"]
+    await rt.store.add_message(first, "scammer", "वह कड़ी गलती से दी थी, उसे वापस ले रहा हूँ।")
+    rec, = (await case_detail(first))["evidence_records"]
+    assert rec["category"] == "rejected" and rec["message_id"] == mid
+    assert not rec["suspect"] and not rec["confirmable"]
+    assert not (await case_detail(first))["related"] and not (await case_detail(other))["related"]
+    await rt.store.update_case(first, status="closed")
+    await write_case_report(first)
+    assert url not in str(await saved(first))
+
+
+def test_address_withdrawal_needs_a_unique_referent_and_own_voice():
+    from app.extraction.spoken import analyse_transcript
+
+    def states(*messages):
+        return [item.status for item in analyse_transcript(
+            [dict(text=text, id=n) for n, text in enumerate(messages)])]
+
+    url = "https://peach.example/b"
+    assert states(url, "Jo pata diya tha use waapas leta hoon") == ["rejected"]
+    assert states(url, "पहला पता वापस लेती हूँ।") == ["rejected"]
+    for line in ("Mujhe pata hai main paise wapas leti hu.", "मुझे पता है पैसे वापस लेने हैं।",
+                 "He said 'लिंक वापस लेता हूँ।'", "पिछली कड़ी के पन्ने पर गलती है।", "Link wapas nahi le raha hun"):
+        assert states(url, line) == ["observed"]
+    assert states(url + " https://kiwi.example/aa", "पता वापस लेता हूँ") == ["observed", "observed"]
