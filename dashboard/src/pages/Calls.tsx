@@ -22,7 +22,11 @@ function callInfo(cd: CaseData) {
   const status = failed ? 'Failed' : ended ? 'Ended' : transport === 'live' ? 'Live'
     : transport === 'disconnecting' ? 'Disconnecting' : transport === 'connecting' ? 'Connecting'
     : transport === 'created' ? 'Incoming' : 'Unknown';
-  return { status, duration, caller };
+  const stats = c.communication_stats;
+  const label = stats?.practice ? 'Fictional practice' : c.synthetic ? 'Simulated call' : 'Twilio Voice';
+  const method = stats?.voice_transport === 'gather' ? 'Speech turns' :
+    stats?.voice_transport === 'stream' ? 'Media Streams' : '';
+  return { status, duration, caller, label, method };
 }
 
 export const Calls = ({ store }: { store: Store }) => {
@@ -45,7 +49,7 @@ export const Calls = ({ store }: { store: Store }) => {
                 <div className="w-11 h-11 bg-white/10 text-blue-200 rounded-lg float-right ml-2 flex items-center justify-center">
                   <PhoneCall size={20} />
                 </div>
-                <p className="text-sm text-gray-300">{cd.case.synthetic ? 'Simulated call' : 'Twilio Voice'}</p>
+                <p className="text-sm text-gray-300">{info.label}{info.method && ' · ' + info.method}</p>
                 <h2 className="text-2xl font-bold mb-2">{info.caller || 'Caller'}</h2>
                 <div className="flex flex-wrap items-center gap-3 border-t border-white/20 pt-3 text-sm font-semibold">
                   <span className={info.status === 'Failed' ? 'text-red-300' : info.status === 'Live' ? 'text-blue-200' : ''}>{info.status}</span>

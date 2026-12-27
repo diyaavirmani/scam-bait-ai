@@ -95,6 +95,7 @@ DELIVERY_NOTES = {
     "interrupted": "playback interrupted",
     "played": "playback confirmed",
     "spoken": "playback unconfirmed",
+    "returned": "response returned, delivery unconfirmed",
 }
 SUPPORT_SENDER = "sender_message"  # found in the sender's own message (intel_source_message)
 SUPPORT_MODEL = "model_only"  # a model suggestion that no sender message contains: not evidence
@@ -197,6 +198,8 @@ def incident_time(messages: list[dict], events: list, case: dict) -> str:
 
 def transcript_text(case: dict, messages: list[dict], events: list) -> str:
     lines = [f"Transcript of case {case['id']} ({case.get('channel')})"]
+    if case.get("synthetic") and case.get("channel") == "call":
+        lines.append("Synthetic call exercise. Fictional scenario.")
     if messages:
         from app.models import MAX_TEXT_CHARS
         for m in messages:
@@ -376,7 +379,8 @@ def render_csv(pack: dict) -> bytes:
                      pack.get("report_state", {}).get("status", "not_generated")])
         tail.extend([pack.get("package_id", ""), (pack["report"] or {}).get("version", ""),
                      pack["report_state"]["revision"], c.get("completion_reason") or "",
-                     "yes" if c.get("victim_report") else "no", "imported" if c.get("imported") else "channel"])
+                     "yes" if c.get("victim_report") else "no", "imported" if c.get("imported") else
+                     "synthetic practice" if pack["communication_stats"].get("practice") else "channel"])
         w.writerow([_csv_cell(v) for v in base + tail + facts])
     return buf.getvalue().encode("utf-8")
 
@@ -389,6 +393,10 @@ def communication_lines(stats: dict) -> list[str]:
     lines = [f"Incoming {stats['incoming']}. Outgoing responses recorded {stats['outgoing']}, including unsent ones."]
     duration = stats["duration_seconds"]
     if "playback_source" in stats:
+        if stats.get("voice_transport") == "gather":
+            lines.append("Twilio speech turns. Returning a reply does not confirm playback.")
+        if stats.get("practice"):
+            lines.append("Synthetic practice. Fictional scenario only.")
         lines.append(f"Final transcript segments {stats['final_transcript_segments']}. "
                      + (f"Provider-reported call duration {duration} s." if duration is not None
                         else "Call duration unavailable."))

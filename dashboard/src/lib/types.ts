@@ -15,6 +15,8 @@ export interface Case {
   current_interaction?: string;
   last_message?: string | null;
   communication_stats?: {
+    voice_transport?: 'gather' | 'stream';
+    practice?: boolean;
     duration_seconds?: number | null;
     incoming: number;
     outgoing: number;
@@ -186,6 +188,7 @@ export interface Snapshot {
   totals: Totals;
   definitions: Record<string, string>;
   total_cases: number;
+  live_only?: boolean;
   reply_gap_limit_s: number;
   max_turns: number;
   cases: Case[];

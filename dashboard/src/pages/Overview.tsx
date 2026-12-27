@@ -34,15 +34,16 @@ export const Overview = ({ store }: { store: Store }) => {
     [store.feed, store.rows],
   );
   // identifiers the sender wrote in confirmed scam cases; model-only suggestions are on the Intelligence page
+  const liveOnly = store.snapshot?.live_only;
   const intel = useMemo(() => Object.entries(store.intelByCase)
-    .filter(([id]) => store.rows[id] && isLead(store.rows[id], 'confirmed'))
-    .flatMap(([, list]) => list.filter(isGrounded)), [store.intelByCase, store.rows]);
+    .filter(([id]) => store.rows[id] && !(liveOnly && store.rows[id].synthetic) && isLead(store.rows[id], 'confirmed'))
+    .flatMap(([, list]) => list.filter(isGrounded)), [store.intelByCase, store.rows, liveOnly]);
 
   const snapshot = store.snapshot;
   const channels = snapshot?.totals.channel_counts;
   return (
     <div className="space-y-4">
-      <PageHeader title="Dashboard Overview" subtitle="Monitor incoming messages, case assessments and evidence across all channels." connected={store.connected} />
+      <PageHeader title="Dashboard Overview" subtitle={liveOnly ? "Counts and charts exclude synthetic cases. The activity feed includes practice calls." : "Monitor incoming messages, case assessments and evidence across all channels."} connected={store.connected} />
       <StatsHeader snapshot={snapshot} />
       <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
         {snapshot && <Panel title="Message Volume">

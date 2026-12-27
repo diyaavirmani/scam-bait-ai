@@ -332,7 +332,7 @@ export function useStore(): Store {
         delivery: ev.type === 'persona.reply' ? 'pending' : '',
       };
       setFeed((f) => (f.some((m) => m.id === msg.id) ? f : [...f, msg].slice(-FEED_KEEP)));
-      if (msg.role === 'scammer') setScammerTimes((t) => [...t, ev.ts]);
+      if (msg.role === 'scammer' && !d.practice) setScammerTimes((t) => [...t, ev.ts]);
     }
     if (ev.type === 'message.delivery' && d.message_id != null) {
       setFeed((f) => updateDelivery(f, id, { messageId: d.message_id, delivery: d.delivery }));

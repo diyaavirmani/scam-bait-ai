@@ -8,7 +8,7 @@ export const ScamVolumeChart = ({ data }: { data: ChartPoint[] }) => {
   return (
     <figure>
       <figcaption className="text-[13px] text-slate-600 mb-2">
-        Incoming messages per minute, all cases · Last 60 minutes (IST)
+        Incoming messages per minute · Last 60 minutes (IST)
         {!!total && <span className="sr-only">, {total} shown</span>}
       </figcaption>
       <div className="relative">

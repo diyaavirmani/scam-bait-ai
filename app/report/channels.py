@@ -35,10 +35,15 @@ async def _voice(store, cid: str, delivery: Counter) -> dict:
     rows = await store._all("SELECT type, data FROM events WHERE case_id=? "
                             "AND type IN ('call.status','persona.playback') ORDER BY id", (cid,))
     duration = None
+    voice = {}
     playback = {}
     for row in rows:
         data = json.loads(row["data"])
         if row["type"] == "call.status":
+            if data.get("voice_transport") in ("gather", "stream"):
+                voice["voice_transport"] = data["voice_transport"]
+                if data.get("practice") is True:
+                    voice["practice"] = True
             seconds = data.get("duration_seconds")
             if type(seconds) is int and seconds >= 0:
                 duration = seconds
@@ -49,7 +54,7 @@ async def _voice(store, cid: str, delivery: Counter) -> dict:
                 playback[seq] = state
     # Older cases have line-level outcomes only. "spoken" alone does not establish playback.
     counts = Counter(playback.values()) if playback else delivery
-    return {"duration_seconds": duration, "duration_source": "call.status" if duration is not None else None,
+    return {**voice, "duration_seconds": duration, "duration_source": "call.status" if duration is not None else None,
             "playback_source": "persona.playback" if playback else "messages.delivery",
             "played": counts["played"], "interrupted": counts["interrupted"], "cleared": counts["cleared"],
             "unknown": sum(counts.values()) - counts["played"] - counts["interrupted"] - counts["cleared"]}

@@ -154,9 +154,9 @@ const DELIVERY_LABELS: Record<string, string> = {
 export function deliveryNote(delivery?: string, channel?: string) {
   if (!delivery) return null;
   const failed = ['failed', 'undelivered', 'canceled'].includes(delivery);
-  const uncertain = ['unknown', 'spoken', 'interrupted'].includes(delivery);
+  const uncertain = ['unknown', 'spoken', 'interrupted'].includes(delivery) || (channel === 'call' && delivery === 'returned');
   let text = DELIVERY_LABELS[delivery] || 'Delivery unknown';
-  if (channel === 'call' && delivery === 'unknown') text = 'Playback unconfirmed';
+  if (channel === 'call' && (delivery === 'unknown' || delivery === 'returned')) text = 'Playback unconfirmed';
   if (channel === 'telegram' && delivery === 'accepted') text = 'Telegram accepted';
   if (channel === 'telegram' && delivery === 'sent') text = 'Sent to Telegram';
   return { text, tone: failed ? 'bg-red-50 text-red-700 border-red-200'
