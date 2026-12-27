@@ -62,7 +62,12 @@ async function main() {
         const dims = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
         assert.deepEqual(dims,[width,width],slug + ' at ' + width + ' ' + dims);
         if (slug === '/') {
-          assert.ok(await p.locator('.headline .cta').evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight));
+          const tryIt = p.locator('.site-head .cta');
+          assert.ok(await tryIt.evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight && e.offsetWidth > 0));
+          assert.equal(await tryIt.innerText(), 'Try it, try it out');
+          assert.equal(await tryIt.locator('svg').count(), 0);
+          assert.equal(await p.locator('.headline :is(a,button),.closing :is(a,button),.mobile-dial').count(), 0);
+          assert.equal(await p.locator('.call figcaption').getByText('ScamBait AI').count(), 0);
         }
         assert.equal(await p.locator('.brand svg,.brand img,.brand-mark,.headline .kicker').count(), 0);
         assert.equal(await p.getByText(/AI scam investigation/i).count(), 0);
@@ -86,7 +91,18 @@ async function main() {
     await p.goto(base);
     await p.setViewportSize({width:1280,height:720});
     await p.locator('.headline').waitFor();
-    assert.equal(await p.locator('.headline button:disabled').count(),3);
+    assert.equal(await p.locator('#channels .off').count(), 3);
+    assert.equal(await p.locator('#channels a').count(), 0);
+    const bar = p.locator('.call .audio path').nth(20);
+    await p.waitForFunction(() => document.querySelector('.call .audio path').getAnimations().length > 0);
+    const level = () => bar.evaluate(e => getComputedStyle(e).transform);
+    const initial = await level();
+    await p.waitForFunction(value => getComputedStyle(document.querySelectorAll('.call .audio path')[20]).transform !== value, initial);
+    await p.getByRole('button',{name:'Pause animation'}).click();
+    assert.equal(await bar.evaluate(e=>getComputedStyle(e).animationPlayState), 'paused');
+    await p.getByRole('button',{name:'Resume animation'}).click();
+    await p.locator('.site-head .cta').click();
+    await p.waitForFunction(() => Math.abs(document.querySelector('#channels').getBoundingClientRect().top) < 2);
     await p.locator('#channels').screenshot({path:out+'/channels.png'});
     assert.equal(await p.locator('summary').count(),12);
     await p.locator('summary').first().focus();
@@ -96,11 +112,12 @@ async function main() {
     metrics.faq_ms=await p.evaluate(async()=>{await new Promise(requestAnimationFrame); return performance.now()})-start;
     await p.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
+    assert.equal(await bar.evaluate(e=>e.getAnimations().length), 0);
+    assert.equal(await p.locator('.motion-toggle').isVisible(), false);
     await p.emulateMedia({reducedMotion:'no-preference'});
+    await p.locator('.call').scrollIntoViewIfNeeded();
     metrics.frames = await p.evaluate(async () => {
-      const el = document.querySelector('.headline .cta');
       const times = [];
-      el.style.backgroundColor = '#1e40af';
       for (let i=0;i<24;i++) times.push(await new Promise(resolve=>requestAnimationFrame(resolve)));
       return 23000/(times.at(-1)-times[0]);
     });
@@ -115,7 +132,7 @@ async function main() {
     });
     await p.goto(base);
     await p.locator('.headline').waitFor();
-    assert.deepEqual(await p.locator('.headline a').evaluateAll(els=>els.map(e=>e.href)),
+    assert.deepEqual(await p.locator('#channels a').evaluateAll(els=>els.map(e=>e.href)),
                      ['tel:+12025550101','sms:+12025550102','https://t.me/example_fixture_bot']);
     await p.getByText('Copy number').first().click();
     await p.getByText('Number copied').waitFor();
@@ -126,11 +143,9 @@ async function main() {
     await p.setViewportSize({width:375,height:667});
     await p.emulateMedia({reducedMotion:'reduce'});
     await p.evaluate(()=>scrollTo(0,0));
-    await p.locator('.mobile-dial').waitFor({state:'hidden'});
-    await p.locator('#process').evaluate(e=>e.scrollIntoView());
-    await p.locator('.mobile-dial').waitFor();
-    await p.locator('footer').evaluate(e=>e.scrollIntoView());
-    await p.locator('.mobile-dial').waitFor({state:'hidden'});
+    await p.locator('.site-head .cta').click();
+    await p.waitForFunction(() => location.hash === '#channels');
+    assert.equal(await p.locator('.mobile-dial').count(), 0);
     assert.deepEqual(errors,[]);
   } finally {
     await fs.writeFile(out+'/site.json', JSON.stringify(metrics,null,2));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowUpRight, Check, ChevronDown, AlertCircle, Copy, FileText, Globe2, Link2,
+  ArrowUpRight, Check, ChevronDown, Copy, FileText, Globe2, Link2,
   LockKeyhole, Menu, MessageSquareMore, Network, Phone, Scan, Send, Wallet, X,
 } from 'lucide-react';
 import { Brand } from './components/Brand';
@@ -11,7 +11,7 @@ const links = [['Contact', '/contact'], ['Privacy Policy', '/privacy'], ['Terms 
 const destinations = document.getElementById('root')!.dataset;
 const channels = {
   voice: { icon: Phone, label: 'Call the AI Agent', title: 'Voice call', scheme: 'tel:',
-    copy: 'Speak with the AI agent. On a computer, use a calling app or dial this number on your phone.' },
+    copy: 'Speak with the AI agent by phone. International calling rates may apply.' },
   sms: { icon: MessageSquareMore, label: 'SMS', title: 'SMS', scheme: 'sms:',
     copy: 'Open your messaging app and describe the request. Carrier charges and international limits may apply.' },
   telegram: { icon: Send, label: 'Telegram', title: 'Telegram', scheme: 'https://t.me/',
@@ -20,29 +20,9 @@ const channels = {
 type Channel = keyof typeof channels;
 const keys = Object.keys(channels) as Channel[];
 
-function ChannelLink({ type }: { type: Channel }) {
-  const { icon: Icon, scheme, label } = channels[type];
-  const destination = destinations[type];
-  const style = type === 'voice' ? 'cta' : 'outline-link';
-  const contents = <><Icon size={19} aria-hidden />{label}</>;
-  if (!destination) return <button type="button" disabled className={style} aria-label={label + ' unavailable'}>{contents}</button>;
-  return <a className={style} href={scheme + destination}>{contents}</a>;
-}
-
-function Actions() {
-  const missing = keys.filter(k => !destinations[k]);
-  return <>
-    <div className="actions">{keys.map(k => <ChannelLink type={k} key={k} />)}</div>
-    <small>International calling rates may apply. SMS charges may apply.</small>
-    {missing.length > 0 && <small className="unavailable"><AlertCircle size={16} aria-hidden />
-      {missing.length === 3 ? 'Calls and messages are currently unavailable.' :
-        'Currently unavailable · ' + missing.map(k => channels[k].title).join(', ')}</small>}
-  </>;
-}
-
 function ChannelDetails({ type }: { type: Channel }) {
   const [feedback, setFeedback] = useState('');
-  const { icon: Icon, title, copy } = channels[type];
+  const { icon: Icon, title, copy, scheme, label } = channels[type];
   const value = destinations[type];
   const phone = value?.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
   const formatted = phone ? '+1 (' + phone[1] + ') ' + phone[2] + '-' + phone[3] : value;
@@ -64,7 +44,7 @@ function ChannelDetails({ type }: { type: Channel }) {
         <button type="button" onClick={copyNumber}><Copy size={16} aria-hidden /> Copy number</button>
         <span role="status">{feedback}</span>
       </div>}
-      <ChannelLink type={type} />
+      <a className="outline-link" href={scheme + value}>{label}</a>
     </> : <strong className="off">Currently unavailable</strong>}
   </div>;
 }
@@ -83,7 +63,7 @@ function Header() {
     <a className="skip" href="#content">Skip to content</a>
     <div className="wrap"><Brand />
       <nav aria-label="Main">{items}</nav>
-      <ChannelLink type="voice" />
+      <a className="cta" href="/#channels">Try it, try it out</a>
       <button type="button" className="menu" aria-expanded={open} aria-controls="site-nav" aria-label="Navigation menu"
         onClick={() => { menu.current?.showModal(); setOpen(true); }}><Menu /></button>
     </div>
@@ -102,13 +82,19 @@ function Waves() {
 }
 
 function Example() {
+  const [paused, setPaused] = useState(false);
   return <figure className="call">
-    <figcaption><strong>ScamBait AI</strong><span className="example">Example call</span></figcaption>
-    <div className="audio">
+    <figcaption>
+      <span className="example">Example call</span>
+      <button type="button" className="motion-toggle" onClick={() => setPaused(!paused)}>
+        {paused ? 'Resume animation' : 'Pause animation'}
+      </button>
+    </figcaption>
+    <div className="audio" data-paused={paused}>
       <svg viewBox="0 0 388 66" aria-hidden>
         {Array.from({ length: 77 }, (_,i) => {
           const h = 2 + Math.abs(Math.sin(i * 8.2) * Math.cos(i * .117) * Math.sin(i * .043)) * 29;
-          return <path key={i} d={`M${i*5+4} ${33-h}v${h*2}`} />;
+          return <path key={i} style={{ animationDelay: `-${(i * 137) % 1200}ms` }} d={`M${i*5+4} ${33-h}v${h*2}`} />;
         })}
       </svg>
       <time dateTime="PT42S">00:42</time>
@@ -139,17 +125,6 @@ const faq = [
 ];
 
 function Home() {
-  const [sticky, setSticky] = useState(false);
-  useEffect(() => {
-    if (!destinations.voice) return;
-    const hero = document.querySelector('.headline .cta')!;
-    const end = document.querySelector('.closing')!;
-    const update = () => setSticky(hero.getBoundingClientRect().bottom < 0 && end.getBoundingClientRect().top > innerHeight);
-    const observer = new IntersectionObserver(update);
-    observer.observe(hero);
-    observer.observe(end);
-    return () => observer.disconnect();
-  }, []);
   return <>
     <div className="atmosphere">
       <Waves />
@@ -157,7 +132,6 @@ function Home() {
         <div className="headline">
           <h1>Think it’s a scam?<em>Talk to our AI.</em></h1>
           <p>Call or message ScamBait AI. Tell us what happened and get help spotting warning signs before you send money.</p>
-          <Actions />
         </div>
         <Example />
       </div>
@@ -201,9 +175,8 @@ function Home() {
     </section>
     <section className="closing tint"><div className="wrap">
       <h2>Unsure about a call or message?</h2>
-      <p>Talk to the AI agent before taking the next step.</p><Actions />
+      <p>Talk to the AI agent before taking the next step.</p>
     </div></section>
-    {sticky && <div className="mobile-dial"><ChannelLink type="voice" /></div>}
   </>;
 }
 
