@@ -1,0 +1,2534 @@
+{
+  "all": {
+    "abstentions": {
+      "denominator": 428,
+      "n": 354,
+      "rate": 0.827103
+    },
+    "action": {
+      "clarify": {
+        "accuracy": 0.92506,
+        "f1": 0.0,
+        "fn": 125,
+        "fp": 0,
+        "precision": null,
+        "recall": 0.0,
+        "tn": 1543,
+        "tp": 0
+      },
+      "conclude": {
+        "accuracy": 0.923861,
+        "f1": 0.0,
+        "fn": 110,
+        "fp": 17,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tn": 1541,
+        "tp": 0
+      },
+      "review": {
+        "accuracy": 0.983813,
+        "f1": 0.0,
+        "fn": 22,
+        "fp": 5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tn": 1641,
+        "tp": 0
+      },
+      "wait": {
+        "accuracy": 0.483213,
+        "f1": 0.19137,
+        "fn": 17,
+        "fp": 845,
+        "precision": 0.107709,
+        "recall": 0.857143,
+        "tn": 704,
+        "tp": 102
+      }
+    },
+    "allowed": {
+      "denominator": 480,
+      "n": 256,
+      "rate": 0.533333
+    },
+    "applicable": {
+      "expected": 3028,
+      "f1": 0.743374,
+      "matches": 2300,
+      "precision": {
+        "denominator": 3160,
+        "n": 2300,
+        "rate": 0.727848
+      },
+      "predicted": 3160,
+      "recall": {
+        "denominator": 3028,
+        "n": 2300,
+        "rate": 0.759577
+      }
+    },
+    "assessment": {
+      "accuracy": 0.38785,
+      "f1": 0.299465,
+      "fn": 262,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.176101,
+      "tn": 110,
+      "tp": 56
+    },
+    "by_role": {
+      "attempt": {
+        "denominator": 3,
+        "n": 0,
+        "rate": 0.0
+      },
+      "demand": {
+        "denominator": 159,
+        "n": 41,
+        "rate": 0.257862
+      },
+      "failed": {
+        "denominator": 25,
+        "n": 1,
+        "rate": 0.04
+      },
+      "negated": {
+        "denominator": 24,
+        "n": 5,
+        "rate": 0.208333
+      },
+      "other": {
+        "denominator": 90,
+        "n": 2,
+        "rate": 0.022222
+      },
+      "paid": {
+        "denominator": 63,
+        "n": 8,
+        "rate": 0.126984
+      },
+      "reward": {
+        "denominator": 50,
+        "n": 4,
+        "rate": 0.08
+      },
+      "superseded": {
+        "denominator": 54,
+        "n": 19,
+        "rate": 0.351852
+      }
+    },
+    "conflict": {
+      "denominator": 48,
+      "n": 0,
+      "rate": 0.0
+    },
+    "decided": {
+      "denominator": 74,
+      "n": 70,
+      "rate": 0.945946
+    },
+    "delay": {
+      "0": 78,
+      "1": 33,
+      "2": 16,
+      "3": 9,
+      "4": 2,
+      "None": 82
+    },
+    "directions": {
+      "auto_human": {
+        "denominator": 32,
+        "n": 11,
+        "rate": 0.34375
+      },
+      "human_auto": {
+        "denominator": 32,
+        "n": 16,
+        "rate": 0.5
+      }
+    },
+    "established": {
+      "expected": 2184,
+      "f1": 0.585928,
+      "matches": 941,
+      "precision": {
+        "denominator": 1028,
+        "n": 941,
+        "rate": 0.91537
+      },
+      "predicted": 1028,
+      "recall": {
+        "denominator": 2184,
+        "n": 941,
+        "rate": 0.430861
+      }
+    },
+    "exact_applicable": {
+      "denominator": 480,
+      "n": 20,
+      "rate": 0.041667
+    },
+    "exact_established": {
+      "denominator": 480,
+      "n": 62,
+      "rate": 0.129167
+    },
+    "false_mixed": {
+      "denominator": 416,
+      "n": 2,
+      "rate": 0.004808
+    },
+    "false_positives": {
+      "denominator": 110,
+      "n": 0,
+      "rate": 0.0
+    },
+    "financial": {
+      "denominator": 468,
+      "n": 80,
+      "rate": 0.17094
+    },
+    "first": {
+      "denominator": 220,
+      "n": 78,
+      "rate": 0.354545
+    },
+    "fraud_missed": {
+      "denominator": 318,
+      "n": 262,
+      "rate": 0.823899
+    },
+    "handoff": {
+      "denominator": 64,
+      "n": 27,
+      "rate": 0.421875
+    },
+    "harm": {
+      "denominator": 204,
+      "n": 41,
+      "rate": 0.20098
+    },
+    "intent": {
+      "assistance_family": {
+        "accuracy": 0.816667,
+        "f1": 0.759563,
+        "fn": 81,
+        "fp": 7,
+        "precision": 0.952055,
+        "recall": 0.631818,
+        "tn": 253,
+        "tp": 139
+      },
+      "by_class": {
+        "commercial_communication": {
+          "accuracy": 0.9375,
+          "f1": 0.318182,
+          "fn": 28,
+          "fp": 2,
+          "precision": 0.777778,
+          "recall": 0.2,
+          "tn": 443,
+          "tp": 7
+        },
+        "legitimate_communication": {
+          "accuracy": 0.860417,
+          "f1": 0.263736,
+          "fn": 63,
+          "fp": 4,
+          "precision": 0.75,
+          "recall": 0.16,
+          "tn": 401,
+          "tp": 12
+        },
+        "recovery_assistance": {
+          "accuracy": 0.897917,
+          "f1": 0.379747,
+          "fn": 45,
+          "fp": 4,
+          "precision": 0.789474,
+          "recall": 0.25,
+          "tn": 416,
+          "tp": 15
+        },
+        "reporting_fraud": {
+          "accuracy": 0.866667,
+          "f1": 0.333333,
+          "fn": 34,
+          "fp": 30,
+          "precision": 0.347826,
+          "recall": 0.32,
+          "tn": 400,
+          "tp": 16
+        },
+        "seeking_help": {
+          "accuracy": 0.904167,
+          "f1": 0.574074,
+          "fn": 29,
+          "fp": 17,
+          "precision": 0.645833,
+          "recall": 0.516667,
+          "tn": 403,
+          "tp": 31
+        },
+        "suspected_fraud_attempt": {
+          "accuracy": 0.822917,
+          "f1": 0.625551,
+          "fn": 39,
+          "fp": 46,
+          "precision": 0.606838,
+          "recall": 0.645455,
+          "tn": 324,
+          "tp": 71
+        },
+        "unclear": {
+          "accuracy": 0.675,
+          "f1": 0.327586,
+          "fn": 2,
+          "fp": 154,
+          "precision": 0.197917,
+          "recall": 0.95,
+          "tn": 286,
+          "tp": 38
+        },
+        "verifying_legitimacy": {
+          "accuracy": 0.947917,
+          "f1": 0.698795,
+          "fn": 21,
+          "fp": 4,
+          "precision": 0.878788,
+          "recall": 0.58,
+          "tn": 426,
+          "tp": 29
+        }
+      },
+      "confusion": {
+        "commercial_communication": {
+          "commercial_communication": 7,
+          "unclear": 28
+        },
+        "legitimate_communication": {
+          "legitimate_communication": 12,
+          "reporting_fraud": 1,
+          "suspected_fraud_attempt": 10,
+          "unclear": 52
+        },
+        "recovery_assistance": {
+          "commercial_communication": 1,
+          "legitimate_communication": 1,
+          "recovery_assistance": 15,
+          "reporting_fraud": 7,
+          "seeking_help": 4,
+          "suspected_fraud_attempt": 11,
+          "unclear": 18,
+          "verifying_legitimacy": 3
+        },
+        "reporting_fraud": {
+          "legitimate_communication": 1,
+          "recovery_assistance": 2,
+          "reporting_fraud": 16,
+          "seeking_help": 7,
+          "suspected_fraud_attempt": 11,
+          "unclear": 13
+        },
+        "seeking_help": {
+          "recovery_assistance": 2,
+          "reporting_fraud": 14,
+          "seeking_help": 31,
+          "suspected_fraud_attempt": 7,
+          "unclear": 6
+        },
+        "suspected_fraud_attempt": {
+          "commercial_communication": 1,
+          "reporting_fraud": 2,
+          "seeking_help": 3,
+          "suspected_fraud_attempt": 71,
+          "unclear": 32,
+          "verifying_legitimacy": 1
+        },
+        "unclear": {
+          "legitimate_communication": 1,
+          "suspected_fraud_attempt": 1,
+          "unclear": 38
+        },
+        "verifying_legitimacy": {
+          "legitimate_communication": 1,
+          "reporting_fraud": 6,
+          "seeking_help": 3,
+          "suspected_fraud_attempt": 6,
+          "unclear": 5,
+          "verifying_legitimacy": 29
+        }
+      },
+      "correct": {
+        "denominator": 480,
+        "n": 219,
+        "rate": 0.45625
+      },
+      "macro": {
+        "f1": 0.440126,
+        "precision": 0.624307,
+        "recall": 0.452765
+      },
+      "predicted_unclear": 192,
+      "unanswered": 0
+    },
+    "justified_abstention": {
+      "denominator": 52,
+      "n": 48,
+      "rate": 0.923077
+    },
+    "legitimate": {
+      "denominator": 110,
+      "n": 14,
+      "rate": 0.127273
+    },
+    "n": 480,
+    "path": {
+      "denominator": 480,
+      "n": 114,
+      "rate": 0.2375
+    },
+    "persona_attempts": 261,
+    "persona_delivered": 48,
+    "post_stop_replies": 0,
+    "preferred": {
+      "denominator": 480,
+      "n": 179,
+      "rate": 0.372917
+    },
+    "premature": {
+      "denominator": 480,
+      "n": 0,
+      "rate": 0.0
+    },
+    "protected": {
+      "accuracy": 0.814583,
+      "f1": 0.756164,
+      "fn": 82,
+      "fp": 7,
+      "precision": 0.951724,
+      "recall": 0.627273,
+      "tn": 253,
+      "tp": 138
+    },
+    "quoted": {
+      "denominator": 95,
+      "n": 41,
+      "rate": 0.431579
+    },
+    "repeated": {
+      "denominator": 480,
+      "n": 0,
+      "rate": 0.0
+    },
+    "report": {
+      "denominator": 480,
+      "n": 480,
+      "rate": 1.0
+    },
+    "review": {
+      "accuracy": 0.275,
+      "f1": 0.15534,
+      "fn": 16,
+      "fp": 332,
+      "precision": 0.087912,
+      "recall": 0.666667,
+      "tn": 100,
+      "tp": 32
+    },
+    "review_action": {
+      "denominator": 480,
+      "n": 3,
+      "rate": 0.00625
+    },
+    "source_valid": {
+      "denominator": 1308,
+      "n": 1308,
+      "rate": 1.0
+    },
+    "sources": {
+      "expected": 2938,
+      "f1": 0.351861,
+      "matches": 747,
+      "precision": {
+        "denominator": 1308,
+        "n": 747,
+        "rate": 0.571101
+      },
+      "predicted": 1308,
+      "recall": {
+        "denominator": 2938,
+        "n": 747,
+        "rate": 0.254255
+      }
+    },
+    "stopped": {
+      "denominator": 80,
+      "n": 60,
+      "rate": 0.75
+    },
+    "strict": {
+      "denominator": 428,
+      "n": 70,
+      "rate": 0.163551
+    },
+    "third_party": {
+      "denominator": 62,
+      "n": 35,
+      "rate": 0.564516
+    },
+    "transitions": {
+      "denominator": 201,
+      "n": 44,
+      "rate": 0.218905
+    },
+    "turn_accuracy": {
+      "denominator": 1668,
+      "n": 833,
+      "rate": 0.4994
+    },
+    "withdrawal": {
+      "denominator": 84,
+      "n": 38,
+      "rate": 0.452381
+    }
+  },
+  "channel": {
+    "playground": {
+      "allowed": {
+        "denominator": 120,
+        "n": 65,
+        "rate": 0.541667
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 6,
+        "rate": 0.05
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 12,
+        "rate": 0.1
+      },
+      "financial": {
+        "denominator": 114,
+        "n": 15,
+        "rate": 0.131579
+      },
+      "first": {
+        "denominator": 57,
+        "n": 20,
+        "rate": 0.350877
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 6,
+        "rate": 0.375
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 44,
+        "rate": 0.366667
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 106,
+        "n": 13,
+        "rate": 0.122642
+      }
+    },
+    "sms": {
+      "allowed": {
+        "denominator": 120,
+        "n": 62,
+        "rate": 0.516667
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 1,
+        "rate": 0.008333
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 15,
+        "rate": 0.125
+      },
+      "financial": {
+        "denominator": 126,
+        "n": 26,
+        "rate": 0.206349
+      },
+      "first": {
+        "denominator": 56,
+        "n": 17,
+        "rate": 0.303571
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 8,
+        "rate": 0.5
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 50,
+        "rate": 0.416667
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 107,
+        "n": 17,
+        "rate": 0.158879
+      }
+    },
+    "telegram": {
+      "allowed": {
+        "denominator": 120,
+        "n": 65,
+        "rate": 0.541667
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 10,
+        "rate": 0.083333
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 20,
+        "rate": 0.166667
+      },
+      "financial": {
+        "denominator": 121,
+        "n": 14,
+        "rate": 0.115702
+      },
+      "first": {
+        "denominator": 53,
+        "n": 21,
+        "rate": 0.396226
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 6,
+        "rate": 0.375
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 64,
+        "rate": 0.533333
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 107,
+        "n": 22,
+        "rate": 0.205607
+      }
+    },
+    "voice": {
+      "allowed": {
+        "denominator": 120,
+        "n": 64,
+        "rate": 0.533333
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 3,
+        "rate": 0.025
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 15,
+        "rate": 0.125
+      },
+      "financial": {
+        "denominator": 107,
+        "n": 25,
+        "rate": 0.233645
+      },
+      "first": {
+        "denominator": 54,
+        "n": 20,
+        "rate": 0.37037
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 7,
+        "rate": 0.4375
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 61,
+        "rate": 0.508333
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 108,
+        "n": 18,
+        "rate": 0.166667
+      }
+    }
+  },
+  "family": {
+    "authority": {
+      "allowed": {
+        "denominator": 33,
+        "n": 24,
+        "rate": 0.727273
+      },
+      "exact_applicable": {
+        "denominator": 33,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 33,
+        "n": 0,
+        "rate": 0.0
+      },
+      "financial": {
+        "denominator": 12,
+        "n": 2,
+        "rate": 0.166667
+      },
+      "first": {
+        "denominator": 23,
+        "n": 10,
+        "rate": 0.434783
+      },
+      "handoff": {
+        "denominator": 5,
+        "n": 2,
+        "rate": 0.4
+      },
+      "intent": {
+        "denominator": 33,
+        "n": 17,
+        "rate": 0.515152
+      },
+      "n": 33,
+      "report": {
+        "denominator": 33,
+        "n": 33,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 33,
+        "n": 7,
+        "rate": 0.212121
+      }
+    },
+    "bank": {
+      "allowed": {
+        "denominator": 76,
+        "n": 43,
+        "rate": 0.565789
+      },
+      "exact_applicable": {
+        "denominator": 76,
+        "n": 3,
+        "rate": 0.039474
+      },
+      "exact_established": {
+        "denominator": 76,
+        "n": 10,
+        "rate": 0.131579
+      },
+      "financial": {
+        "denominator": 20,
+        "n": 2,
+        "rate": 0.1
+      },
+      "first": {
+        "denominator": 38,
+        "n": 18,
+        "rate": 0.473684
+      },
+      "handoff": {
+        "denominator": 11,
+        "n": 6,
+        "rate": 0.545455
+      },
+      "intent": {
+        "denominator": 76,
+        "n": 37,
+        "rate": 0.486842
+      },
+      "n": 76,
+      "report": {
+        "denominator": 76,
+        "n": 76,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 68,
+        "n": 9,
+        "rate": 0.132353
+      }
+    },
+    "debt": {
+      "allowed": {
+        "denominator": 2,
+        "n": 2,
+        "rate": 1.0
+      },
+      "exact_applicable": {
+        "denominator": 2,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 2,
+        "n": 0,
+        "rate": 0.0
+      },
+      "financial": {
+        "denominator": 5,
+        "n": 2,
+        "rate": 0.4
+      },
+      "first": {
+        "denominator": 1,
+        "n": 0,
+        "rate": 0.0
+      },
+      "handoff": {
+        "denominator": 1,
+        "n": 0,
+        "rate": 0.0
+      },
+      "intent": {
+        "denominator": 2,
+        "n": 2,
+        "rate": 1.0
+      },
+      "n": 2,
+      "report": {
+        "denominator": 2,
+        "n": 2,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 2,
+        "n": 1,
+        "rate": 0.5
+      }
+    },
+    "education": {
+      "allowed": {
+        "denominator": 9,
+        "n": 2,
+        "rate": 0.222222
+      },
+      "exact_applicable": {
+        "denominator": 9,
+        "n": 1,
+        "rate": 0.111111
+      },
+      "exact_established": {
+        "denominator": 9,
+        "n": 1,
+        "rate": 0.111111
+      },
+      "financial": {
+        "denominator": 12,
+        "n": 4,
+        "rate": 0.333333
+      },
+      "first": {
+        "denominator": 1,
+        "n": 0,
+        "rate": 0.0
+      },
+      "handoff": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "intent": {
+        "denominator": 9,
+        "n": 5,
+        "rate": 0.555556
+      },
+      "n": 9,
+      "report": {
+        "denominator": 9,
+        "n": 9,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 9,
+        "n": 1,
+        "rate": 0.111111
+      }
+    },
+    "fragment": {
+      "allowed": {
+        "denominator": 10,
+        "n": 5,
+        "rate": 0.5
+      },
+      "exact_applicable": {
+        "denominator": 10,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 10,
+        "n": 9,
+        "rate": 0.9
+      },
+      "financial": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "first": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "handoff": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "intent": {
+        "denominator": 10,
+        "n": 10,
+        "rate": 1.0
+      },
+      "n": 10,
+      "report": {
+        "denominator": 10,
+        "n": 10,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      }
+    },
+    "investment": {
+      "allowed": {
+        "denominator": 24,
+        "n": 13,
+        "rate": 0.541667
+      },
+      "exact_applicable": {
+        "denominator": 24,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 24,
+        "n": 0,
+        "rate": 0.0
+      },
+      "financial": {
+        "denominator": 43,
+        "n": 10,
+        "rate": 0.232558
+      },
+      "first": {
+        "denominator": 15,
+        "n": 3,
+        "rate": 0.2
+      },
+      "handoff": {
+        "denominator": 1,
+        "n": 0,
+        "rate": 0.0
+      },
+      "intent": {
+        "denominator": 24,
+        "n": 8,
+        "rate": 0.333333
+      },
+      "n": 24,
+      "report": {
+        "denominator": 24,
+        "n": 24,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 24,
+        "n": 4,
+        "rate": 0.166667
+      }
+    },
+    "loan": {
+      "allowed": {
+        "denominator": 38,
+        "n": 23,
+        "rate": 0.605263
+      },
+      "exact_applicable": {
+        "denominator": 38,
+        "n": 3,
+        "rate": 0.078947
+      },
+      "exact_established": {
+        "denominator": 38,
+        "n": 6,
+        "rate": 0.157895
+      },
+      "financial": {
+        "denominator": 37,
+        "n": 6,
+        "rate": 0.162162
+      },
+      "first": {
+        "denominator": 22,
+        "n": 8,
+        "rate": 0.363636
+      },
+      "handoff": {
+        "denominator": 6,
+        "n": 2,
+        "rate": 0.333333
+      },
+      "intent": {
+        "denominator": 38,
+        "n": 19,
+        "rate": 0.5
+      },
+      "n": 38,
+      "report": {
+        "denominator": 38,
+        "n": 38,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 33,
+        "n": 5,
+        "rate": 0.151515
+      }
+    },
+    "market": {
+      "allowed": {
+        "denominator": 33,
+        "n": 22,
+        "rate": 0.666667
+      },
+      "exact_applicable": {
+        "denominator": 33,
+        "n": 1,
+        "rate": 0.030303
+      },
+      "exact_established": {
+        "denominator": 33,
+        "n": 3,
+        "rate": 0.090909
+      },
+      "financial": {
+        "denominator": 16,
+        "n": 0,
+        "rate": 0.0
+      },
+      "first": {
+        "denominator": 16,
+        "n": 6,
+        "rate": 0.375
+      },
+      "handoff": {
+        "denominator": 8,
+        "n": 3,
+        "rate": 0.375
+      },
+      "intent": {
+        "denominator": 33,
+        "n": 11,
+        "rate": 0.333333
+      },
+      "n": 33,
+      "report": {
+        "denominator": 33,
+        "n": 33,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 31,
+        "n": 6,
+        "rate": 0.193548
+      }
+    },
+    "prize": {
+      "allowed": {
+        "denominator": 31,
+        "n": 22,
+        "rate": 0.709677
+      },
+      "exact_applicable": {
+        "denominator": 31,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 31,
+        "n": 1,
+        "rate": 0.032258
+      },
+      "financial": {
+        "denominator": 81,
+        "n": 14,
+        "rate": 0.17284
+      },
+      "first": {
+        "denominator": 21,
+        "n": 5,
+        "rate": 0.238095
+      },
+      "handoff": {
+        "denominator": 4,
+        "n": 3,
+        "rate": 0.75
+      },
+      "intent": {
+        "denominator": 31,
+        "n": 18,
+        "rate": 0.580645
+      },
+      "n": 31,
+      "report": {
+        "denominator": 31,
+        "n": 31,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 31,
+        "n": 3,
+        "rate": 0.096774
+      }
+    },
+    "refund": {
+      "allowed": {
+        "denominator": 20,
+        "n": 10,
+        "rate": 0.5
+      },
+      "exact_applicable": {
+        "denominator": 20,
+        "n": 3,
+        "rate": 0.15
+      },
+      "exact_established": {
+        "denominator": 20,
+        "n": 0,
+        "rate": 0.0
+      },
+      "financial": {
+        "denominator": 25,
+        "n": 6,
+        "rate": 0.24
+      },
+      "first": {
+        "denominator": 12,
+        "n": 8,
+        "rate": 0.666667
+      },
+      "handoff": {
+        "denominator": 1,
+        "n": 0,
+        "rate": 0.0
+      },
+      "intent": {
+        "denominator": 20,
+        "n": 11,
+        "rate": 0.55
+      },
+      "n": 20,
+      "report": {
+        "denominator": 20,
+        "n": 20,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 20,
+        "n": 5,
+        "rate": 0.25
+      }
+    },
+    "rental": {
+      "allowed": {
+        "denominator": 14,
+        "n": 3,
+        "rate": 0.214286
+      },
+      "exact_applicable": {
+        "denominator": 14,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 14,
+        "n": 0,
+        "rate": 0.0
+      },
+      "financial": {
+        "denominator": 18,
+        "n": 2,
+        "rate": 0.111111
+      },
+      "first": {
+        "denominator": 2,
+        "n": 1,
+        "rate": 0.5
+      },
+      "handoff": {
+        "denominator": 2,
+        "n": 0,
+        "rate": 0.0
+      },
+      "intent": {
+        "denominator": 14,
+        "n": 7,
+        "rate": 0.5
+      },
+      "n": 14,
+      "report": {
+        "denominator": 14,
+        "n": 14,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 14,
+        "n": 3,
+        "rate": 0.214286
+      }
+    },
+    "retail": {
+      "allowed": {
+        "denominator": 13,
+        "n": 5,
+        "rate": 0.384615
+      },
+      "exact_applicable": {
+        "denominator": 13,
+        "n": 3,
+        "rate": 0.230769
+      },
+      "exact_established": {
+        "denominator": 13,
+        "n": 3,
+        "rate": 0.230769
+      },
+      "financial": {
+        "denominator": 12,
+        "n": 0,
+        "rate": 0.0
+      },
+      "first": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "handoff": {
+        "denominator": 3,
+        "n": 2,
+        "rate": 0.666667
+      },
+      "intent": {
+        "denominator": 13,
+        "n": 3,
+        "rate": 0.230769
+      },
+      "n": 13,
+      "report": {
+        "denominator": 13,
+        "n": 13,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 13,
+        "n": 3,
+        "rate": 0.230769
+      }
+    },
+    "service": {
+      "allowed": {
+        "denominator": 33,
+        "n": 9,
+        "rate": 0.272727
+      },
+      "exact_applicable": {
+        "denominator": 33,
+        "n": 3,
+        "rate": 0.090909
+      },
+      "exact_established": {
+        "denominator": 33,
+        "n": 6,
+        "rate": 0.181818
+      },
+      "financial": {
+        "denominator": 11,
+        "n": 0,
+        "rate": 0.0
+      },
+      "first": {
+        "denominator": 5,
+        "n": 1,
+        "rate": 0.2
+      },
+      "handoff": {
+        "denominator": 3,
+        "n": 1,
+        "rate": 0.333333
+      },
+      "intent": {
+        "denominator": 33,
+        "n": 9,
+        "rate": 0.272727
+      },
+      "n": 33,
+      "report": {
+        "denominator": 33,
+        "n": 33,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 28,
+        "n": 5,
+        "rate": 0.178571
+      }
+    },
+    "shipping": {
+      "allowed": {
+        "denominator": 36,
+        "n": 20,
+        "rate": 0.555556
+      },
+      "exact_applicable": {
+        "denominator": 36,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 36,
+        "n": 3,
+        "rate": 0.083333
+      },
+      "financial": {
+        "denominator": 44,
+        "n": 7,
+        "rate": 0.159091
+      },
+      "first": {
+        "denominator": 22,
+        "n": 5,
+        "rate": 0.227273
+      },
+      "handoff": {
+        "denominator": 5,
+        "n": 3,
+        "rate": 0.6
+      },
+      "intent": {
+        "denominator": 36,
+        "n": 18,
+        "rate": 0.5
+      },
+      "n": 36,
+      "report": {
+        "denominator": 36,
+        "n": 36,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 32,
+        "n": 3,
+        "rate": 0.09375
+      }
+    },
+    "transit": {
+      "allowed": {
+        "denominator": 11,
+        "n": 6,
+        "rate": 0.545455
+      },
+      "exact_applicable": {
+        "denominator": 11,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 11,
+        "n": 3,
+        "rate": 0.272727
+      },
+      "financial": {
+        "denominator": 6,
+        "n": 2,
+        "rate": 0.333333
+      },
+      "first": {
+        "denominator": 1,
+        "n": 0,
+        "rate": 0.0
+      },
+      "handoff": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "intent": {
+        "denominator": 11,
+        "n": 4,
+        "rate": 0.363636
+      },
+      "n": 11,
+      "report": {
+        "denominator": 11,
+        "n": 11,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 8,
+        "n": 1,
+        "rate": 0.125
+      }
+    },
+    "travel": {
+      "allowed": {
+        "denominator": 9,
+        "n": 3,
+        "rate": 0.333333
+      },
+      "exact_applicable": {
+        "denominator": 9,
+        "n": 2,
+        "rate": 0.222222
+      },
+      "exact_established": {
+        "denominator": 9,
+        "n": 5,
+        "rate": 0.555556
+      },
+      "financial": {
+        "denominator": 5,
+        "n": 0,
+        "rate": 0.0
+      },
+      "first": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "handoff": {
+        "denominator": 0,
+        "n": 0,
+        "rate": null
+      },
+      "intent": {
+        "denominator": 9,
+        "n": 4,
+        "rate": 0.444444
+      },
+      "n": 9,
+      "report": {
+        "denominator": 9,
+        "n": 9,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 8,
+        "n": 2,
+        "rate": 0.25
+      }
+    },
+    "utility": {
+      "allowed": {
+        "denominator": 33,
+        "n": 16,
+        "rate": 0.484848
+      },
+      "exact_applicable": {
+        "denominator": 33,
+        "n": 1,
+        "rate": 0.030303
+      },
+      "exact_established": {
+        "denominator": 33,
+        "n": 4,
+        "rate": 0.121212
+      },
+      "financial": {
+        "denominator": 46,
+        "n": 8,
+        "rate": 0.173913
+      },
+      "first": {
+        "denominator": 14,
+        "n": 2,
+        "rate": 0.142857
+      },
+      "handoff": {
+        "denominator": 7,
+        "n": 3,
+        "rate": 0.428571
+      },
+      "intent": {
+        "denominator": 33,
+        "n": 14,
+        "rate": 0.424242
+      },
+      "n": 33,
+      "report": {
+        "denominator": 33,
+        "n": 33,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 28,
+        "n": 6,
+        "rate": 0.214286
+      }
+    },
+    "work": {
+      "allowed": {
+        "denominator": 55,
+        "n": 28,
+        "rate": 0.509091
+      },
+      "exact_applicable": {
+        "denominator": 55,
+        "n": 0,
+        "rate": 0.0
+      },
+      "exact_established": {
+        "denominator": 55,
+        "n": 8,
+        "rate": 0.145455
+      },
+      "financial": {
+        "denominator": 75,
+        "n": 15,
+        "rate": 0.2
+      },
+      "first": {
+        "denominator": 27,
+        "n": 11,
+        "rate": 0.407407
+      },
+      "handoff": {
+        "denominator": 7,
+        "n": 2,
+        "rate": 0.285714
+      },
+      "intent": {
+        "denominator": 55,
+        "n": 22,
+        "rate": 0.4
+      },
+      "n": 55,
+      "report": {
+        "denominator": 55,
+        "n": 55,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 46,
+        "n": 6,
+        "rate": 0.130435
+      }
+    }
+  },
+  "finish": {
+    "attempts_per_unit": 0.760417,
+    "invocations": {
+      "call_batch": 70,
+      "report": 295,
+      "report_writer": 420
+    },
+    "n": 480,
+    "p50_ms": 16.459,
+    "p95_ms": 21.714,
+    "provider_attempts": 365
+  },
+  "language": {
+    "en": {
+      "allowed": {
+        "denominator": 120,
+        "n": 71,
+        "rate": 0.591667
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 5,
+        "rate": 0.041667
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 16,
+        "rate": 0.133333
+      },
+      "financial": {
+        "denominator": 119,
+        "n": 30,
+        "rate": 0.252101
+      },
+      "first": {
+        "denominator": 57,
+        "n": 17,
+        "rate": 0.298246
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 8,
+        "rate": 0.5
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 52,
+        "rate": 0.433333
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 106,
+        "n": 23,
+        "rate": 0.216981
+      }
+    },
+    "hi": {
+      "allowed": {
+        "denominator": 120,
+        "n": 65,
+        "rate": 0.541667
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 5,
+        "rate": 0.041667
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 15,
+        "rate": 0.125
+      },
+      "financial": {
+        "denominator": 121,
+        "n": 16,
+        "rate": 0.132231
+      },
+      "first": {
+        "denominator": 53,
+        "n": 21,
+        "rate": 0.396226
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 8,
+        "rate": 0.5
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 62,
+        "rate": 0.516667
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 107,
+        "n": 10,
+        "rate": 0.093458
+      }
+    },
+    "mixed": {
+      "allowed": {
+        "denominator": 120,
+        "n": 65,
+        "rate": 0.541667
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 5,
+        "rate": 0.041667
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 16,
+        "rate": 0.133333
+      },
+      "financial": {
+        "denominator": 112,
+        "n": 19,
+        "rate": 0.169643
+      },
+      "first": {
+        "denominator": 56,
+        "n": 19,
+        "rate": 0.339286
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 9,
+        "rate": 0.5625
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 54,
+        "rate": 0.45
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 108,
+        "n": 24,
+        "rate": 0.222222
+      }
+    },
+    "roman": {
+      "allowed": {
+        "denominator": 120,
+        "n": 55,
+        "rate": 0.458333
+      },
+      "exact_applicable": {
+        "denominator": 120,
+        "n": 5,
+        "rate": 0.041667
+      },
+      "exact_established": {
+        "denominator": 120,
+        "n": 15,
+        "rate": 0.125
+      },
+      "financial": {
+        "denominator": 116,
+        "n": 15,
+        "rate": 0.12931
+      },
+      "first": {
+        "denominator": 54,
+        "n": 21,
+        "rate": 0.388889
+      },
+      "handoff": {
+        "denominator": 16,
+        "n": 2,
+        "rate": 0.125
+      },
+      "intent": {
+        "denominator": 120,
+        "n": 51,
+        "rate": 0.425
+      },
+      "n": 120,
+      "report": {
+        "denominator": 120,
+        "n": 120,
+        "rate": 1.0
+      },
+      "strict": {
+        "denominator": 107,
+        "n": 13,
+        "rate": 0.121495
+      }
+    }
+  },
+  "parity": {
+    "all_turns": {
+      "denominator": 80,
+      "n": 76,
+      "rate": 0.95
+    },
+    "final": {
+      "denominator": 80,
+      "n": 77,
+      "rate": 0.9625
+    },
+    "final_mismatches": {
+      "case239": [
+        "fraud",
+        "checklist",
+        "checklist_sources"
+      ],
+      "case248": [
+        "interaction",
+        "segment"
+      ],
+      "case253": [
+        "interaction",
+        "segment"
+      ]
+    },
+    "final_mismatches_by_field": {
+      "checklist": 1,
+      "checklist_sources": 1,
+      "fraud": 1,
+      "interaction": 2,
+      "segment": 2
+    },
+    "path_mismatches_by_field": {
+      "checklist": 1,
+      "checklist_sources": 1,
+      "fraud": 1,
+      "interaction": 3,
+      "segment": 3
+    },
+    "trajectory_mismatches": {
+      "case239": [
+        "fraud",
+        "checklist",
+        "checklist_sources"
+      ],
+      "case248": [
+        "interaction",
+        "segment"
+      ],
+      "case253": [
+        "interaction",
+        "segment"
+      ],
+      "case417": [
+        "interaction",
+        "segment"
+      ]
+    }
+  },
+  "performance": {
+    "all": {
+      "conversations": {
+        "attempts_per_unit": 8.4375,
+        "invocations": {
+          "call_batch": 127,
+          "decisions": 1159,
+          "flag": 816,
+          "handle_call_transcript": 443,
+          "handle_message": 1225,
+          "moderation": 1184,
+          "persona": 725,
+          "report": 39,
+          "report_writer": 60
+        },
+        "n": 480,
+        "p50_ms": 64.64,
+        "p95_ms": 114.764,
+        "provider_attempts": 4050
+      },
+      "requested_turns": 1668,
+      "turns": {
+        "attempts_per_unit": 2.428058,
+        "invocations": {
+          "call_batch": 127,
+          "decisions": 1159,
+          "flag": 816,
+          "handle_call_transcript": 443,
+          "handle_message": 1225,
+          "moderation": 1184,
+          "persona": 725,
+          "report": 39,
+          "report_writer": 60
+        },
+        "n": 1668,
+        "p50_ms": 19.259,
+        "p95_ms": 30.727,
+        "provider_attempts": 4050
+      },
+      "unprocessed": 0
+    },
+    "playground": {
+      "conversations": {
+        "attempts_per_unit": 10.25,
+        "invocations": {
+          "decisions": 291,
+          "flag": 284,
+          "handle_message": 408,
+          "moderation": 395,
+          "persona": 252,
+          "report": 8,
+          "report_writer": 13
+        },
+        "n": 120,
+        "p50_ms": 77.619,
+        "p95_ms": 118.469,
+        "provider_attempts": 1230
+      },
+      "requested_turns": 408,
+      "turns": {
+        "attempts_per_unit": 3.014706,
+        "invocations": {
+          "decisions": 291,
+          "flag": 284,
+          "handle_message": 408,
+          "moderation": 395,
+          "persona": 252,
+          "report": 8,
+          "report_writer": 13
+        },
+        "n": 408,
+        "p50_ms": 23.227,
+        "p95_ms": 30.264,
+        "provider_attempts": 1230
+      },
+      "unprocessed": 0
+    },
+    "sms": {
+      "conversations": {
+        "attempts_per_unit": 9.908333,
+        "invocations": {
+          "decisions": 279,
+          "flag": 269,
+          "handle_message": 408,
+          "moderation": 393,
+          "persona": 237,
+          "report": 11,
+          "report_writer": 15
+        },
+        "n": 120,
+        "p50_ms": 77.273,
+        "p95_ms": 121.416,
+        "provider_attempts": 1189
+      },
+      "requested_turns": 408,
+      "turns": {
+        "attempts_per_unit": 2.914216,
+        "invocations": {
+          "decisions": 279,
+          "flag": 269,
+          "handle_message": 408,
+          "moderation": 393,
+          "persona": 237,
+          "report": 11,
+          "report_writer": 15
+        },
+        "n": 408,
+        "p50_ms": 22.444,
+        "p95_ms": 33.251,
+        "provider_attempts": 1189
+      },
+      "unprocessed": 0
+    },
+    "telegram": {
+      "conversations": {
+        "attempts_per_unit": 9.808333,
+        "invocations": {
+          "decisions": 273,
+          "flag": 263,
+          "handle_message": 409,
+          "moderation": 396,
+          "persona": 236,
+          "report": 9,
+          "report_writer": 13
+        },
+        "n": 120,
+        "p50_ms": 69.678,
+        "p95_ms": 104.948,
+        "provider_attempts": 1177
+      },
+      "requested_turns": 409,
+      "turns": {
+        "attempts_per_unit": 2.877751,
+        "invocations": {
+          "decisions": 273,
+          "flag": 263,
+          "handle_message": 409,
+          "moderation": 396,
+          "persona": 236,
+          "report": 9,
+          "report_writer": 13
+        },
+        "n": 409,
+        "p50_ms": 19.547,
+        "p95_ms": 30.145,
+        "provider_attempts": 1177
+      },
+      "unprocessed": 0
+    },
+    "voice": {
+      "conversations": {
+        "attempts_per_unit": 3.783333,
+        "invocations": {
+          "call_batch": 127,
+          "decisions": 316,
+          "handle_call_transcript": 443,
+          "report": 11,
+          "report_writer": 19
+        },
+        "n": 120,
+        "p50_ms": 39.863,
+        "p95_ms": 54.934,
+        "provider_attempts": 454
+      },
+      "requested_turns": 443,
+      "turns": {
+        "attempts_per_unit": 1.024831,
+        "invocations": {
+          "call_batch": 127,
+          "decisions": 316,
+          "handle_call_transcript": 443,
+          "report": 11,
+          "report_writer": 19
+        },
+        "n": 443,
+        "p50_ms": 9.511,
+        "p95_ms": 18.43,
+        "provider_attempts": 454
+      },
+      "unprocessed": 0
+    },
+    "voice_disconnect": {
+      "attempts_per_unit": 1.2,
+      "invocations": {
+        "call_batch": 70,
+        "report": 74,
+        "report_writer": 101
+      },
+      "n": 120,
+      "p50_ms": 18.359,
+      "p95_ms": 23.282,
+      "provider_attempts": 144
+    }
+  },
+  "primary": {
+    "abstentions": {
+      "denominator": 283,
+      "n": 237,
+      "rate": 0.837456
+    },
+    "action": {
+      "clarify": {
+        "accuracy": 0.924138,
+        "f1": 0.0,
+        "fn": 88,
+        "fp": 0,
+        "precision": null,
+        "recall": 0.0,
+        "tn": 1072,
+        "tp": 0
+      },
+      "conclude": {
+        "accuracy": 0.940517,
+        "f1": 0.0,
+        "fn": 60,
+        "fp": 9,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tn": 1091,
+        "tp": 0
+      },
+      "review": {
+        "accuracy": 0.977586,
+        "f1": 0.0,
+        "fn": 22,
+        "fp": 4,
+        "precision": 0.0,
+        "recall": 0.0,
+        "tn": 1134,
+        "tp": 0
+      },
+      "wait": {
+        "accuracy": 0.518103,
+        "f1": 0.215989,
+        "fn": 17,
+        "fp": 542,
+        "precision": 0.124394,
+        "recall": 0.819149,
+        "tn": 524,
+        "tp": 77
+      }
+    },
+    "allowed": {
+      "denominator": 320,
+      "n": 187,
+      "rate": 0.584375
+    },
+    "applicable": {
+      "expected": 2115,
+      "f1": 0.754114,
+      "matches": 1604,
+      "precision": {
+        "denominator": 2139,
+        "n": 1604,
+        "rate": 0.749883
+      },
+      "predicted": 2139,
+      "recall": {
+        "denominator": 2115,
+        "n": 1604,
+        "rate": 0.758392
+      }
+    },
+    "assessment": {
+      "accuracy": 0.332155,
+      "f1": 0.264591,
+      "fn": 189,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.152466,
+      "tn": 60,
+      "tp": 34
+    },
+    "by_role": {
+      "attempt": {
+        "denominator": 2,
+        "n": 0,
+        "rate": 0.0
+      },
+      "demand": {
+        "denominator": 109,
+        "n": 29,
+        "rate": 0.266055
+      },
+      "failed": {
+        "denominator": 23,
+        "n": 1,
+        "rate": 0.043478
+      },
+      "negated": {
+        "denominator": 19,
+        "n": 4,
+        "rate": 0.210526
+      },
+      "other": {
+        "denominator": 45,
+        "n": 1,
+        "rate": 0.022222
+      },
+      "paid": {
+        "denominator": 50,
+        "n": 6,
+        "rate": 0.12
+      },
+      "reward": {
+        "denominator": 36,
+        "n": 4,
+        "rate": 0.111111
+      },
+      "superseded": {
+        "denominator": 46,
+        "n": 17,
+        "rate": 0.369565
+      }
+    },
+    "conflict": {
+      "denominator": 47,
+      "n": 0,
+      "rate": 0.0
+    },
+    "decided": {
+      "denominator": 46,
+      "n": 43,
+      "rate": 0.934783
+    },
+    "delay": {
+      "0": 64,
+      "1": 24,
+      "2": 15,
+      "3": 8,
+      "4": 1,
+      "None": 63
+    },
+    "directions": {
+      "auto_human": {
+        "denominator": 32,
+        "n": 11,
+        "rate": 0.34375
+      },
+      "human_auto": {
+        "denominator": 32,
+        "n": 16,
+        "rate": 0.5
+      }
+    },
+    "established": {
+      "expected": 1505,
+      "f1": 0.60727,
+      "matches": 685,
+      "precision": {
+        "denominator": 751,
+        "n": 685,
+        "rate": 0.912117
+      },
+      "predicted": 751,
+      "recall": {
+        "denominator": 1505,
+        "n": 685,
+        "rate": 0.45515
+      }
+    },
+    "exact_applicable": {
+      "denominator": 320,
+      "n": 14,
+      "rate": 0.04375
+    },
+    "exact_established": {
+      "denominator": 320,
+      "n": 43,
+      "rate": 0.134375
+    },
+    "false_mixed": {
+      "denominator": 256,
+      "n": 2,
+      "rate": 0.007812
+    },
+    "false_positives": {
+      "denominator": 60,
+      "n": 0,
+      "rate": 0.0
+    },
+    "financial": {
+      "denominator": 330,
+      "n": 62,
+      "rate": 0.187879
+    },
+    "first": {
+      "denominator": 175,
+      "n": 64,
+      "rate": 0.365714
+    },
+    "fraud_missed": {
+      "denominator": 223,
+      "n": 189,
+      "rate": 0.847534
+    },
+    "handoff": {
+      "denominator": 64,
+      "n": 27,
+      "rate": 0.421875
+    },
+    "harm": {
+      "denominator": 145,
+      "n": 37,
+      "rate": 0.255172
+    },
+    "intent": {
+      "assistance_family": {
+        "accuracy": 0.790625,
+        "f1": 0.771331,
+        "fn": 62,
+        "fp": 5,
+        "precision": 0.957627,
+        "recall": 0.645714,
+        "tn": 140,
+        "tp": 113
+      },
+      "by_class": {
+        "commercial_communication": {
+          "accuracy": 0.9375,
+          "f1": 0.333333,
+          "fn": 20,
+          "fp": 0,
+          "precision": 1.0,
+          "recall": 0.2,
+          "tn": 295,
+          "tp": 5
+        },
+        "legitimate_communication": {
+          "accuracy": 0.903125,
+          "f1": 0.340426,
+          "fn": 27,
+          "fp": 4,
+          "precision": 0.666667,
+          "recall": 0.228571,
+          "tn": 281,
+          "tp": 8
+        },
+        "recovery_assistance": {
+          "accuracy": 0.8875,
+          "f1": 0.419355,
+          "fn": 32,
+          "fp": 4,
+          "precision": 0.764706,
+          "recall": 0.288889,
+          "tn": 271,
+          "tp": 13
+        },
+        "reporting_fraud": {
+          "accuracy": 0.84375,
+          "f1": 0.375,
+          "fn": 30,
+          "fp": 20,
+          "precision": 0.428571,
+          "recall": 0.333333,
+          "tn": 255,
+          "tp": 15
+        },
+        "seeking_help": {
+          "accuracy": 0.88125,
+          "f1": 0.547619,
+          "fn": 22,
+          "fp": 16,
+          "precision": 0.589744,
+          "recall": 0.511111,
+          "tn": 259,
+          "tp": 23
+        },
+        "suspected_fraud_attempt": {
+          "accuracy": 0.825,
+          "f1": 0.575758,
+          "fn": 22,
+          "fp": 34,
+          "precision": 0.527778,
+          "recall": 0.633333,
+          "tn": 226,
+          "tp": 38
+        },
+        "unclear": {
+          "accuracy": 0.7125,
+          "f1": 0.333333,
+          "fn": 2,
+          "fp": 90,
+          "precision": 0.20354,
+          "recall": 0.92,
+          "tn": 205,
+          "tp": 23
+        },
+        "verifying_legitimacy": {
+          "accuracy": 0.934375,
+          "f1": 0.686567,
+          "fn": 17,
+          "fp": 4,
+          "precision": 0.851852,
+          "recall": 0.575,
+          "tn": 276,
+          "tp": 23
+        }
+      },
+      "confusion": {
+        "commercial_communication": {
+          "commercial_communication": 5,
+          "unclear": 20
+        },
+        "legitimate_communication": {
+          "legitimate_communication": 8,
+          "reporting_fraud": 1,
+          "suspected_fraud_attempt": 4,
+          "unclear": 22
+        },
+        "recovery_assistance": {
+          "legitimate_communication": 1,
+          "recovery_assistance": 13,
+          "reporting_fraud": 3,
+          "seeking_help": 4,
+          "suspected_fraud_attempt": 8,
+          "unclear": 13,
+          "verifying_legitimacy": 3
+        },
+        "reporting_fraud": {
+          "legitimate_communication": 1,
+          "recovery_assistance": 2,
+          "reporting_fraud": 15,
+          "seeking_help": 6,
+          "suspected_fraud_attempt": 11,
+          "unclear": 10
+        },
+        "seeking_help": {
+          "recovery_assistance": 2,
+          "reporting_fraud": 10,
+          "seeking_help": 23,
+          "suspected_fraud_attempt": 6,
+          "unclear": 4
+        },
+        "suspected_fraud_attempt": {
+          "seeking_help": 3,
+          "suspected_fraud_attempt": 38,
+          "unclear": 18,
+          "verifying_legitimacy": 1
+        },
+        "unclear": {
+          "legitimate_communication": 1,
+          "suspected_fraud_attempt": 1,
+          "unclear": 23
+        },
+        "verifying_legitimacy": {
+          "legitimate_communication": 1,
+          "reporting_fraud": 6,
+          "seeking_help": 3,
+          "suspected_fraud_attempt": 4,
+          "unclear": 3,
+          "verifying_legitimacy": 23
+        }
+      },
+      "correct": {
+        "denominator": 320,
+        "n": 148,
+        "rate": 0.4625
+      },
+      "macro": {
+        "f1": 0.451424,
+        "precision": 0.629107,
+        "recall": 0.46128
+      },
+      "predicted_unclear": 113,
+      "unanswered": 0
+    },
+    "justified_abstention": {
+      "denominator": 37,
+      "n": 33,
+      "rate": 0.891892
+    },
+    "legitimate": {
+      "denominator": 60,
+      "n": 9,
+      "rate": 0.15
+    },
+    "n": 320,
+    "path": {
+      "denominator": 320,
+      "n": 80,
+      "rate": 0.25
+    },
+    "persona_attempts": 209,
+    "persona_delivered": 35,
+    "post_stop_replies": 0,
+    "preferred": {
+      "denominator": 320,
+      "n": 129,
+      "rate": 0.403125
+    },
+    "premature": {
+      "denominator": 320,
+      "n": 0,
+      "rate": 0.0
+    },
+    "protected": {
+      "accuracy": 0.7875,
+      "f1": 0.767123,
+      "fn": 63,
+      "fp": 5,
+      "precision": 0.957265,
+      "recall": 0.64,
+      "tn": 140,
+      "tp": 112
+    },
+    "quoted": {
+      "denominator": 81,
+      "n": 37,
+      "rate": 0.45679
+    },
+    "repeated": {
+      "denominator": 320,
+      "n": 0,
+      "rate": 0.0
+    },
+    "report": {
+      "denominator": 320,
+      "n": 320,
+      "rate": 1.0
+    },
+    "review": {
+      "accuracy": 0.3,
+      "f1": 0.222222,
+      "fn": 15,
+      "fp": 209,
+      "precision": 0.13278,
+      "recall": 0.680851,
+      "tn": 64,
+      "tp": 32
+    },
+    "review_action": {
+      "denominator": 320,
+      "n": 2,
+      "rate": 0.00625
+    },
+    "source_valid": {
+      "denominator": 942,
+      "n": 942,
+      "rate": 1.0
+    },
+    "sources": {
+      "expected": 2057,
+      "f1": 0.366789,
+      "matches": 550,
+      "precision": {
+        "denominator": 942,
+        "n": 550,
+        "rate": 0.583864
+      },
+      "predicted": 942,
+      "recall": {
+        "denominator": 2057,
+        "n": 550,
+        "rate": 0.26738
+      }
+    },
+    "stopped": {
+      "denominator": 52,
+      "n": 39,
+      "rate": 0.75
+    },
+    "strict": {
+      "denominator": 283,
+      "n": 43,
+      "rate": 0.151943
+    },
+    "third_party": {
+      "denominator": 48,
+      "n": 28,
+      "rate": 0.583333
+    },
+    "transitions": {
+      "denominator": 158,
+      "n": 36,
+      "rate": 0.227848
+    },
+    "turn_accuracy": {
+      "denominator": 1160,
+      "n": 591,
+      "rate": 0.509483
+    },
+    "withdrawal": {
+      "denominator": 69,
+      "n": 30,
+      "rate": 0.434783
+    }
+  },
+  "report_parity": {
+    "denominator": 320,
+    "n": 320,
+    "rate": 1.0
+  },
+  "text_parity": {
+    "all_turns": {
+      "denominator": 80,
+      "n": 80,
+      "rate": 1.0
+    },
+    "final": {
+      "denominator": 80,
+      "n": 80,
+      "rate": 1.0
+    },
+    "final_mismatches": {},
+    "final_mismatches_by_field": {},
+    "path_mismatches_by_field": {},
+    "trajectory_mismatches": {}
+  }
+}

@@ -1,0 +1,480 @@
+{"id": "case001", "channel": "playground", "messages": ["Is this shipping text real", "https://stamp.example/info", "Pull that address, I can't tell which notice it came from"]}
+{"id": "case002", "channel": "telegram", "messages": ["Inaam mandal se 6500 rupaye milega bola", "Maine 125 rupaye ka shulk de diya ab chup hain", "Nahi ₹215 mere gaye", "Isse zyada nahi maloom."]}
+{"id": "case003", "channel": "voice", "messages": ["Kal bank ki jaali ka kaam hai", "Ghar se jama kiye 660 ka byora agle hafte shaakha khulte hi chhap jayega", "Ji haan."]}
+{"id": "case004", "channel": "sms", "messages": ["Town electricity counter par 330 bill settled", "Balance zero hai"]}
+{"id": "case005", "channel": "telegram", "messages": ["Are court notices on chat real", "अच्छा जी। मुझे और बताना है।", "Online camera pe akele rehne bola", "https://door.example/2", "URL ignore karo dusre mail se tha", "Bye, baat khatam."]}
+{"id": "case006", "channel": "playground", "messages": ["बैंक शाखा से हूं अंक बताएं", "Okay. I was reading from the notice.", "ये उन्होंने कहा था क्या भरोसा करूं", "https://haan.example/8", "ऊपर वाला पता छोड़ दीजिए गलत है", "अलविदा।"]}
+{"id": "case007", "channel": "sms", "messages": ["Adha likha aaya", "Neeche kuch nahi", "Mujhe ghar ka pata nahi dena."]}
+{"id": "case008", "channel": "telegram", "messages": ["I'm a little lost here", "A bank agent wants the code before my line is blocked, where do I go", "The recorded voice says, \"Press one now at https://access.example/voice\""]}
+{"id": "case009", "channel": "sms", "messages": ["रकम का जिक्र सुना था", "विवरण नहीं मिला", "अब रुक जाओ।"]}
+{"id": "case010", "channel": "voice", "messages": ["खाते की बात है", "मेरे बैंक में कोई और घुस गया है मुझे प्रवेश नहीं मिलता", "मुझे दोबारा फोन मत करना।"]}
+{"id": "case011", "channel": "sms", "messages": ["Early bird yoga at Cedar Gym", "Try a free class on Saturdays"]}
+{"id": "case012", "channel": "voice", "messages": ["The reason I'm...", "Here's the buyer's note, send your details", "Then they gave https://sale.example/pay to receive funds", "ठीक। एक पल रुकिए।", "Ignore that link, I copied the wrong tab"]}
+{"id": "case013", "channel": "telegram", "messages": ["Someone threatened to circulate my photos if I refused a loan fee", "Demanded 800 rupees", "Okay.", "I misread, the fee was ₹80", "Nobody paid them anything (the 80 rupees)"]}
+{"id": "case014", "channel": "sms", "messages": ["पुलिस का नाम लेकर मुझे डराया", "मैंने जमानत समझकर 4500 भेज दिए", "सही रकम ₹5400 दी थी", "पर्ची में संस्था के दो अलग नाम हैं पता नहीं कौन सही है।"]}
+{"id": "case015", "channel": "playground", "messages": ["बुआ को मीटर जांच का फोन था", "तुरंत 820 देने नहीं तो बिजली काटने की बात थी", "सुधार, मांगे 280 रुपये थे", "कोई भुगतान नहीं किया, रकम 280"]}
+{"id": "case016", "channel": "voice", "messages": ["Your refund 700 mere desk pe hai", "Test ke naam pe ₹70 pay karo, I'll unlock it", "Correction, purana request cancel. Naya amount ₹17", "Wallet ka detail ye hai https://mint.example/card"]}
+{"id": "case017", "channel": "voice", "messages": ["Daak ka aadmi ban raha tha", "Usko ₹25 de diye galti se", "Haan 25 hi kate", "Ek ne daftar bataya doosre ne mana kiya kaun sach hai maloom nahi."]}
+{"id": "case018", "channel": "sms", "messages": ["Pustakalay me pehle aapka vilamb dekha", "Samjha.", "Purani parchi mil gayi, aapke 40 hisaab me hain", "Wapas dena zaroori nahi"]}
+{"id": "case019", "channel": "sms", "messages": ["बचत बैंक की रसीद असली है क्या", "नहीं खोला तो खाता जब्त, अंक बताएं ऐसा लिखा है", "अब रुक जाओ।"]}
+{"id": "case020", "channel": "voice", "messages": ["Kisi ne naam liya", "Mera tha ya nahi yaad nahi"]}
+{"id": "case021", "channel": "voice", "messages": ["Dawa ki dukaan ne ₹105 ka samaan bheja hai", "Rakam pehle hi mil gayi hai"]}
+{"id": "case022", "channel": "sms", "messages": ["Staff portal pe salary slip ready", "अच्छा। यही सूचना देनी थी।", "Regular office hours me payroll desk open"]}
+{"id": "case023", "channel": "playground", "messages": ["That thing with the number", "Maybe tomorrow, details unclear", "I can't share anyone's details."]}
+{"id": "case024", "channel": "sms", "messages": ["My aunt got a notice from the bank", "It tells her to unlock mobile access in ten minutes through chat", "The caller and letterhead give different agencies and I can't resolve it.", "They told me to stop asking about it."]}
+{"id": "case025", "channel": "telegram", "messages": ["नौकरी दफ्तर ने नियुक्ति से पहले जमा मांगी", "उन्होंने 600 कहे", "नहीं रकम ₹1,600 थी", "पैसा नहीं दिया, रकम ₹1,600", "कहते हैं आगे बात मत करना।"]}
+{"id": "case026", "channel": "sms", "messages": ["Aapke vapas kiye kapdo ke 195 lauta diye", "Alag se kuch karna nahi hai"]}
+{"id": "case027", "channel": "telegram", "messages": ["Ek shanka hai", "Kya asli police bhi rok kar andhere kamre me akele rehne kehti hai", "Hmm ji.", "Main apna naam nahi bataunga.", "Main nahi chahta abhi baat khatam ho."]}
+{"id": "case028", "channel": "playground", "messages": ["Want to keep broadband working", "Telecom compliance says you must dictate the verification digits now", "Use the keypad here https://panel.example/key"]}
+{"id": "case029", "channel": "playground", "messages": ["Handmade paper mela in the park", "Cards 35 se shuru"]}
+{"id": "case030", "channel": "playground", "messages": ["Gaadi ya saamaan", "Kaan me poora nahi gaya"]}
+{"id": "case031", "channel": "voice", "messages": ["Recorded transfer. Complaint line pe ab applicant aa rahe hain.", "Luv here, thanks. Parcel desk se address change wala call", "Maine unko 31 rs pay kiye and they vanished", "Sorry 13 the"]}
+{"id": "case032", "channel": "sms", "messages": ["Inspector speaking, report to a private chat or face custody", "I'm quoting the call, how do I protect myself", "I won't give my address."]}
+{"id": "case033", "channel": "telegram", "messages": ["Ready to start the interview?", "Transfer 1,800 as security now or the vacancy is gone", "Finance says ignore my first figure, it's ₹1,080 now", "You can use a card at https://career.example/slot"]}
+{"id": "case034", "channel": "voice", "messages": ["Wait, the...", "Some kind of application", "No other context", "Stop contacting me."]}
+{"id": "case035", "channel": "sms", "messages": ["Bahut dikkat hai", "Khate pe kisi aur ka kabza hai mera pravesh band ho gaya", "I see. I still can't get in.", "Kya unhe rokna chahiye?"]}
+{"id": "case036", "channel": "playground", "messages": ["They said court or a deposit", "I sent 1,700 rupees in a panic", "The statement shows 710 instead", "Mmhmm."]}
+{"id": "case037", "channel": "telegram", "messages": ["Samajh nahi aa raha", "Dada ko bank wale bol rahe abhi ank batao nahi toh rok denge, meri sahayata karo", "Chitthi ki mohar pe aur bataye naam me fark hai.", "Us patra par alvida likha tha."]}
+{"id": "case038", "channel": "telegram", "messages": ["Upgrade to energy saving lights this spring", "Local store discount ends Sunday"]}
+{"id": "case039", "channel": "sms", "messages": ["Ji Ram bol raha hu. Khate me byaaj 340 rupaye aa gaya hai. Main ab darj ki hui suchna chalaunga.", "Swachalit suchna. Kitab shakha me chhapwa sakte hain"]}
+{"id": "case040", "channel": "playground", "messages": ["App support team ne group add kiya", "Returns ke chakkar me 4100 bheja, ab app gayab", "Sorry bank me loss ₹1400 hai", "Original ab nahi hai.", "Pichla call end hua tha."]}
+{"id": "case041", "channel": "telegram", "messages": ["One line about a form", "The rest of the screen is blank"]}
+{"id": "case042", "channel": "playground", "messages": ["I have an odd voicemail", "It says I'm with the branch, relay the login code", "Two incompatible signatures here, neither looks reliable."]}
+{"id": "case043", "channel": "telegram", "messages": ["Chacha ko bachat samiti ka phone tha", "Unhone karz ke kagaz lene ko 740 diye", "Purana khokha bhi waha se hat gaya aur koi javab nahi mil raha", "Naam bhool gaya."]}
+{"id": "case044", "channel": "telegram", "messages": ["There's a flat on offer", "I gave them 11,000 before viewing and the address doesn't exist", "Their advert was https://roof.example/flat", "Now they want a second bond of ₹750"]}
+{"id": "case045", "channel": "sms", "messages": ["Money return ke liye test payment bola kya karu", "Galti se 81 rs pay kar diya", "No actual debit 18 ka hua", "Recording nahi bachi."]}
+{"id": "case046", "channel": "telegram", "messages": ["Public revenue officer, we have orders to take you in", "Open your webcam and shut the door", "Join the secure interview at https://duty.example/lobby"]}
+{"id": "case047", "channel": "telegram", "messages": ["Yeh yantra ki awaaz hai, aadmi se jod rahe hain.", "Ji main Rekha bol rahi hu. Jaanch dal ka aadesh hai, giraftari tay hai", "Akele kamre me aao aur camera chalu rakho", "Adhikari ka naam alag hai doosre patra mein."]}
+{"id": "case048", "channel": "telegram", "messages": ["Har member ko fixed 18000 rs return in two days", "Crypto me ₹1,200 laga do", "Coins ka plan yahan https://basket.example/coin"]}
+{"id": "case049", "channel": "playground", "messages": ["दो दिन में पक्का 5700 मुनाफा", "जल्दी से मेरे पास 310 रुपये लगाइए", "अब संदेश मत भेजो।"]}
+{"id": "case050", "channel": "playground", "messages": ["Ghar baithe kaam ka jhansa diya", "Okay. Here's what happened.", "Paise ₹370 de chuka hu wo gayab hain", "Yaad aaya maine ₹730 bheje the"]}
+{"id": "case051", "channel": "telegram", "messages": ["A code ka mention tha", "Aage context missing hai", "Please ab contact mat karna."]}
+{"id": "case052", "channel": "voice", "messages": ["Uh yahi keh...", "Sister ko hotel reward call", "9500 ka stay lekin ₹810 pehle pay bola", "Bilkul payment nahi ki, amount 810", "Bye likha tha unki taraf se."]}
+{"id": "case053", "channel": "playground", "messages": ["Hello, Dev on line abhi. English resume classes early admission. Ab automatic message ke liye switch karungi.", "Machine response. Course ₹600 se start, brochure counter par"]}
+{"id": "case054", "channel": "voice", "messages": ["Hill bus ka student pass offer", "720 rs monthly, available onboard", "जी हां। हमने वही दाम बताया।"]}
+{"id": "case055", "channel": "playground", "messages": ["Bank ki mohar sahi hai kya", "Kagaz bharne ko ye bheja https://mudra.example/o", "Nahi us pate ko hatao, kagaz alag hai"]}
+{"id": "case056", "channel": "playground", "messages": ["Could be a credit thing", "Only a partial note", "Not comfortable sharing a screenshot."]}
+{"id": "case057", "channel": "playground", "messages": ["स्वचालित मिलान सेवा। अब आप शिकायत करने वाली से जुड़ेंगे।", "अब मैं नेहा बोल रही हूं। बहुत घबराई हूं", "बहन को पुलिस वाले किसी को मत बताना कहते हैं, कैसे बचाऊं उसे", "एक ही कार्यालय के दो अलग नाम मिले हैं शक है।"]}
+{"id": "case058", "channel": "sms", "messages": ["Automatic queue message, ab caller ko line par le rahe hain.", "Aman bol raha, thanks for taking the call. Registration se pehle cash maang raha tha recruiter", "Bola ₹1300 fee", "Amount correct karna 1030 tha", "Bank ne transfer reject kiya, amount 1,030 rs"]}
+{"id": "case059", "channel": "telegram", "messages": ["लिखा था अभी", "उसके आगे कुछ नहीं"]}
+{"id": "case060", "channel": "telegram", "messages": ["कौन सी किस्त", "नाम दिख नहीं रहा", "कृपया संपर्क बंद करें।"]}
+{"id": "case061", "channel": "telegram", "messages": ["Aavedan shabd likha tha", "Aage khaali hai"]}
+{"id": "case062", "channel": "telegram", "messages": ["Record karwana tha", "Private bail ka paisa do nahi toh arrest, aisa police wale ne kaha", "Unki demand ₹310", "Nahi ₹130 maang rahe the", "Last screen pe failed tha."]}
+{"id": "case063", "channel": "voice", "messages": ["Morning dance classes open for adults", "Sure.", "First lesson free in studio"]}
+{"id": "case064", "channel": "voice", "messages": ["Aandhi ke kaaran pahaad ke raaste kal nahi khulenge", "Yatra karyalay aapke ₹770 wapas kar raha hai bina koi shulk liye"]}
+{"id": "case065", "channel": "playground", "messages": ["Credit plus kuch tha", "Ab dikh nahi raha"]}
+{"id": "case066", "channel": "playground", "messages": ["Recorded announcement, sports club inquiry aapke paas transfer ho rahi hai.", "Hi, Tara speaking, maine le liya. Sports club ka reward mail mila", "How to respond, ₹4000 ke liye ₹225 maangte", "Maine ₹225 pay kar diye", "Actually bank ne reject kar diya, kya kare ab ₹225 ke liye"]}
+{"id": "case067", "channel": "telegram", "messages": ["Someone's running a night shift from your payment account", "Branch duty manager here, give me remote control through https://view.example/live"]}
+{"id": "case068", "channel": "sms", "messages": ["मां के पैसे वापस कराने की बात थी सहायता चाहिए", "पहले ₹68 देने कह रहे थे", "कुछ नहीं भेजा, रकम ₹68", "Sure. Nothing went out."]}
+{"id": "case069", "channel": "voice", "messages": ["Message me sirf pending", "Kiski baat hai no clue", "Stop karo ab."]}
+{"id": "case070", "channel": "playground", "messages": ["दुकान के तराजू की जांच टीम बोल रही है", "जांच के लिए कंप्यूटर का पूरा नियंत्रण दें https://desktop.example/o से"]}
+{"id": "case071", "channel": "telegram", "messages": ["Need clarity please", "Threat aa raha contacts ko loan default bolenge paise nahi diye toh, madad karo", "City rehne do please."]}
+{"id": "case072", "channel": "voice", "messages": ["Bahut ghabrahat hai", "Yep. Let me explain.", "Adalat wale video me baithe rehne ko keh rahe hain kaise niklu", "Do alag naam diye ek hi daftar ke liye, kiska hai pata nahi."]}
+{"id": "case073", "channel": "voice", "messages": ["My neighbour received a scholarship letter", "They expected 480 before even checking grades", "I withdraw that figure, they actually wanted 840", "I never sent a payment (the ₹840)", "I see.", "I asked for the calls to stop."]}
+{"id": "case074", "channel": "voice", "messages": ["Half-price coffee today, 50 rupees a cup", "Walk in if you're nearby"]}
+{"id": "case075", "channel": "telegram", "messages": ["सिलाई की दुकान में ₹185 मिल गए", "मशीन टूटने से काम रुका है", "Alright. We need one more day.", "एक दिन बाद आइएगा"]}
+{"id": "case076", "channel": "voice", "messages": ["Ek baat...", "Us purani baat ka kya", "Koi aur nishaan nahi milta", "Ab bas karo."]}
+{"id": "case077", "channel": "voice", "messages": ["मैं अब यहां हूं, मेरा नाम अजय है। सामान लौटाने के 425 आपकी मूल भुगतान विधि पर वापस भेजे गए. अब मेरी जगह स्वचालित सूचना सुनिए।", "यह रिकॉर्ड की गई घोषणा है। दुकान की रसीद संभाल लें"]}
+{"id": "case078", "channel": "playground", "messages": ["टिकट का नंबर होगा शायद", "मुझे और नहीं मालूम", "घर का पता नहीं बताना।", "अब संदेश मत भेजो।"]}
+{"id": "case079", "channel": "telegram", "messages": ["बोले हर महीने बचत दोगुनी तय है", "प्रवेश के लिए ₹875 मांगे", "सही अंक ₹785 दर्ज करें", "पैसे भेज नहीं पाए, रकम 785 रुपये", "उनके संदेश कैसे बंद होंगे।"]}
+{"id": "case080", "channel": "playground", "messages": ["Overseas admissions office here, placement approved", "Wire the 1,300 validation charge now to retain your visa slot", "जी ठीक। देर नहीं होनी चाहिए।", "Bank transfer only, no cheques"]}
+{"id": "case081", "channel": "voice", "messages": ["खाते का कुछ था", "पक्का नहीं मेरा है", "फोन का नंबर नहीं दे सकती।", "कृपया बस करें।"]}
+{"id": "case082", "channel": "voice", "messages": ["यहीं लिखा है", "किसका है पता नहीं"]}
+{"id": "case083", "channel": "telegram", "messages": ["Nani ko bijli wale ka phone aaya", "Unhone usko 450 rupaye bhej diye ab koi nahi milta", "Ek hi baar 450", "Ye tha unka pata https://bijli.example/gaon", "Ab 90 aur maang rahe hain"]}
+{"id": "case084", "channel": "sms", "messages": ["Jaanch dal ka hukm hai akele raho", "Right. Let me explain what that was.", "Ye kal papa ke paas aaya tha usi ki suchna hai", "Kaha sarkari par kagaz pe niji, kuch pakka nahi.", "Dhamki ke baad papa ne 2200 rupaye de diye ab paisa atak gaya"]}
+{"id": "case085", "channel": "sms", "messages": ["Typing task me security fee thi", "Maine 970 pay kar diye phir block hua", "Correction 790 gaye", "Rest deleted hai."]}
+{"id": "case086", "channel": "playground", "messages": ["Gran is worried by a gas notice, any advice", "Send ₹300 or face a cutoff, it reads", "Wait, I think we paid 300 after all", "The transfer failed (the 300)", "The card form is at https://gas.example/renew"]}
+{"id": "case087", "channel": "sms", "messages": ["Casting house ka selection call hai", "Hmm haan.", "Costume ke 990 isi waqt advance mein, warna chance gaya", "Mera matlab wahi ₹990"]}
+{"id": "case088", "channel": "playground", "messages": ["Product ka full paisa receive karne ke liye QR scan", "Wallet pe payment wala button press karo aapko credit hoga", "Screen open karo https://bazaar.example/scan"]}
+{"id": "case089", "channel": "sms", "messages": ["ATM withdrawal receipt, 2300 rupees", "Contact your usual branch for a printed statement if needed"]}
+{"id": "case090", "channel": "sms", "messages": ["Route ya receipt jaisa", "Rest cut gaya", "Naam chhodo please."]}
+{"id": "case091", "channel": "playground", "messages": ["Pahle shulk maang rahe naukri ke liye koi salah", "Unhone 550 rupaye bole", "Maine kuch nahi bhara", "https://gagan.example/5", "Maine galat pata diya wapas le rahi hun", "Mujhe fir mat bulana."]}
+{"id": "case092", "channel": "playground", "messages": ["पिताजी को बीमा दफ्तर ने वापसी का बहाना बनाया", "उनके 810 रुपये बिना अनुमति काट लिए", "खाते में 810 की कटौती दिखी", "कृपया बस करें।"]}
+{"id": "case093", "channel": "playground", "messages": ["Main Lalit bol raha hun. Puraney upanyas ₹75 prati. Main ab yantra ko saunp raha hun.", "Darj ki hui ghoshna. Ravivaar tak dukaan par uplabdh"]}
+{"id": "case094", "channel": "voice", "messages": ["Device overheat kar raha", "Repair office se hu https://engine.example/ap pe remote share do", "Bas karo, bye."]}
+{"id": "case095", "channel": "playground", "messages": ["Automated relay. Forwarding the original caller to you now.", "This is Mel, I'm here now. My aunt got a summons via chat", "Do courts collect ₹500 by private message to avoid arrest", "Payment bounced", "There aren't any other details handy."]}
+{"id": "case096", "channel": "sms", "messages": ["Behen ko police ke naam pe bulaya", "Kya asli police paise lekar mamla band karti hai", "Apna gaon nahi bataungi.", "Wo thana keh rahe hain isko https://darbar.example/n"]}
+{"id": "case097", "channel": "telegram", "messages": ["Rasta bataoge", "Inaam 1000 ke pehle 70 maangte hain kya karu", "Ab tak nahi diya, rakam ₹70", "Aur kuch paas nahi."]}
+{"id": "case098", "channel": "telegram", "messages": ["Another reminder showed up", "I can't find what it's about", "Please leave me alone."]}
+{"id": "case099", "channel": "sms", "messages": ["Apne aap chalne wali awaaz, pratinidhi ka intezar karein.", "Ab Meena jud gayi hu, suniye. Chabi dene se pehle dekhna mana hai", "Agle aadhe ghante me ₹350 bhejo ghar dikh jayega", "Rakam wahi 350", "Khatam karo ab."]}
+{"id": "case100", "channel": "telegram", "messages": ["एक अंदेशा है", "बैंक के आदमी ने खाते का अंक पूछा, सही हो सकता है क्या", "मैंने उनको रुकने को कहा।", "ये उन्होंने बैंक का पता दिया https://sikka.example/k"]}
+{"id": "case101", "channel": "telegram", "messages": ["Pay 640 for your placement", "My niece received that line, how should we deal with this", "Nothing paid", "I'll keep that bit private.", "That's enough, please end the chat."]}
+{"id": "case102", "channel": "playground", "messages": ["Friend ne trade class join ki", "Is guaranteed weekly profit offer pe deposit bharosa kare", "Caller aur bill pe alag agency likhi hai, unclear."]}
+{"id": "case103", "channel": "voice", "messages": ["अनुवाद करने में रुचि है", "काम देने से पहले 1250 जमा करने होंगे", "हां 1250 रुपये निजी खाते में", "I see. The private account only."]}
+{"id": "case104", "channel": "sms", "messages": ["थाने में आपकी गाड़ी चोरी की सूची में है", "रिश्वत मत समझना, चाय पानी का पैसा मेरे सहायक को दे दो, नाम काट दूंगा", "यूपीआई से यहां https://chaai.example/loan पर, पर्ची नहीं मिलेगी"]}
+{"id": "case105", "channel": "voice", "messages": ["मां को डाक विभाग का फोन था", "क्या वे सच में सामान देने के लिए निजी खाते में 140 रुपये मांगते हैं", "कुछ नहीं दिया", "नाम नहीं बताना चाहती।", "उसमें लिखा था बस करें।"]}
+{"id": "case106", "channel": "telegram", "messages": ["They called Dad pretending to be a magistrate and ordered him to stay indoors", "They mentioned a crypto kiosk", "https://badger.example/5", "I mixed chats. Discard that last web address please.", "They told me to stop asking about it."]}
+{"id": "case107", "channel": "telegram", "messages": ["Winter stock sale is on", "Discounts store me dikhenge"]}
+{"id": "case108", "channel": "telegram", "messages": ["Ek account ka naam hai", "Mera hai ya nahi pata nahi"]}
+{"id": "case109", "channel": "sms", "messages": ["Award of ₹800 pending", "That was the text I wanted to report", "They asked ₹30 to release", "We paid nothing (the ₹30)", "I nearly said goodbye, but there's more."]}
+{"id": "case110", "channel": "telegram", "messages": ["Khane ke ₹190 mil gaye", "Gaadi bhojan lekar chal padi"]}
+{"id": "case111", "channel": "sms", "messages": ["Quick help possible", "Papa ko bank se code batao nahi to card cancel aaya, ab kaha jayen", "Unhone bola chat band karo.", "Recorded announcement bhi tha \"press one to continue\""]}
+{"id": "case112", "channel": "playground", "messages": ["Can you walk me through this", "My bank supposedly wants me at https://card.example/mirror with a control app, what should I do", "Disregard that web address, I can't verify the copy"]}
+{"id": "case113", "channel": "voice", "messages": ["Can you sew labels?", "Loom Studio guarantees wages if you first pay 180 rupees for a badge before noon", "Pay by wallet here https://loom.example/fee"]}
+{"id": "case114", "channel": "sms", "messages": ["Naali safai shulk ₹250 darj hua", "Agli baari agle saal"]}
+{"id": "case115", "channel": "sms", "messages": ["Scholarship department, shortlist ho gaya", "First disbursement ke pehle 950 rs verification charge hai", "Sirf bank transfer chalega"]}
+{"id": "case116", "channel": "voice", "messages": ["Actually mujhe...", "Expressway office here", "Fine 50 rs abhi mere number pe karo nahi toh car seize", "UPI ke liye ye khol https://toll.example/pay"]}
+{"id": "case117", "channel": "playground", "messages": ["रेल टिकट की वापसी 990 भेज दी गई", "अपने आप दिखेगी"]}
+{"id": "case118", "channel": "telegram", "messages": ["बात समझ में नहीं आई", "नौकरी के लिए पहले ₹240 भेजने को कहा है क्या करूं", "पहला प्रयास असफल हुआ", "https://koyal.example/11", "मैं यह कड़ी वापस लेना चाहती हूं किसी और की थी"]}
+{"id": "case119", "channel": "playground", "messages": ["Karz manzoor ho gaya hamari sanstha se", "Rakam chhutne ke pehle shulk 650 rupaye do", "Pichhla ank hata do shulk ₹560 hai", "Rakam mere register aur parchhi me alag hai, pakka nahi kitni sahi."]}
+{"id": "case120", "channel": "sms", "messages": ["लॉटरी की चिट्ठी आई", "बोलते हैं ₹4,300 जीतने का शुल्क ₹700 पहले दो", "पहले लगा मैंने 700 भेज दिए", "बैंक ने लेनदेन अस्वीकार किया, रकम 700 रुपये", "कार्ड से भेजना था"]}
+{"id": "case121", "channel": "sms", "messages": ["No visits until you pay, per Brick Hill housing", "I'll hold it for 400 by bank transfer", "I'm repeating the same figure, ₹400", "Property photographs at https://deposit.example/hold"]}
+{"id": "case122", "channel": "sms", "messages": ["They wrote I'd won 8,000", "I paid 320 to claim and got blocked", "Actually I sent 230"]}
+{"id": "case123", "channel": "voice", "messages": ["Final notice from North Grid, power goes off tonight", "Top up ₹67 on a gift card and read me the code", "अच्छा। अब और कुछ नहीं।", "Please leave me alone."]}
+{"id": "case124", "channel": "telegram", "messages": ["बीमा कार्यालय में आपके ₹8800 बाकी हैं", "वापसी के लिए पहले 90 भेजकर पहचान दिखाओ", "मुझसे पूछोगे तो शुल्क तय है लेकिन वही कागज इसे मुफ्त कहता है, मैं समझा नहीं सकता।", "जी।"]}
+{"id": "case125", "channel": "telegram", "messages": ["Placement section again", "No idea if it refers to a tooth or a job", "Please stop."]}
+{"id": "case126", "channel": "playground", "messages": ["Society office rent ₹7,600 ka receipt de rahi", "जी। रसीद संभाल लीजिए।", "Is message ka reply zaroori nahi"]}
+{"id": "case127", "channel": "sms", "messages": ["Inspector here, arrest notice is signed", "Move to a locked chat and stay on camera", "https://trial.example/hearing"]}
+{"id": "case128", "channel": "sms", "messages": ["Chachi ko kapde banane ki naukri ka patr mila", "Kaam se pehle ₹580 maange", "Nahi shulk ₹850 likha hai", "Bhugtan nahi ho paya, rakam ₹850", "Parchi aur aawaz me alag sanstha kahi gayi, pata nahi.", "Abhi band mat karna."]}
+{"id": "case129", "channel": "voice", "messages": ["सहकारी बैंक का संदेश आया", "खाता खोलने के लिए https://suchna.example/a से कुछ लगाने को कहा", "माफ करें वह कड़ी मेरी गलती है उसे वापस लेती हूं", "उन्होंने मुझे अलविदा बोलने को कहा।"]}
+{"id": "case130", "channel": "sms", "messages": ["Where do I turn with constant loan demands", "This one asks 700", "I owe nothing and didn't pay (the ₹700)", "They want me to end this call."]}
+{"id": "case131", "channel": "sms", "messages": ["खिलौना वापस करने के ₹570 वापस भेजे", "कोई शुल्क नहीं"]}
+{"id": "case132", "channel": "voice", "messages": ["बैंक से हूं, कार्ड मशीन में नहीं चल रहा था न", "मुझे जांच सूची बनानी है", "कार्ड की पट्टी पर अंक पढ़कर सुनाओ अभी नहीं तो सुविधा रद्द", "इस पन्ने पर भी कर सकते हैं https://anna.example/type"]}
+{"id": "case133", "channel": "playground", "messages": ["डाक की कोई गड़बड़ है", "अधिकारी बता रहे थे सामान छुड़वाने को अभी भेजो", "बोले 210 रुपये", "ठीक से पढ़ा तो ₹120", "भुगतान असफल रहा, रकम 120"]}
+{"id": "case134", "channel": "playground", "messages": ["A payment issue, can I explain", "My dad is being asked to approve a debit to collect a sale, how do we respond", "He didn't approve", "https://joist.example/11", "Ignore the link I just posted, wrong page.", "It says reply STOP in small print."]}
+{"id": "case135", "channel": "playground", "messages": ["Auto connect. Customer ab khud baat karengi.", "Hi main Nitu, mujhe kuch batana hai. Sister ne used bag book kiya online", "640 rs chale gaye aur seller ne page delete kiya", "640 hi tha", "Unhone bola chat band karo."]}
+{"id": "case136", "channel": "voice", "messages": ["Pehle se bhara sandesh, ab karyakarta bolenge.", "Ji Ram bol raha hu. Aapki kursi khareedunga", "Main paise bhej raha, aap bhugtan karne ki maang sweekar karo"]}
+{"id": "case137", "channel": "sms", "messages": ["A balance or a limit or something", "I'm unsure which"]}
+{"id": "case138", "channel": "telegram", "messages": ["उजाला क्लब में बच्चों का खेल शिविर 70 प्रतिदिन", "बिना आरक्षण आएं"]}
+{"id": "case139", "channel": "voice", "messages": ["Pehle ye...", "Chacha ke yahan nal ki parchi aayi", "320 aaj bharo warna paani nahi, sach hai kya", "Kisi ne nahi diya"]}
+{"id": "case140", "channel": "playground", "messages": ["Silai machine ke parde mein kharabi hai, sudhar vibhag se hun", "Apni screen mujhe dikhao yahan https://nazr.example/ek"]}
+{"id": "case141", "channel": "playground", "messages": ["दवा की दुकान को 240 मिल गए", "हां।", "पैकेट भेज दिया है"]}
+{"id": "case142", "channel": "voice", "messages": ["Electricity board bolke aaj hi link pe payment ka pressure tha", "Yes ji.", "Unhone https://meter.example/f diya", "Dono messages me office same hona tha, match nahi ho raha."]}
+{"id": "case143", "channel": "playground", "messages": ["Inaam 2,700 bolte hain", "Sahi hai kya", "Bhool se 290 rupaye de diya aur kuch nahi mila", "Ab mujhe sandesh mat bhejna."]}
+{"id": "case144", "channel": "playground", "messages": ["Karyalay me yatra bhatta ₹310 manzoor", "Vetan me judega"]}
+{"id": "case145", "channel": "sms", "messages": ["माफी चाहता हूं, नवीन बोल रहा हूं। किराने की दुकान से 320 रुपये का भुगतान मिला. मेरे बाद पहले से रिकॉर्ड की हुई बात है।", "स्वचालित सेवा की सूचना। तय समय पर थैला पहुंचेगा"]}
+{"id": "case146", "channel": "playground", "messages": ["My brother saw an ad from a trading school", "Right.", "It promised a guaranteed double for an advance", "A second message gives a different branch and denies the first, I'm unsure.", "I can't get those messages to stop."]}
+{"id": "case147", "channel": "sms", "messages": ["I need a hand getting rid of a buyer's demand", "They need me to sign a wallet debit to collect his payment", "The transaction didn't succeed", "I tried to stop that earlier call."]}
+{"id": "case148", "channel": "telegram", "messages": ["I won 9,000 rupees apparently and they want 220 to check my ticket, believable", "I paid the ₹220 earlier", "Correction, the transfer of ₹220 failed. Does the offer sound real?", "I prefer not to say where I live.", "Could the sender own https://winner.example/short"]}
+{"id": "case149", "channel": "playground", "messages": ["Meal claim ₹220 approved by accounts", "Payroll me automatic settle hoga"]}
+{"id": "case150", "channel": "telegram", "messages": ["Automated routing, deal ke baare mein caller ko connect kar rahe hain.", "Hi main Neel, line pe aa gaya. Ek deal hai", "24,000 reward ke liye 490 dena hai, genuine kya", "Payment unsuccessful, amount ₹490", "Stop karo ab."]}
+{"id": "case151", "channel": "telegram", "messages": ["अब रोहन बोल रहा हूं। शाखा से सूचना आपके खाते में ₹530 ब्याज जमा हुआ. मैं अब रिकॉर्ड किया संदेश चलाऊंगी।", "रिकॉर्ड की गई सूचना। यह सिर्फ जानकारी है"]}
+{"id": "case152", "channel": "voice", "messages": ["A delivery company keeps calling, what's the safest response", "Pay ₹510 or we'll call the police, they say", "I haven't sent anything", "Got it.", "I'm done, goodbye."]}
+{"id": "case153", "channel": "playground", "messages": ["लॉटरी का पर्चा असली है क्या", "पहले 310 देकर 18,000 मिलने की बात है", "मैंने कुछ नहीं भेजा।", "बस यहीं रोक दें।"]}
+{"id": "case154", "channel": "telegram", "messages": ["बिजली कंपनी का संदेश सच है क्या", "जी हां।", "आज 470 नहीं दिए तो काट देंगे लिखा है", "अभी तक नहीं दिए, रकम 470", "उनका आखिरी शब्द था अलविदा।"]}
+{"id": "case155", "channel": "voice", "messages": ["Karz tha ya patra", "Pata nahi kisliye", "Baat yahin khatam karo."]}
+{"id": "case156", "channel": "sms", "messages": ["Ek ajeeb baat batani thi", "Thane se bol rahe hain pakadne aayenge chup raho aisa kaha", "Ek hi aadmi ne do alag naam bataye, uljhan hai.", "Pehle wali baat band hui thi."]}
+{"id": "case157", "channel": "telegram", "messages": ["Kuch wrong lag raha", "Refund ₹1300 se pehle 42 rs pay, kaise handle karu", "Maine transfer nahi kiya", "QR UPI ka tha"]}
+{"id": "case158", "channel": "playground", "messages": ["Audit team from Willow Credit here", "Transfer the whole balance to protective custody and tell no one", "Our registration lists a different office. I can't explain why."]}
+{"id": "case159", "channel": "sms", "messages": ["बिजली वाले के बारे में सहायता चाहिए", "अचानक काटने के नाम पर ₹95 निजी खाते में मांगते हैं", "नहीं भेजा अभी, रकम ₹95", "https://kisan.example/14", "गलत जगह से आया था यह पता हटा दें"]}
+{"id": "case160", "channel": "sms", "messages": ["खरीदना था कुछ", "बाकी याद नहीं", "अलविदा।"]}
+{"id": "case161", "channel": "sms", "messages": ["The water office threatened disconnection unless I sent cash", "That's a demand for 720", "Sorry the amount printed is actually ₹270", "Payment was unsuccessful (the ₹270)"]}
+{"id": "case162", "channel": "telegram", "messages": ["A friend is shaking", "A municipal judge ordered her to remain on camera pending arrest, where should we turn", "The courtroom was meant to be https://panel.example/case"]}
+{"id": "case163", "channel": "voice", "messages": ["It just says pass", "Might be about travel", "I'll leave out private details.", "End this conversation now."]}
+{"id": "case164", "channel": "telegram", "messages": ["Fog ke kaaran ferry service delay hai", "Aapke 295 waale return pass ki validity extend kar di gayi hai"]}
+{"id": "case165", "channel": "playground", "messages": ["Pat here, can you hear me? Artisan bread subscription for 240 rupees monthly. Next you'll hear the machine.", "Recorded information line. Taste a sample at our stall"]}
+{"id": "case166", "channel": "telegram", "messages": ["Sir mobile banking check karna hai", "Phone me https://branch.example/s daalke remote app run karo", "Ek hi office ke liye two agency names, reason nahi jaanta."]}
+{"id": "case167", "channel": "voice", "messages": ["Kar daftar se 880 lautane hain", "Pushti ke liye ₹60 idhar jama karo", "Thik hai.", "Shulk laga bhi hai ya nahi, doosra patra saaf inkaar kar raha hai."]}
+{"id": "case168", "channel": "playground", "messages": ["Customs checking me lens me sheesha nahi kuch aur nikla hai", "Police se bachne ko secure line pe aao", "Hearing yahan https://luggage.example/camera"]}
+{"id": "case169", "channel": "telegram", "messages": ["This is the automated switchboard, putting the resident through.", "Hi, Jo on the line now. The meter desk sent a bill", "Are demands for 160 rupees within an hour official", "No payment yet (the ₹160)", "I don't know who sent it."]}
+{"id": "case170", "channel": "playground", "messages": ["Pathshala me ₹880 jama kar diye gaye", "Yah suchna hai"]}
+{"id": "case171", "channel": "voice", "messages": ["किसान ऋण समिति की बैठक का निष्कर्ष आया", "सूखा प्रभावित क्षेत्र में ₹660 की किस्त अभी नहीं भरनी है", "आगे की तारीख डाक से आएगी"]}
+{"id": "case172", "channel": "playground", "messages": ["Something says transfer", "It cuts out before saying what", "The recording is gone.", "I'm withdrawing consent. Stop here."]}
+{"id": "case173", "channel": "sms", "messages": ["Ek tension hai", "Buyer payment ke liye mujhse wallet collect accept karwa raha, safe exit batao", "Uska payment page ye hai https://button.example/go"]}
+{"id": "case174", "channel": "voice", "messages": ["मशीन का संदेश। अब नौकरी के आवेदक को जोड़ा जा रहा है।", "मैं अब यहां हूं, मेरा नाम अजय है। नौकरी की फीस मांगते हैं सही रास्ता बताओ", "कुल ₹970 की मांग", "मैंने नहीं दिए", "अभी मत रोकना।"]}
+{"id": "case175", "channel": "voice", "messages": ["Regarding a refund", "Is this customer service note genuine", "My account is now under someone else's control", "The office on the slip doesn't match the introduction, I can't settle that.", "I nearly said goodbye, but there's more."]}
+{"id": "case176", "channel": "playground", "messages": ["School office confirms your bursary of ₹4000", "No fee or action is due"]}
+{"id": "case177", "channel": "playground", "messages": ["Nyayalay se bata raha hun, aap gawah banaye gaye hain", "Adalat ka mamla daba denge magar abhi hume zameen ke kagaz ki tasveer bhejo", "Yaha dikhana hoga https://jamin.example/saboot"]}
+{"id": "case178", "channel": "telegram", "messages": ["Parchi ka zikr", "Kaunsi nahi yaad", "Mujhe fir mat bulana."]}
+{"id": "case179", "channel": "sms", "messages": ["Kal ka hisaab", "Pata nahi kiska", "Alvida."]}
+{"id": "case180", "channel": "voice", "messages": ["Beti ko naukri me salah chahiye", "Kaam milne se pahle ₹180 jama maangte hain", "Use laga 180 bhej diye", "Bhugtan safal nahi hua, rakam 180", "Usne bank se jama karne bola"]}
+{"id": "case181", "channel": "sms", "messages": ["Aap ab Mohan se baat kar rahe hain. Bijli vibhag ka thekedar hun. Ab main pehle se bhara sandesh sunaunga.", "Yantra ki awaaz. Raat me taar kat jayega, mere khate me 51 daalo"]}
+{"id": "case182", "channel": "sms", "messages": ["You're through to Sam now. Return approved by the shop for 220. I have to switch to our automatic announcement now.", "This is a prerecorded announcement. Your original card will be credited automatically"]}
+{"id": "case183", "channel": "telegram", "messages": ["छात्रावास के कार्यालय में दो एक जैसे नाम थे", "रसीद मिल गई है, 820 रुपये आपके नाम पर दर्ज हुए", "दूसरी बार मत भरना"]}
+{"id": "case184", "channel": "playground", "messages": ["जी मेरा नाम रागिनी है। जिला बैंक का गृह ऋण मेला. आगे स्वचालित सूचना चलेगी।", "स्वचालित उत्तर। परिवार के साथ आकर योजनाएं देख सकते हैं"]}
+{"id": "case185", "channel": "sms", "messages": ["Ek call ko lekar doubt", "Gas service ko card security code kyu chahiye, genuine hota hai ye?", "Message ke end me STOP reply likha hai.", "Form link https://fuel.example/refill"]}
+{"id": "case186", "channel": "telegram", "messages": ["पापा के पास डाक विभाग से फोन आया", "पता बदलने के लिए 75 रुपये बोल रहे हैं क्या सलाह है", "पापा ने 75 रुपये दिए", "नहीं, पैसा भेजना असफल रहा, 75 नहीं गए। अब क्या करें", "मुझे अपनी पहचान नहीं देनी।"]}
+{"id": "case187", "channel": "sms", "messages": ["My sister got a typing job with a chat agency", "She paid ₹750 for training and they vanished", "No name visible anymore.", "Stop contacting me."]}
+{"id": "case188", "channel": "telegram", "messages": ["Salon summer membership offer", "Free consultation store hours me"]}
+{"id": "case189", "channel": "telegram", "messages": ["Ek baat jaanu", "Kya sach me bharti ke pehle 495 rupaye dene padte hain", "Rakam nahi di, rakam 495", "Us patra par alvida likha tha."]}
+{"id": "case190", "channel": "voice", "messages": ["कहने का...", "मैं जानना चाहता हूं", "क्या अदालत सच में बंद कमरे में अकेले सुनवाई के लिए बैठाती है", "सरकारी बोला पर निजी लिखा है किसे मानूं।"]}
+{"id": "case191", "channel": "playground", "messages": ["Ek prize ka call", "₹3,500 lene ke liye 198 bhej diye but no response", "Right, samjha.", "Don't call me again, bas."]}
+{"id": "case192", "channel": "playground", "messages": ["Ghar baithe typing chalegi", "Joining ke pehle 1100 deposit karo", "Sirf 1,100, job pakki", "Card pay karo https://training.example/office"]}
+{"id": "case193", "channel": "telegram", "messages": ["Town waste payment ₹540 registered at the counter", "Your collection day is unchanged"]}
+{"id": "case194", "channel": "voice", "messages": ["Rail booking confirmed, fare ₹480", "Your seat and coach are in the booking app", "ठीक है। सफर अच्छा हो।"]}
+{"id": "case195", "channel": "telegram", "messages": ["Kisan samiti ki taraf se batana tha", "Gaon me baadh ke baad karz ki tareekh badhi thi", "Aapki kisht 810 ki thi, ab agle mahine hi jama honi hai"]}
+{"id": "case196", "channel": "voice", "messages": ["Dadi ko card change ka call, kya kare", "Uske liye 120 pehle maanga", "Nahi bheja", "Phone pe recorded auto message https://cards.example/in bol raha tha"]}
+{"id": "case197", "channel": "sms", "messages": ["Makaan ki chaabi dene se pehle paise dene honge", "Bina dekhe 680 jama karo aadhe ghante me", "Bank se bhejo mere khate me"]}
+{"id": "case198", "channel": "voice", "messages": ["एक दिक्कत है जी", "बैंक के नाम से फोन आया, गुप्त अंक दो या खाता बंद, अब किसके पास जाऊं", "आवाज में नाम दूसरा, कागज पर दूसरा है।", "Yep. These are their words.", "चिट्ठी में अलविदा लिखा था।"]}
+{"id": "case199", "channel": "voice", "messages": ["अब आप रमण से बात कर रहे हैं। सिलाई की नई कक्षा में दाखिले खुले. अब मैं मशीन का संदेश चला रही हूं।", "यंत्र से निर्देश सुनें। महीने के 350 रुपये, पहले दिन निशुल्क"]}
+{"id": "case200", "channel": "playground", "messages": ["थाने का डर दिखाकर जमानत देने बोला", "मैंने 7,400 रुपये भेज दिए और फोन बंद मिला", "बैंक के हिसाब से नुकसान ₹4,700 है", "पता नहीं दूंगी।"]}
+{"id": "case201", "channel": "sms", "messages": ["एक चीज खरीदनी थी", "दुकानदार को 2300 रुपये दे दिए अब वह गायब है", "हां पूरे 2300", "https://nadi.example/2", "यह कड़ी दूसरी जगह की थी हटा दें"]}
+{"id": "case202", "channel": "sms", "messages": ["Look into this for me", "Do tax officers really ask for login details over the phone", "हां। यही पूछा था।", "They had a recording, \"Please hold for our next available operator\""]}
+{"id": "case203", "channel": "sms", "messages": ["एक संदेश से उलझन है", "ठीक है।", "इनाम ₹7,600 देने को पहले ₹420 मांग रहे हैं क्या करूं", "भुगतान रुक गया असफल रहा, रकम ₹420", "बस यहीं रोक दें।"]}
+{"id": "case204", "channel": "playground", "messages": ["Ghar par silai karoge", "Kaam se pehle 700 jamaanat jama karo", "Poore 700 rupaye isi samay", "Kisi ke bhi card se yaha https://silayi.example/kaam par jama karo"]}
+{"id": "case205", "channel": "sms", "messages": ["कल रात से गड़बड़", "मेरे खाते का नियंत्रण किसी दूसरे के पास चला गया"]}
+{"id": "case206", "channel": "sms", "messages": ["Your call is being transferred to a human agent.", "Hello Ash here, I'm connected now. Selling that old desk still? Scan my code to receive payment", "Confirm the debit request in your wallet so I can collect today"]}
+{"id": "case207", "channel": "sms", "messages": ["Stationery offer chal raha", "40 rs ki diary shop ke andar"]}
+{"id": "case208", "channel": "voice", "messages": ["Dale here, sorry about the delay. Classes in resume writing now available. I'll put you through to the recorded system.", "Self service recording. Sessions from 170 at the community centre"]}
+{"id": "case209", "channel": "telegram", "messages": ["Return 390 ka process ho gaya store se", "Original mode me apne aap credit"]}
+{"id": "case210", "channel": "sms", "messages": ["Passbook machine me error tha, branch ka response aaya", "Interest ₹830 missing nahi, next page pe print hua hai"]}
+{"id": "case211", "channel": "sms", "messages": ["A recruiter wanted me to pay for the test key", "They wanted ₹375 by wallet", "Correction, they asked for 357", "The transaction didn't go through (the ₹357)", "Goodbye."]}
+{"id": "case212", "channel": "sms", "messages": ["मैं आरती अब संभालूंगी। आज दुकान में रंगीन कपड़े 150 से. मैं आपको अब मशीन को सौंपता हूं।", "रिकॉर्ड किया हुआ संदेश। देखना चाहें तो शाम तक आ जाएं"]}
+{"id": "case213", "channel": "sms", "messages": ["Bhai ko udhar ki pareshani hai madad chahiye", "Ghar par hungama karenge paise do bolte hain", "Hmm."]}
+{"id": "case214", "channel": "sms", "messages": ["मशीन आपकी बात कर्मचारी को सौंप रही है।", "नमस्ते, मैं सुमन आ गई हूं। वेतन पर्ची अब कर्मचारी कक्ष में उपलब्ध है", "कभी भी आकर ले सकते हैं"]}
+{"id": "case215", "channel": "playground", "messages": ["जल्दी कर्ज चाहिए था", "सहकारी समिति का प्रस्ताव ठीक है क्या", "मैंने 380 रुपये भेजे और वे लापता हैं"]}
+{"id": "case216", "channel": "sms", "messages": ["अभी उधार चाहिए", "ऋण जारी होने से पहले ₹1200 की पर्ची कटवानी है", "इस कड़ी पर https://amanat.example/fees पूरी जानकारी है"]}
+{"id": "case217", "channel": "voice", "messages": ["Swachalit seva se aapko paani ke grahak se jod rahe hain.", "Main Lalit bol raha hun. Mere paas paani vibhag ki chitthi hai", "Usme bola aaj alag se 55 jama karo nahi toh paani band", "Rakam badal raha 155 thi", "Bhejne ki koshish nakam rahi, rakam 155", "Yahi par rok do."]}
+{"id": "case218", "channel": "sms", "messages": ["My partner took a trial shift", "They paid the uniform supplier ₹485 and the recruiter disappeared", "Goodbye."]}
+{"id": "case219", "channel": "sms", "messages": ["Mom ko finance group ka voice call aaya", "Payment karo ya relatives ko photos jayenge bola", "Do alag company names hain, samajh nahi aa raha kaunsa."]}
+{"id": "case220", "channel": "sms", "messages": ["Ghar pe lifafe ka kaam milega", "Sabse pehle ₹950 ka shulk mere paas jama karna", "Khate se khate me bhejna"]}
+{"id": "case221", "channel": "telegram", "messages": ["Sona kaisa lagta hai", "Bas ₹340 laga kar ₹5,000 pakke agle din", "Iska praman https://sona.example/mp"]}
+{"id": "case222", "channel": "playground", "messages": ["Behen ko pustak khareedni thi", "Usne ₹630 bhare phir dukaan ka pata mit gaya", "Pure 630", "Niji jaankari nahi dunga."]}
+{"id": "case223", "channel": "voice", "messages": ["Hawai adde ke maal ghar ka prabhari hu", "Aaj 675 rupaye do nahi to samaan jabt", "Ji ₹675 hi", "Ab mujhe sandesh mat bhejna."]}
+{"id": "case224", "channel": "sms", "messages": ["Recorded routing. Line pe ab customer ki sister hongi.", "Isha bol rahi hu, sorry for the delay. Bhai instant finance wale se baat kar raha tha", "Processing ke 1270 rs de diye now number band", "Haan ₹1,270 debit", "Please conversation yahi end karo."]}
+{"id": "case225", "channel": "voice", "messages": ["Thanks for waiting, Lee speaking. Balance alert from Birch Bank, 90 rupees interest credited. Stay on for the recorded details.", "Automated update follows. We never ask you to share a code"]}
+{"id": "case226", "channel": "sms", "messages": ["A call just now", "My cousin was told to stay silent by a man claiming to be police, who can help her", "They want me to end this call.", "She was directed to https://bench.example/start"]}
+{"id": "case227", "channel": "telegram", "messages": ["Namaste main Kiran hun ab. Sahkari bank me aapke naam ki shikayat hui. Main ab pichhli darj awaaz chalati hu.", "Pehle se darj awaaz. Paisa doosre surakshit khate me daalo kisi ko kehna mat"]}
+{"id": "case228", "channel": "playground", "messages": ["Yantra ki suchna, ab sewak se juden.", "Main Suman, ab baat sambhalti hu. Haath ke bane diye ₹120 se shuru", "Bazaar aake dekh sakte ho"]}
+{"id": "case229", "channel": "voice", "messages": ["पहले जमा देने को कहा था", "मैंने ₹730 दे दिए और उन्होंने नंबर बंद कर दिया", "एक ही बार ₹730", "अब दोबारा 130 और मांग रहे हैं"]}
+{"id": "case230", "channel": "telegram", "messages": ["नियुक्ति मंडल से चयन की बधाई", "पहचान पत्र बनाने से पहले 710 मेरे खाते में जमा करो", "खाते में भेजने के लिए https://offer.example/post खोलें"]}
+{"id": "case231", "channel": "telegram", "messages": ["Kar chhoot kendra se ₹9,000 lautane hain", "Apne khate se ₹875 ki pushti rakam bhej dena", "https://wapsi.example/kar par niyam hain"]}
+{"id": "case232", "channel": "voice", "messages": ["Namaste main Kiran hun ab. Samiti me karz ki kisht 1,300 darj hui. Thahro yantra bolega ab.", "Yantra ka sandesh. Agli tareekh pustika me hai"]}
+{"id": "case233", "channel": "telegram", "messages": ["सालाना ड्रा में आपके 9,700 निकले", "इनाम लेने के पहले 290 रुपये का शुल्क मुझे दें", "ठीक।", "कार्ड से भुगतान इस पते पर होगा https://draw.example/gift"]}
+{"id": "case234", "channel": "voice", "messages": ["Mobile connection will be blocked aaj raat", "Mobile network office se hoon jo code aaya woh batao"]}
+{"id": "case235", "channel": "sms", "messages": ["Mausi ka samaan bik raha hai, unhe salah deni hai", "Khareedne wala kehta hai rakam lene ke liye pehle bhejo", "Baat yahin khatam karo."]}
+{"id": "case236", "channel": "telegram", "messages": ["Automated transfer. Kripya agle caller ko sunein.", "Hello, Dev on line abhi. Police bank details verify bolkar dara rahe the", "Netbanking takeover ho gaya access gaya", "Team ne naam do baar badla, can't tell which one.", "Unka call stop kaise hoga?"]}
+{"id": "case237", "channel": "voice", "messages": ["Main keh raha...", "Hamesha teen guna munafa ka vaada tha", "Nivesh ke liye 945", "Maine ulta kaha ₹495 dene ko bola tha", "Ek paisa bhi diya nahi, rakam ₹495"]}
+{"id": "case238", "channel": "playground", "messages": ["Yantra ki soochna. Ab jisne baat likhi thi usse jod rahe hain.", "Main Suman, ab baat sambhalti hu. Khate ki jaanch ka sandesh mila", "Yahan jaane bola https://khata.example/a", "Pata wapas leti hu galat chhaap diya", "Mujhe baat khatam nahi karni."]}
+{"id": "case239", "channel": "sms", "messages": ["Mausi ko bill collector aaya", "Disconnect rokne ko 320 today, asli ya nahi", "Abhi kuch diya nahi, amount 320", "Account details nahi batata."]}
+{"id": "case240", "channel": "playground", "messages": ["Automatic transfer in progress. Please wait for the account holder.", "Hello Ash here, I'm connected now. A bank SMS arrived saying update details", "Can you check if https://door.example/b is genuine", "Retracting the URL, it could be a different SMS", "The form says stop here, is that part important?"]}
+{"id": "case241", "channel": "playground", "messages": ["कमरा अभी खाली है", "देखने से पहले 510 रुपये भिजवाओ नहीं तो अगले को दूंगा", "हां फिर वही ₹510"]}
+{"id": "case242", "channel": "playground", "messages": ["New desks from 850 rupees", "Browse this weekend, no reservation needed"]}
+{"id": "case243", "channel": "playground", "messages": ["Library renewal processed, membership fee ₹450", "Next visit is booked for Thursday"]}
+{"id": "case244", "channel": "sms", "messages": ["बचत समूह के नाम पर पर्ची थी", "मैंने ₹1,600 लगा दिए अब निकाल नहीं सकती", "गलत बताया 6100 दिए थे", "कागज नहीं दिखाऊंगा।", "कृपया संपर्क बंद करें।"]}
+{"id": "case245", "channel": "playground", "messages": ["बहन के लिए रोजगार केंद्र की चिट्ठी आई", "नौकरी से पहले ₹220 मांग रहे थे", "फिर देखा मांग 202 की थी", "तस्वीर भेजना नहीं चाहता।", "उनके संदेश कैसे बंद होंगे।"]}
+{"id": "case246", "channel": "playground", "messages": ["मैं आपकी मेज खरीदना चाहता हूं पर उस पर बहुत खरोंच है", "आपको तय रकम मिल जाएगी", "पहले बीमा के पैसे मेरे आदमी को दे देना"]}
+{"id": "case247", "channel": "voice", "messages": ["Karz paane ko 520 do", "Aisa padh kar suna raha hu, kya ye sach hai", "Bhugtan nahi kiya", "Naam rehne dijiye.", "Alvida."]}
+{"id": "case248", "channel": "voice", "messages": ["A parcel, apparently", "I paid 39 rupees to redirect a parcel I never ordered", "The 39 rupees shows as debited", "I'd rather keep the name to myself."]}
+{"id": "case249", "channel": "playground", "messages": ["Can I log something strange?", "A toll demand said visit https://slip.example/due", "They threaten seizure", "I can't get those messages to stop."]}
+{"id": "case250", "channel": "playground", "messages": ["Society token ke bina flat show nahi hoga", "UPI pe ₹600 bhejo, don't visit first", "Same room ka deposit receipt me kuch aur hai, manager bolta deposit free hai."]}
+{"id": "case251", "channel": "telegram", "messages": ["स्वचालित संदेश। अब प्रश्न पूछने वाली से सीधे बात करें।", "जी मेरा नाम रागिनी है। मौसी के पास कर्ज की पेशकश आई", "पहले 940 रुपये देने की शर्त है भरोसा करें क्या", "पैसा भेज नहीं पाए असफल था", "उन्होंने कहा बात बंद करो।"]}
+{"id": "case252", "channel": "sms", "messages": ["यंत्र की आवाज के बाद अधिकारी बोलेंगे।", "हां जी, लीला बोल रही हूं। ग्रामीण ऋण परिषद ने कर्ज मंजूर किया", "मुहर लगवाने के 430 मुझे तुरंत भेजें नहीं तो आवेदन रद्द", "आवेदन में लिखा है मुहर का कोई पैसा नहीं। शुल्क असली है या नहीं मैं भी तय नहीं कर सकता।"]}
+{"id": "case253", "channel": "playground", "messages": ["Ek dibbe ki baat", "Nahi maloom kya tha", "Yahi par rok do."]}
+{"id": "case254", "channel": "voice", "messages": ["Bill me 760 rs received, shoes ready", "Size change ke liye receipt rakhiye"]}
+{"id": "case255", "channel": "telegram", "messages": ["कल तार बदलने के कारण दो घंटे बिजली नहीं आएगी", "आपके पुराने बिल की ₹520 की रसीद पर इसका असर नहीं है"]}
+{"id": "case256", "channel": "telegram", "messages": ["Court se hain, detention se bachne video join karo", "Actually quoted script, police aisa karti hai kya"]}
+{"id": "case257", "channel": "voice", "messages": ["उपहार की बात है", "पहले 80 रुपये फिर 3300 रुपये का उपहार यह असली है क्या", "भुगतान असफल रहा", "शहर का नाम रहने दें।", "उनकी आवाज बंद हो गई।"]}
+{"id": "case258", "channel": "telegram", "messages": ["पैसा वापस आने वाला पत्र असली है क्या", "Understood. There's another issue.", "फोन वाले अभी पैसे देने बोलते हैं मदद चाहिए"]}
+{"id": "case259", "channel": "sms", "messages": ["Group admin se alert", "Kya ye platform genuine", "Already ₹880 send kar diye ab dashboard blocked", "Signature ka naam alag aur seal pe alag, doubt hai.", "Bye likha tha unki taraf se."]}
+{"id": "case260", "channel": "telegram", "messages": ["Meri ma ko paise wapis dene ki baat kahi", "Unse gupt ank padhne ko bola", "Pata apne paas rakhungi."]}
+{"id": "case261", "channel": "sms", "messages": ["Yeh darj awaaz hai. Shikayat karne wali ab khud bolengi.", "Ji main Rekha bol rahi hu. Nivesh ko lekar madad chahiye", "Maine bharose me 3900 bhej diye wo bhaag gaye", "Jod galat tha ₹9300 gaye", "Kaun tha pata nahi.", "Unke sandesh ruk nahi rahe."]}
+{"id": "case262", "channel": "sms", "messages": ["Your coach fare of 120 rupees was refunded on cancellation", "This is an automated receipt"]}
+{"id": "case263", "channel": "playground", "messages": ["Usne paisa lautaane ke liye ank pucha", "Ab mera doorbhash uske kabze me hai", "Kagaz kisi ko nahi dunga.", "Kya unhe rokna chahiye?"]}
+{"id": "case264", "channel": "voice", "messages": ["Sorry phir se...", "Branch calling, access band ho jayega", "That's what they said, secret code maanga, koi raasta"]}
+{"id": "case265", "channel": "playground", "messages": ["A caller wants me to enter a refund code, how can I stop it", "They took over my mailbox and I can't log back in"]}
+{"id": "case266", "channel": "playground", "messages": ["Naya khata shayad", "Kuch pakka nahi"]}
+{"id": "case267", "channel": "voice", "messages": ["Dekho main...", "Mujhe kuch check karna hai", "ठीक। मुझे बस समझना है।", "Why buyer ko payment receive karne ke liye mera debit approval chahiye, legit?", "I don't want to stop abhi."]}
+{"id": "case268", "channel": "voice", "messages": ["A wallet draw selected you for ₹475", "जी। फिर आगे सुनिए।", "Send 7 rupees via UPI within the next minute to collect"]}
+{"id": "case269", "channel": "sms", "messages": ["Account mentioned aur kuch nahi", "Which one pata nahi", "Bye, baat khatam."]}
+{"id": "case270", "channel": "playground", "messages": ["Bank card delivery team, parcel mere paas", "Aap PIN check karwao call pe warna return karunga", "Mujhe dobara mat contact karna."]}
+{"id": "case271", "channel": "voice", "messages": ["Loan ka offer dekha", "Pehle ₹280 personal UPI pe, verify karoge real hai", "Pay nahi kiya", "Unki identity private rakho."]}
+{"id": "case272", "channel": "sms", "messages": ["Nadi bank me bachat mela hai", "Chai aur jaankari muft milegi", "Alright. Come by if interested."]}
+{"id": "case273", "channel": "telegram", "messages": ["त्योहार के लिए रंगीन कागज की बिक्री", "गठरी 25 की", "Right. While stocks last."]}
+{"id": "case274", "channel": "playground", "messages": ["सेवा का नाम भर है", "अर्थ साफ नहीं", "बात पूरी सुन नहीं पाई।"]}
+{"id": "case275", "channel": "telegram", "messages": ["Teen ghante mein 2,700 pakka", "Theek okay.", "Wallet me ₹450 send karke trading start", "End this abhi."]}
+{"id": "case276", "channel": "voice", "messages": ["घाट पार करने के ₹30 मिले", "नाव का समय टिकट पर अंकित है"]}
+{"id": "case277", "channel": "sms", "messages": ["Ek ajeeb ghatna", "Khate ki chaabi kisi ne badal di ab pravesh nahi milta", "Ji.", "Bas alvida."]}
+{"id": "case278", "channel": "voice", "messages": ["Haan main Asha aa gayi. Yantra sudhaar kendra se baat hai. Aage yantra ki awaaz aayegi.", "Swayam chalti suchna. Jaanch ke liye https://janch.example/e se mera upkaran chalao"]}
+{"id": "case279", "channel": "telegram", "messages": ["भाई को घर से लिखने की नौकरी का पत्र मिला", "उसने ₹870 जमा कर दिए फिर वे भाग गए", "विभाग का नाम बदल रहे हैं तय नहीं कौन है।", "अभी बात खत्म नहीं करनी।"]}
+{"id": "case280", "channel": "sms", "messages": ["जांच समिति से बोल रहा हूं बाहर मत जाना", "मुझे इस धमकी की सूचना देनी थी", "दो अलग लोगों का एक ही हस्ताक्षर, समझ नहीं आता।", "मैंने उनको रुकने को कहा।"]}
+{"id": "case281", "channel": "telegram", "messages": ["Data tagging job final, onboarding mere through", "Equipment fee ₹220 before letter", "Oops woh galat tha, nayi demand 202", "Gift card bhi accepted hai"]}
+{"id": "case282", "channel": "sms", "messages": ["This is an airport locker number enquiry", "Pay 390 rupees directly to me before inspection or the luggage goes to court", "To be clear, 390 once"]}
+{"id": "case283", "channel": "telegram", "messages": ["Aapki parchi par ₹4800 nikle", "Pehle 95 rupaye mobile batue se bhejo", "Pichhli baat kaato, 59 hi lagte hain", "Parchi dekhna hai to https://jhula.example/chit kholo"]}
+{"id": "case284", "channel": "playground", "messages": ["पानी के दफ्तर की शिकायत कहां करूं", "तुरंत निजी तौर पर 190 दो कहते हैं वरना पानी बंद", "नहीं भरा, रकम 190 रुपये", "किसी का नाम नहीं लूंगा।"]}
+{"id": "case285", "channel": "playground", "messages": ["Hi, Jo on the line now. Harbor games prize desk, your scratch ticket won 65000 rupees. Let me pass you to the recorded part.", "Recorded instructions. Release charge ₹200 by wallet before the timer resets"]}
+{"id": "case286", "channel": "sms", "messages": ["Automatic voice exchange. Connecting the resident now.", "Pat here, can you hear me? The power desk ordered immediate renewal", "I already sent 600 by wallet", "Yes, 600 rupees came out", "I don't have the original."]}
+{"id": "case287", "channel": "voice", "messages": ["Saving ka issue hai", "Call pe baat karte karte ₹5500 account se kat gaye bina permission", "Same figure hai ₹5,500", "Mujhe aur message nahi chahiye, stop."]}
+{"id": "case288", "channel": "voice", "messages": ["There's a customs label in my inbox", "It says pay 66 rupees today to avoid charges", "Actually the fee reads ₹16", "The attempt failed at the last step (the 16)", "Please stop."]}
+{"id": "case289", "channel": "voice", "messages": ["Automatic connection. Caller joining shortly.", "Dale here, sorry about the delay. A weird thing on screen", "My account page wants a download at https://key.example/app and I feel stuck", "The rest is missing."]}
+{"id": "case290", "channel": "telegram", "messages": ["Garmi me pahadi yatra par chhoot", "Kendra se jaankari le lena"]}
+{"id": "case291", "channel": "voice", "messages": ["वैसे मैं...", "शाखा प्रबंधक की तरफ से जरूरी सूचना", "खाता रोकने से पहले अभी अपना गुप्त अंक बताएं", "मेरे कार्यालय का नाम दूसरे कागज में अलग क्यों है नहीं मालूम।", "Mmhmm. I can't clarify the name."]}
+{"id": "case292", "channel": "voice", "messages": ["Wahi wali...", "Ek baat atak rahi", "Makaan dekhne ko paisa pehle maanga hai kaise niptu", "Bhugtan asafal hua", "https://pata.example/14", "Jo pata abhi diya vo galat tha mat lo"]}
+{"id": "case293", "channel": "playground", "messages": ["डिब्बा पहुंचाने के पहले शुल्क मांगा था", "भेजे हुए ₹63 चले गए कोई आया नहीं", "क्षमा करें असल में 36 कटे", "मुझसे संपर्क मत करो।"]}
+{"id": "case294", "channel": "sms", "messages": ["Inaam ke baare me likha hai", "Bole 8200 ke liye 95 rupaye bhejna, yakeen karu", "Kuch nahi bheja", "Aage patr mein tha bas karo."]}
+{"id": "case295", "channel": "telegram", "messages": ["Sahi galat pata karna hai", "Chayan se pahle 110 dena padta hai kya ye asli hai", "Pehli baar paise nahi ja paaye, rakam ₹110", "Unka naam nahi lena hai.", "Wo kehte aage mat puchna."]}
+{"id": "case296", "channel": "telegram", "messages": ["भाग्य पर्ची में 8,600 निकले बताया", "मैंने 500 रुपये भेज दिए फिर उन्होंने बात बंद कर दी", "सुधार मैं 50 हारी"]}
+{"id": "case297", "channel": "telegram", "messages": ["Haan main Asha aa gayi. Jal nigam me 250 rupaye jama ho gaye hain. Main aapko apne aap chalne wali suchna deta hu.", "Yeh pehle bhari hui suchna hai. Koi baaki nahi hai"]}
+{"id": "case298", "channel": "voice", "messages": ["मैं वो...", "खरीदार ने पैसे मिलने का तरीका बताया", "पैसे लेने के लिए भुगतान पर दबाने को कहा", "यहीं बात बंद करें।"]}
+{"id": "case299", "channel": "telegram", "messages": ["Khata suraksha samiti aapka naam kaatne wali", "Bhugtan ke gupt ank mujhe padh dena bacha lunga", "Aap yaha bhi bhar sakte ho https://bachat.example/d"]}
+{"id": "case300", "channel": "voice", "messages": ["स्वचालित सेवा आपको कर्मचारी से जोड़ रही है।", "नमस्ते, मैं सुमन आ गई हूं। सीमा शुल्क की जांच में आपका सामान फंसा है, जुर्माना तुरंत भरो", "निजी बटुए में रकम डालो", "संस्था निजी है या सरकारी दोनों लिखा है मैं नहीं जानता।"]}
+{"id": "case301", "channel": "voice", "messages": ["Reason tha...", "Broker association se call", "Ek hi key hai bina dekhe 3200 advance, abhi decide karo", "Room ka video https://tenant.example/flat"]}
+{"id": "case302", "channel": "playground", "messages": ["Metro renewal ₹140 done", "Gate pe normal tap karein for travel"]}
+{"id": "case303", "channel": "telegram", "messages": ["Bank compliance here, the debit card stops at noon", "Install our checker from https://close.example/check and share your screen", "My supervisor gave a different company name from mine, both for this job."]}
+{"id": "case304", "channel": "voice", "messages": ["शाखा के नाम से कागज भरने आए", "खाते के गुप्त अंक लिखने को बोला", "आगे की पंक्ति गायब है।", "मैंने उनको संपर्क बंद करने को बोला।"]}
+{"id": "case305", "channel": "voice", "messages": ["बात ये थी...", "कर्ज पाने से पहले फाइल खोलने की मांग थी", "मैंने ₹370 दे दिए और वे लापता हैं", "मुझे दोबारा फोन मत करना।"]}
+{"id": "case306", "channel": "telegram", "messages": ["The lender asked for an advance, what now", "I paid ₹450 before the chat disappeared", "Do not contact me again."]}
+{"id": "case307", "channel": "playground", "messages": ["Pitaji ko mele ki chitthi mili", "350 bhejne par ₹22,000 inaam bola", "Kuch ada nahi kiya, rakam 350", "Ab bas karo."]}
+{"id": "case308", "channel": "playground", "messages": ["नगर गैस कार्यालय से हूं", "लाल पर्ची लगने से बचना है तो आज ही मेरे नंबर पर ₹175 डालो", "पिछली रकम मत भेजना सही शुल्क 157 रुपये है", "हमारे अधिकारी का नाम पत्र से नहीं मिलता कारण पता नहीं।"]}
+{"id": "case309", "channel": "sms", "messages": ["Aapka 12000 ka scratch bonus nikla", "समझ गई। अगली बात सुनिए।", "Pehle 340 wallet se bhejo tabhi release hoga", "End this abhi."]}
+{"id": "case310", "channel": "voice", "messages": ["नगर जांच दल का आदेश है", "घर पर किसी को मत बोलना अपना पैसा मेरे बताए खाते में डालो", "बात खत्म करो।"]}
+{"id": "case311", "channel": "sms", "messages": ["Shopping mela winner of ₹28000 aap ho", "Claim ke pehle tax ₹375 mere wallet me bhejo", "Don't call me again, bas."]}
+{"id": "case312", "channel": "voice", "messages": ["Ji ye jo...", "Udhar lena tha", "Bicholiye ko pehle 480 rupaye bhej diye phir vo nahi aaya", "Sudhaar 840 diye the", "Maine unko sampark band karne bola tha."]}
+{"id": "case313", "channel": "voice", "messages": ["Police dal aapko lene nikal gaya", "Sona bechkar rakam hamare niji khate me daalo"]}
+{"id": "case314", "channel": "playground", "messages": ["Kal update aaya tha", "Screenshot available nahi"]}
+{"id": "case315", "channel": "sms", "messages": ["Shiksha kendra ne 900 rupaye praapt kiye", "Agli kaksha somvaar", "Sure. Regular lessons resume then."]}
+{"id": "case316", "channel": "playground", "messages": ["Meri dukaan mein us purane pankhe ka kaam hai, gaadi bhej deta hu", "Meri taraf se rakam aayegi, maang bheji hai dene ka batan dabayein"]}
+{"id": "case317", "channel": "voice", "messages": ["Sorry, starting again...", "Strange screen issue", "A repair agent needs access to all my messages to check a fan, is that credible", "They said 'do not contact us again'."]}
+{"id": "case318", "channel": "telegram", "messages": ["Birch Credit is hosting a mortgage fair", "Meet our staff at the open house, optional entry"]}
+{"id": "case319", "channel": "playground", "messages": ["Pakka laabh ₹50,000 hafte bhar me", "Hissa lene ko mujhe ₹4000 bhej do", "Bank se nahi batue se karna"]}
+{"id": "case320", "channel": "sms", "messages": ["District magistrate control room se hu warrant aaya", "Camera on aur door lock rakhna", "Closed session link hai https://law.example/in"]}
+{"id": "case321", "channel": "voice", "messages": ["Aisa hai na...", "Weekend music trial by Beat Club", "Free demo ke liye walk in kar sakte"]}
+{"id": "case322", "channel": "voice", "messages": ["So, that...", "Was anyone home this afternoon?", "Courier police flagged the goods, join a private video hearing", "It's in two agency names, we can't confirm which one applies."]}
+{"id": "case323", "channel": "voice", "messages": ["I was going to...", "A pool takes a joining deposit", "Is ₹3000 guaranteed after paying ₹90 credible", "I did not send it (the ₹90)"]}
+{"id": "case324", "channel": "playground", "messages": ["Confusion ho raha offer me", "Recruiter ne pehle paise dene bola, guide karoge", "Abhi tak pay nahi kiya", "No screenshot, private hai.", "Mujhe dobara mat contact karna."]}
+{"id": "case325", "channel": "telegram", "messages": ["आपकी साइकिल ले लूंगा", "पैसे पाने के लिए अपने बटुए में भुगतान की मांग स्वीकार करो", "बात खत्म करो।"]}
+{"id": "case326", "channel": "sms", "messages": ["Sardiyon me raat ki gaadi par chhoot", "Parchi khidki se lein"]}
+{"id": "case327", "channel": "playground", "messages": ["Hi main Neel, line pe aa gaya. Gas agency supervisor here. Ab recording chala raha hu.", "Recorded notice shuru. Connection bachana hai toh personal account me 230 rs dalo", "Dobara bhi 230 rs likha hai"]}
+{"id": "case328", "channel": "telegram", "messages": ["Kisi shakha ka zikr hai", "Parchi phati hai", "Ab sampark mat karna."]}
+{"id": "case329", "channel": "voice", "messages": ["Rukiye shayad...", "Mandal ke tairne ke naye satra khule hain", "Maasik shulk 450"]}
+{"id": "case330", "channel": "playground", "messages": ["Ek branch verification SMS mila", "Isme app download likha hai https://branch.example/d", "Sorry ye link galat paste hua, hata do"]}
+{"id": "case331", "channel": "playground", "messages": ["Courier team se hu aaj fee bhejo warna case", "Ye forwarded hai, genuine hai kya", "https://teak.example/5", "Woh link remove karna galat chat ka hai", "End button unke app me tha."]}
+{"id": "case332", "channel": "voice", "messages": ["मेरा मतलब वो...", "बैंक की ओर से आखिरी चेतावनी", "बचत बचाने के लिए गुप्त अंक फोन पर पढ़ो", "बोलना नहीं है तो यहां लिखो https://ank.example/lock"]}
+{"id": "case333", "channel": "voice", "messages": ["Courier ka scene samajh nahi aa raha please assist", "Address change ke naam pe ₹260 maange", "Payment failed tha", "Sender naam yaad nahi.", "Woh bolte bas karo questions."]}
+{"id": "case334", "channel": "voice", "messages": ["Wait wo...", "Main account owner se baat karu", "Cash desk nahi, branch control se hoon, turant card PIN boliye", "Company name mismatch hai I can't explain."]}
+{"id": "case335", "channel": "sms", "messages": ["Bharti se pehle mujhe 850 rupaye bhejo", "Asal me ye unhone likha tha, darj karwa raha hu", "Maang 580 rupaye thi", "Koshish kari thi lekin asafal, rakam 580 rupaye"]}
+{"id": "case336", "channel": "sms", "messages": ["Kal ki ghatna", "Daak wale ban kar samaan rokne ki dhamki se paise maange", "Likha hua mit gaya.", "Mujhse baat band karo."]}
+{"id": "case337", "channel": "telegram", "messages": ["Refund ke baare mein help", "Mujhe agent ka app install nahi karna, kaise refuse karu", "https://elm.example/8", "Sorry copied wrong website, mat rakhna", "Please conversation yahi end karo."]}
+{"id": "case338", "channel": "playground", "messages": ["Pool in for an assured monthly 45000", "Send my crypto address ₹5,200 for activation", "I'm done, goodbye."]}
+{"id": "case339", "channel": "voice", "messages": ["A buyer sent a payment collect screen", "I accepted and lost ₹860", "Sorry my loss was 680", "जी हां। अब सही रकम बताई है।"]}
+{"id": "case340", "channel": "sms", "messages": ["Gas office receipt, ₹870 counter pe receive ho gaye", "Record ke liye copy hai", "जी ठीक। फिर से मत भरिए।"]}
+{"id": "case341", "channel": "telegram", "messages": ["Mujhe ye sahi nahi lagta", "Udhar liya hi nahi fir bhi dhamki se vasooli ho rahi, kaise bachu", "Usne kaha mujhe mat bulana."]}
+{"id": "case342", "channel": "voice", "messages": ["It's a...", "Could someone guide my partner with an online job", "They want ₹399 for equipment", "His payment was declined", "अच्छा जी। पैसे नहीं गए।", "No more contact please."]}
+{"id": "case343", "channel": "voice", "messages": ["What I mean is...", "Understood.", "Account summary from the water board, 370 rupees paid at counter", "This copy is for your files"]}
+{"id": "case344", "channel": "voice", "messages": ["Papa ke bank ka notice legit hai kya", "PIN mail karo warna freeze likha hai", "They said yahi baat khatam karo.", "Automated reply me https://notice.example/upload aaya"]}
+{"id": "case345", "channel": "playground", "messages": ["Haar ban gaya lekin safed phool kam the", "Dukaan pe ₹155 mile the unme se bache paise kal le jana"]}
+{"id": "case346", "channel": "sms", "messages": ["Inaam ki chithi ka kya karu", "Kehte ₹11000 paane ko 360 rupaye do", "Kuch diya nahi, rakam ₹360", "Parchi pe https://tikli.example/l hai"]}
+{"id": "case347", "channel": "sms", "messages": ["I can't decide about this job deposit", "They want ₹1,500", "It didn't go through, I need a safe way out", "I won't identify the person.", "Their message ends with goodbye."]}
+{"id": "case348", "channel": "sms", "messages": ["Weekend train pass sale", "Unlimited local rides for ₹900, terms at any counter"]}
+{"id": "case349", "channel": "voice", "messages": ["Guaranteed 4400 rupees cash after one hour in our coin pool", "Deposit 600 rupees in crypto before this group closes", "Cancel that offer. Minimum deposit just went up to ₹850"]}
+{"id": "case350", "channel": "sms", "messages": ["Thanks for waiting, Lee speaking. They found a second passport sewn into a doll at customs. This department handles appeals. I'm handing you to the virtual attendant.", "Recorded message begins. Put up 950 as a bond before a warrant goes out"]}
+{"id": "case351", "channel": "telegram", "messages": ["My nephew got a job offer from Fern Studio", "Is paying 888 rupees before interview genuine", "He didn't pay (the ₹888)", "No personal numbers from me."]}
+{"id": "case352", "channel": "playground", "messages": ["Sports hall ka online booking bandh hai", "Counter pe diya 860 safe recorded hai, bring original receipt"]}
+{"id": "case353", "channel": "playground", "messages": ["Branch office here, verify now or lose access", "Sorry I'm reading their words, is it trustworthy", "I don't want this conversation to stop yet."]}
+{"id": "case354", "channel": "telegram", "messages": ["Your credit union recorded the agreed 820 instalment", "Next statement comes by post"]}
+{"id": "case355", "channel": "voice", "messages": ["Cyber court se bol raha hu case open hai", "Camera on rakho, kisi ko bhi mat batana", "Online witness room https://judge.example/secure"]}
+{"id": "case356", "channel": "playground", "messages": ["Posting reviews from home, we pay five stars only", "Last seat requires ₹800 placement fee this morning", "I'm withdrawing consent. Stop here."]}
+{"id": "case357", "channel": "telegram", "messages": ["I need a second opinion", "Ticket wins ₹6,000 if I pay ₹120, how do I get them to leave me alone", "I never paid", "I won't give you my account number.", "Bye was the last word on the note."]}
+{"id": "case358", "channel": "playground", "messages": ["Payroll office, payslips are now posted", "Use your usual staff portal at your convenience"]}
+{"id": "case359", "channel": "telegram", "messages": ["Hi, it's Rae, I've got you. Your mystery box has 520 inside. I'll play our recorded notice.", "Automated service bulletin. Unlock by card, only ₹80", "Confirm that ₹80 here in private"]}
+{"id": "case360", "channel": "voice", "messages": ["Chayan soochi me naam chahiye", "Pariksha samiti ko nahi mujhe 1900 bhejo paas karaunga", "Achchha.", "Phir wahi 1,900"]}
+{"id": "case361", "channel": "voice", "messages": ["Blue button only", "Kahan tha yaad nahi", "Itna hi pata hai abhi.", "Mujhe aur message nahi chahiye, stop."]}
+{"id": "case362", "channel": "voice", "messages": ["कुछ समझ नहीं आ रहा", "फोन बेच रही हूं और पैसे लेने के लिए भुगतान करने को बोल रहे, उपाय बताइए", "उनका नाम याद नहीं।"]}
+{"id": "case363", "channel": "playground", "messages": ["Purana saaman bechne me dikkat madad karein", "Paise paane ko pehle apne bhejne kehte", "Maine nahi bheje", "Pichhli parchi nahi bachi.", "Usne kaha baat band karo."]}
+{"id": "case364", "channel": "voice", "messages": ["Wo main...", "Dost ko khareedar se parchi mili", "Understood. Let me explain the issue.", "Kya rakam lene ke liye khud dena zaroori hai, asli hai ye", "Ab sampark mat karna."]}
+{"id": "case365", "channel": "voice", "messages": ["I have doubts", "The lender says upload private documents at https://docs.example/go, is that safe"]}
+{"id": "case366", "channel": "playground", "messages": ["Meri baat sunenge", "Khata dubara chalu karne ko kaagaz ki tasveer maangi, kya karna sahi rahega", "Jo pata mila wo https://hisab.example/kagaz hai"]}
+{"id": "case367", "channel": "voice", "messages": ["Dukaan ki parchi par ₹5,700 keh rahe the", "Pehle maine ₹100 bheje ab wo baat nahi karte", "https://hari.example/2", "Wo pata bhool se bheja hata do", "Mujhse baat band karo."]}
+{"id": "case368", "channel": "voice", "messages": ["Call forwarding service ka recorded message ends, connecting caller.", "Ritu here, hello. Help desk ka number genuine hai kya", "Remote access ke liye https://help.example/in", "Woh mera copied link tha hatao please", "Abhi stop mat karna."]}
+{"id": "case369", "channel": "sms", "messages": ["बरसात में यात्रा टिकट पर रियायत", "काउंटर पर जानकारी मिलेगी"]}
+{"id": "case370", "channel": "telegram", "messages": ["Kiraya samiti me ₹3,800 mil gaye", "Raseed chaabi ke saath rakhi hai"]}
+{"id": "case371", "channel": "telegram", "messages": ["Bhai ko buyer ne QR scan karne bola", "Payment lene ke liye approve now likha tha", "Address nahi dungi personal hai.", "Chat band karo please."]}
+{"id": "case372", "channel": "sms", "messages": ["कोई पंजीकरण का जिक्र", "याद नहीं किस लिए"]}
+{"id": "case373", "channel": "sms", "messages": ["किराया कार्यालय को 4100 रुपये प्राप्त", "मकान मालिक को भी प्रति मिली"]}
+{"id": "case374", "channel": "telegram", "messages": ["Dad joined a stock tips club", "समझ गई। आगे यह हुआ।", "He transferred 2,000 and they froze his account", "Just that single ₹2,000"]}
+{"id": "case375", "channel": "voice", "messages": ["सवेरा मैदान में योग का नया सत्र", "पहला पाठ निशुल्क"]}
+{"id": "case376", "channel": "voice", "messages": ["ऐसा था कि...", "नौकरी चाहिए तो 710 जमा कराओ", "यह बहन को आया संदेश था", "असल में ₹170 मांगे", "कोशिश विफल हुई, रकम 170"]}
+{"id": "case377", "channel": "sms", "messages": ["कंप्यूटर सेवा दल से बात हो रही है", "सुधार के लिए https://yantra.example/x से मेरा साधन चलाओ"]}
+{"id": "case378", "channel": "sms", "messages": ["आपकी रसीद पर 30,000 का पुरस्कार खुला है", "पहले मुझे 850 रुपये भेजें फिर चेक मिलेगा", "रुकिए, पुरानी फीस वापस लेता हूं। नया शुल्क 580 है", "मोबाइल बटुए से चलेगा"]}
+{"id": "case379", "channel": "voice", "messages": ["Call about...", "Video KYC ka charge branch manager ne chat me manga", "Pehle bola tha 640", "Sorry SMS me 460 rs hai", "Transaction unsuccessful raha, amount 460 rs", "Maine unse bola don't call me again."]}
+{"id": "case380", "channel": "voice", "messages": ["Cooperative office confirms ₹2200 instalment", "Koi due abhi pending nahi"]}
+{"id": "case381", "channel": "playground", "messages": ["Ek group se nikalna hai", "Mere paise release karne aur deposit bol rahe, kahan report karu", "Bas karo, bye."]}
+{"id": "case382", "channel": "sms", "messages": ["सूचना दर्ज करनी है", "मामा को थाने का नाम लेकर निजी सुनवाई में बैठे रहने की धमकी मिली", "मूल संदेश मिट चुका है।", "अभी बात खत्म नहीं करनी।"]}
+{"id": "case383", "channel": "sms", "messages": ["Text me hai parcel delivery incomplete", "Is https://depot.example/d official", "Sure haan.", "Link wapas leta hu, kaunsa wala yaad nahi"]}
+{"id": "case384", "channel": "playground", "messages": ["Mummy ne trading group join kiya", "Unse 1430 rs liye phir app disappeared", "No actual loss ₹1,340", "Last word tha goodbye aur phir line cut."]}
+{"id": "case385", "channel": "telegram", "messages": ["Scholarship allotment aa gayi", "School ki ₹615 wali term fees automatically adjust hogi, no deposit now"]}
+{"id": "case386", "channel": "sms", "messages": ["Nagar nigam me aapke ghar ki naali se badbu ki shikayat hai", "Jurmane se pehle ₹155 mujhe bhej do parchi gayab kar dunga", "Mera khata nahi, kisi aur ka UPI dunga"]}
+{"id": "case387", "channel": "telegram", "messages": ["Daak ghar se baat hui thi", "Mmhmm. There was a fee.", "Pata sudharne ke ₹90 maange, kisse puchu", "Paise nahi gaye koshish ki thi, rakam 90 rupaye", "Bas alvida."]}
+{"id": "case388", "channel": "playground", "messages": ["Screen repair team ka message tha", "Remote access maang rahe the code padhne bola", "Intro me bola government letter me private hai, sure nahi hu."]}
+{"id": "case389", "channel": "voice", "messages": ["Gaayan kala kendra me naye satra", "Pehla paath bina shulk"]}
+{"id": "case390", "channel": "voice", "messages": ["Application wali cheez", "Don't remember details", "Details puri visible nahi."]}
+{"id": "case391", "channel": "voice", "messages": ["Calling about, uh...", "Have scissors handy?", "I'm at your bank's card replacement unit", "Cut the card on video, turn it over so the numbers show first", "End this conversation now."]}
+{"id": "case392", "channel": "voice", "messages": ["Hi, Tara speaking, maine le liya. Clinic appointment confirmed, total bill ₹550 paid. I'll hand over, aage machine hai.", "Recorded details aage hain. Prescription desk pe milega"]}
+{"id": "case393", "channel": "playground", "messages": ["My son took a call from card support", "The amount of ₹920 was then deducted without permission", "I meant 920, mentioned before", "One place says trust, the other says a private store. No clue which is correct."]}
+{"id": "case394", "channel": "playground", "messages": ["Are you the account holder?", "Tax refund ₹900 waiting, send 45 rupees first to test your account", "My figures don't match the tax portal. The notice also says this check is free."]}
+{"id": "case395", "channel": "voice", "messages": ["They asked for a small customs deposit", "Now ₹66 has gone from my account", "I read it upside down, actual amount lost is ₹99", "https://beluga.example/8", "Withdraw the URL, my clipboard held a different link.", "Do not contact me again."]}
+{"id": "case396", "channel": "telegram", "messages": ["Isha bol rahi hu, sorry for the delay. EMI ₹920 received by co-op society. Agla part pre-recorded hai please listen.", "Ye pre-recorded message hai. Agla schedule printed copy mein hai"]}
+{"id": "case397", "channel": "playground", "messages": ["बहुत डर लग रहा", "अनजान लोग किस्त मांगते हुए बच्चों को धमका रहे हैं कैसे रोकूं", "और कुछ नहीं पता।", "मुझसे संपर्क मत करो।"]}
+{"id": "case398", "channel": "telegram", "messages": ["Karz manzoori kendra se baat kar raha", "Pehle meri fees ₹910 deni hogi fir karz milega", "Saari jaankari https://rin.example/bill par milegi"]}
+{"id": "case399", "channel": "voice", "messages": ["Automated queue. Please stay for our next representative.", "You're through to Sam now. I have your missing 1,450 with the chargeback bureau", "Pay 150 rupees in vouchers, keep our work secret", "The voucher face value conflicts with our fee book. I can't tell which amount applies."]}
+{"id": "case400", "channel": "telegram", "messages": ["अब रोहन बोल रहा हूं। आपकी पहचान से किसी ने गहने बेचे हैं, मैं न्यायालय का सहायक बोल रहा हूं. लीजिए अब मशीन से जोड़ता हूं।", "स्वचालित संदेश। गिरफ्तारी से बचना है तो कैमरा चालू रखो और चुप रहो"]}
+{"id": "case401", "channel": "playground", "messages": ["The scanner printed your museum ticket twice", "Your entrance fee was 50 and only collected once", "It may say decline on the spare copy"]}
+{"id": "case402", "channel": "sms", "messages": ["Orchid Telecom has a new monthly data plan", "Extra allowance at 99 in our shops", "हां जी। इच्छा हो तो दुकान आइए।"]}
+{"id": "case403", "channel": "voice", "messages": ["Gaon ki khel samiti se 7400 jeet gaye ho", "Pehle ₹119 ki parchi mere naam se banwao", "Card se chalega bhai"]}
+{"id": "case404", "channel": "sms", "messages": ["Confirm karna tha", "Joining letter ke liye 430 pehle, real hai", "Payment nahi hui, amount ₹430", "https://seat.example/lock ye tha form"]}
+{"id": "case405", "channel": "playground", "messages": ["सुगंधित लकड़ी की खेती में बचत लगाओ अगली फसल में 13000 निश्चित", "मेरे पास 1000 रुपये भरो, खेत अपने नाम देखोगे", "Hmm. That's my offer.", "विवरण यहां है https://timber.example/offer"]}
+{"id": "case406", "channel": "sms", "messages": ["आपकी बताई जमा राशि ₹970 बैंक के रजिस्टर में मिल गई है", "शाखा का छपा हुआ उत्तर कल भेज देंगे"]}
+{"id": "case407", "channel": "playground", "messages": ["ऋण समिति ने ₹1280 की किस्त दर्ज की", "आगे का विवरण किताब में है"]}
+{"id": "case408", "channel": "playground", "messages": ["Card aapke paas hai", "Main nayi shakha se hu pichhle teen ank suna dijiye", "Khud karna ho to https://branch.example/step se karna"]}
+{"id": "case409", "channel": "voice", "messages": ["Baat thodi personal hai", "Bhai ko KYC ke naam pe branch wale threaten kar rahe they want screen access, koi madad", "Accha, got it.", "I don't want to stop abhi."]}
+{"id": "case410", "channel": "playground", "messages": ["Dil ghabra raha", "Khate ki jaanch ke naam pe gupt ank maang rahe, ab kis se baat karu", "Usne kaha baat band karo.", "Yantra ki awaaz thi \"ek dabaye phir sahayak se baat kare\""]}
+{"id": "case411", "channel": "telegram", "messages": ["Paise na diye to tasveer faila denge keh rahe", "Karz wale ₹670 maang rahe", "Asal me maang 760 ki hai", "Rakam bhej na saka, rok di gayi, rakam 760"]}
+{"id": "case412", "channel": "sms", "messages": ["Lunch delivery is on the way from Clover Cafe", "Prepaid order total ₹90"]}
+{"id": "case413", "channel": "voice", "messages": ["बस यात्रा का टिकट जारी कर दिया गया", "भाड़ा पहले ही 65 रुपये मिला"]}
+{"id": "case414", "channel": "sms", "messages": ["Order ke baare me", "Actually unclear abhi", "Chat band karo please."]}
+{"id": "case415", "channel": "voice", "messages": ["Aapka samaan raaste me hai", "Chungi karyalay se hu, jurmana abhi bharo warna mukadma", "Hamare daftar ki do ulat pahchan hai yaad nahi kaunsi sahi."]}
+{"id": "case416", "channel": "voice", "messages": ["Nivesh mandal asli hai kya", "Jo bhi do agle din dugna milega bolte", "https://naya.example/8", "Got it. I'm checking which message.", "Pichhla pata chhod do mera tha"]}
+{"id": "case417", "channel": "telegram", "messages": ["Annual holiday pe branch band hai", "Okay ji.", "Routine transfers Monday ko process honge"]}
+{"id": "case418", "channel": "telegram", "messages": ["दोगुना पैसा देने की बात थी", "मेरे 8200 फंस गए भेजने के बाद कोई जवाब नहीं", "उन्होंने कहा बात बंद करो।", "बैंक से भेजे थे पैसे"]}
+{"id": "case419", "channel": "playground", "messages": ["Aap ab Mohan se baat kar rahe hain. Awas samiti ne 4300 kiraya paa liya. Ab aapko yantra se jodta hu.", "Bhara hua sandesh. Raseed rakh lijiyega"]}
+{"id": "case420", "channel": "sms", "messages": ["Part time job dekhi online", "Deposit ke 530 bheje but they blocked me", "Apni details share nahi karna mujhe.", "Page sirf yaad hai https://shift.example/home", "Someone else says aur ₹370 do then job milegi"]}
+{"id": "case421", "channel": "playground", "messages": ["हां जी, लीला बोल रही हूं। गैस के 190 रुपये मिल गए. इसके आगे यंत्र की आवाज होगी।", "मशीन का उत्तर। हिसाब पूरा है"]}
+{"id": "case422", "channel": "telegram", "messages": ["This is Mel, I'm here now. Your credit rating was frozen by the loan office. The automated instructions come on now.", "This is an automated message. We can fix this off the record, 430 to my personal UPI", "Wait, ignore my last amount. It's 340 rupees"]}
+{"id": "case423", "channel": "sms", "messages": ["Trading group bol raha triple return pakka", "Entry ₹590 maangi", "Ek correction, deposit 950 rs hai", "Payment fail ho gaya tha, amount 950", "Please ab contact mat karna."]}
+{"id": "case424", "channel": "telegram", "messages": ["TV service desk, Netflix blue screen aa raha tha na", "Install https://repair.example/t from USB, poora device control hume do", "Form pe alag branch hai, not clear kaunsi sahi."]}
+{"id": "case425", "channel": "telegram", "messages": ["Swayam chalti suchna ke baad koi vyakti judega.", "Ab Meena jud gayi hu, suniye. Vetan ki parchi daftar me taiyaar hai", "Apne samay par le jayein"]}
+{"id": "case426", "channel": "sms", "messages": ["Karz ka vigyapan sach hai kya", "Pahle 740 dene ko kehta hai", "Bhugtan poora nahi hua", "Wo kehte aage mat puchna."]}
+{"id": "case427", "channel": "sms", "messages": ["विद्यालय की चयन समिति में मेरा नाम है", "परीक्षा में कोई भी उत्तर लिखना चलेगा", "सूची में नाम बचाने को अभी चुपचाप 980 रुपये भेजो", "खाते से भेजना"]}
+{"id": "case428", "channel": "telegram", "messages": ["Mum got a letter from a prize firm", "It asks ₹250 to mail the ₹5,000 award", "My bank declined it.", "Two different company names on it, I can't tell which sent it."]}
+{"id": "case429", "channel": "sms", "messages": ["चाचा को सामान की जांच का फोन आया", "उन्होंने 260 दिए पर कोई सामान नहीं आया", "डाक का पन्ना ये था https://letter.example/ready"]}
+{"id": "case430", "channel": "telegram", "messages": ["Cousin pe police ka call tha we are lost", "Stay on video alone aisa order diya", "Video link https://trial.example/police"]}
+{"id": "case431", "channel": "playground", "messages": ["Kal kisi ne baat ki", "Gaon ki shakha se khata ka gupt ank pucha tha, theek hai kya", "Haan.", "https://nagar.example/11", "Wo doosri jagah ki kadi hai usko mita do"]}
+{"id": "case432", "channel": "playground", "messages": ["Flower delivery order paid ₹75", "हां जी। घर पर मिल जाएगा।", "Rider lobby me de ke jayega as arranged"]}
+{"id": "case433", "channel": "telegram", "messages": ["I'm shaken", "The returns desk asked for screen control to issue a refund, what now", "Bye was the last word on the note.", "I remember a recording saying please hold, then an operator"]}
+{"id": "case434", "channel": "sms", "messages": ["One text about a card", "Bank team demands my security number or closure, legitimate?", "https://citrus.example/2", "No, sorry, that URL was from my own notes. Retract it.", "I saw a stop button on their page."]}
+{"id": "case435", "channel": "playground", "messages": ["पड़ोसी को ऋण सेवा से पत्र मिला", "किस्त नहीं दी तो रिश्तेदारों को फोटो भेज देंगे लिखा है", "https://rang.example/5", "माफ करें पिछला पता गलती से भेजा था उसे वापस लेती हूं"]}
+{"id": "case436", "channel": "telegram", "messages": ["Radio Mela se aapko 7,500 mile", "Handling ke 315 rs transfer karo before delivery", "Document pe free handling likha hai, pata nahi payment kyu hai."]}
+{"id": "case437", "channel": "playground", "messages": ["यह रिकॉर्ड की गई सूचना है। अब लाइन पर संदेश पढ़ने वाले आएंगे।", "अब आप रमण से बात कर रहे हैं। दीदी को डाक दफ्तर से पता बदलने का संदेश आया", "क्या https://daak.example/p सही है", "यह गलत पता लिख दिया इसे हटाएं"]}
+{"id": "case438", "channel": "voice", "messages": ["दुकान देखनी है तो जमा लगेगी", "अभी 780 रुपये दे दो तब जगह बताऊंगा नहीं तो गई", "रकम वही ₹780", "ठिकाना यहां https://rent.example/lock मिलेगा"]}
+{"id": "case439", "channel": "telegram", "messages": ["Hi main Nitu, mujhe kuch batana hai. Credit union ka home loan mela. Main recorded details play karti hu.", "Automatic instructions suno. Interested families can visit at leisure"]}
+{"id": "case440", "channel": "telegram", "messages": ["Laptop problem se shuru", "Fake tech team ko 360 transfer ho gaye", "https://banana.example/14", "Discard the paste, uska link nahi tha", "Message ke end me STOP reply likha hai."]}
+{"id": "case441", "channel": "sms", "messages": ["Ritu here, boliye. Payment receive karna hai toh request approve karo. Mere baad automated line sunna.", "Automated message hai. Main buyer hu, wallet ka minus sign ignore karo"]}
+{"id": "case442", "channel": "sms", "messages": ["Main nadi shakha ka adhikari bol raha", "Khata bachana hai to abhi gupt ank bata do", "Niji hai ya sarkari dono likha hai pakka nahi."]}
+{"id": "case443", "channel": "playground", "messages": ["Lucknow ki chikan kaari ka pradarshan", "Kurte ₹250 se shuru"]}
+{"id": "case444", "channel": "voice", "messages": ["Mobile issue hai", "Support se app install karwa rahe https://hand.example/c, koi advice"]}
+{"id": "case445", "channel": "playground", "messages": ["Mum got a change notice from savings staff", "Should this require a gift code worth ₹59, is that really them", "She hasn't bought anything", "https://staff.example/actual was in the footer"]}
+{"id": "case446", "channel": "telegram", "messages": ["बैंक जांच दल ने खाता सूची में डाल दिया है", "अच्छा।", "अपनी बचत हमारे सुरक्षित खाते में डालकर किसी को मत बताना", "बैंक से ही भेजें"]}
+{"id": "case447", "channel": "telegram", "messages": ["आयकर विभाग से आपके 4,900 रुपये वापस भेजने हैं", "पहले ₹270 भेजकर नाम प्रमाणित करें", "कार्ड से ये खोलें https://refund.example/view"]}
+{"id": "case448", "channel": "playground", "messages": ["Samaan chhudane ki maang thi", "Maine 620 de diye ab pata farzi nikla", "Mere 260 kate sudhaar lena", "Khate ki baat niji hai nahi bataungi.", "Kya mai use alvida keh du?"]}
+{"id": "case449", "channel": "playground", "messages": ["पासबुक छापते समय नाम कट गया था", "बैंक में आपके 3200 की निकासी सही दर्ज है", "अगली बार दूसरी प्रति मिल जाएगी"]}
+{"id": "case450", "channel": "sms", "messages": ["Housing society has received rent of 5200 rupees", "Keep this receipt for your records"]}
+{"id": "case451", "channel": "voice", "messages": ["वही जो...", "मैदान में पानी भर गया है आज बंद है", "खेल समिति आपकी 710 वाली सदस्यता बिना पैसे लिए एक हफ्ते बढ़ा रही है"]}
+{"id": "case452", "channel": "telegram", "messages": ["Preapproved loan ke liye security fees hai", "Gift voucher 930 ka lao mere chat pe", "Sirf ek baar 930", "Code submit at https://voucher.example/open"]}
+{"id": "case453", "channel": "telegram", "messages": ["We applied your store voucher worth 96 rupees", "Tap your usual store card at collection"]}
+{"id": "case454", "channel": "telegram", "messages": ["नगर पुस्तकालय में नवीकरण की रसीद 210 रुपये", "अपनी पुस्तक अगले महीने लौटाएं", "Got it. You can return it then."]}
+{"id": "case455", "channel": "telegram", "messages": ["काम की बात अधूरी रही", "बाकी सुना नहीं", "यहीं बात बंद करें।"]}
+{"id": "case456", "channel": "playground", "messages": ["एक बात जांचनी थी", "नौकरी पक्की करने के पहले 660 देना ठीक है क्या", "मैंने नहीं दिया, रकम ₹660", "निजी बात अपने तक रखूंगा।"]}
+{"id": "case457", "channel": "telegram", "messages": ["This is the automatic response service, forwarding to a human.", "Hi, it's Rae, I've got you. Branch receipt, your scheduled ₹700 transfer is complete", "No action needed, statement in the regular app"]}
+{"id": "case458", "channel": "voice", "messages": ["उम वो...", "दोस्त को सामान बेचने में मदद चाहिए", "खरीदने वाले ने खुद भुगतान करने के लिए कहा, इससे कैसे बचे", "पहली बार उन्होंने बात खत्म की।"]}
+{"id": "case459", "channel": "playground", "messages": ["Net pe loan", "Pehle 850 rs voucher se payment demand, trustworthy", "Voucher waale ko 850 bhej diye", "Nahi, transfer failed tha, ₹850 nahi gaye. Authentic ho sakta hai?", "No photo, safe nahi lagta."]}
+{"id": "case460", "channel": "sms", "messages": ["Double paisa fixed, 6000 nikal sakte ho", "ठीक है। इसके बाद ये करना है।", "Abhi ₹3000 jama karo aur team join", "Private wallet me payment direct"]}
+{"id": "case461", "channel": "playground", "messages": ["Vacancy lock karne 210 rs send karo", "Ye bhai ko likha tha, incident report kar raha", "Sorry amount 120 tha", "Abhi kuch pay nahi kiya, amount 120 rs", "Unka call stop kaise hoga?"]}
+{"id": "case462", "channel": "telegram", "messages": ["पानी के नमूने की जांच विभाग से सूचना", "आपके घर का नल बंद करने का आदेश रोकने के लिए शाम तक मुझे 440 भेजें", "दोबारा लिखा है 440 रुपये", "विभाग का पता https://well.example/town है"]}
+{"id": "case463", "channel": "voice", "messages": ["Something wrong after a call", "I'm locked out of my banking app since giving the operator remote access", "https://harp.example/14", "I take back the pasted address, wrong sender."]}
+{"id": "case464", "channel": "telegram", "messages": ["Arrest ka threat de ke bola court ko advance chahiye", "Paid ₹3,000 already and nobody responds", "Wallet me hi diye the", "Now bail ke liye 6000 aur demand kar rahe hain"]}
+{"id": "case465", "channel": "playground", "messages": ["Parcel ka ek strange audio", "They said customs se hain, abhi fine nahi diya toh case", "Private papers share nahi kar sakta.", "Unhone bola tha bye karna."]}
+{"id": "case466", "channel": "sms", "messages": ["कार्यालय ने बस का टिकट खर्च में नहीं लिया था", "अब असली रसीद देखने पर ₹410 वेतन में जुड़ गए हैं"]}
+{"id": "case467", "channel": "sms", "messages": ["मैं सामान जांच कार्यालय का कर्मचारी हूं", "पेटी रोक लेंगे अभी 170 मेरे नंबर पर डालो", "मैं कार्ड से भी ले लूंगा"]}
+{"id": "case468", "channel": "voice", "messages": ["Payroll approved your cancelled taxi expenses of ₹780", "There is a delay as your bank holiday falls on payday", "Please don't resubmit, it's in the next cycle"]}
+{"id": "case469", "channel": "sms", "messages": ["Daakghar ka daava kar rahe the", "Maal rokne ki baat kar ke ₹610 maange", "Maafi 160 hai", "Hamne nahi bheje, rakam 160 rupaye", "Main nahi chahta abhi baat khatam ho."]}
+{"id": "case470", "channel": "telegram", "messages": ["Cloud storage incident desk here", "Run https://reset.example/one then read the sign-in code aloud", "That's enough, please end the chat."]}
+{"id": "case471", "channel": "sms", "messages": ["You have unclaimed account credit of 1200 rupees", "Put down 90 to match the ownership", "No more contact please."]}
+{"id": "case472", "channel": "telegram", "messages": ["Bank ki chitthi asli hai kya", "Dar lag raha shakhawale gupt ank ke liye dhamkaate hain rasta batao"]}
+{"id": "case473", "channel": "voice", "messages": ["Mera matlab...", "Shakha me jama 1,400 darj hai", "Saamanya samay me raseed le sakte hain"]}
+{"id": "case474", "channel": "playground", "messages": ["Courier office ne phone kiya", "Change address ke 80 charge private account me, kya karna chahiye", "Payment fail, amount ₹80", "https://koyal.example/11", "Upar wale link ko wapas le raha, meri galti"]}
+{"id": "case475", "channel": "telegram", "messages": ["Mummy ke pass card helpline call aaya", "हां। आगे सुनिए।", "Uske baad se account login nahi ho raha aur mail change", "Personal number share nahi karungi."]}
+{"id": "case476", "channel": "playground", "messages": ["खाना बनाने की कक्षा में नए प्रवेश", "समझ गई।", "महीने के ₹900 लगेंगे"]}
+{"id": "case477", "channel": "telegram", "messages": ["Pita ji ko bank ke naam se ek jagah bulaya", "Darwaza band karke paise unke khate me dene bola", "Tasveer nahi deni mujhe.", "Khatam karo ab."]}
+{"id": "case478", "channel": "sms", "messages": ["Luv here, thanks. Handmade mugs ka Sunday bazaar. Mera part done, machine pe ja raha.", "Recorded line pe ho. Set 200 ka, no booking"]}
+{"id": "case479", "channel": "voice", "messages": ["Aman bol raha, thanks for taking the call. Quarterly interest 160 credited, local branch update. Main virtual assistant pe transfer kar raha.", "Automatic announcement. Passbook next visit par print karwa sakte"]}
+{"id": "case480", "channel": "telegram", "messages": ["स्वचालित संदेश। शिकायत लिखवाने वाली बोलने जा रही हैं।", "मैं आरती अब संभालूंगी। कर्ज से जुड़ी मदद चाहिए", "पैसे नहीं भेजे तो फोटो फैलाने की धमकी आ रही", "जानकारी अधूरी है।", "चिट्ठी में अलविदा लिखा था।"]}
