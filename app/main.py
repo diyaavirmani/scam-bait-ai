@@ -30,6 +30,7 @@ from app.events.sse import router as events_router
 from app.logs import log_failure, setup_logging, watch_task
 from app.providers import ProviderError, build_clients
 from app.providers.health import ProviderHealth
+from app.web.pages import destinations
 from app.usage import router as usage_router
 from app.voice import router as voice_router
 from app.web import router as web_router
@@ -172,6 +173,7 @@ def voice_check(settings: Settings) -> dict:
     }
     if settings.voice_transport == "gather":
         checks.update(settings.gather_checks(), cerebras_api_key_present=bool(settings.cerebras_api_key))
+        checks.pop("demo_caller_valid", None)  # optional, only operators see this check
     else:
         checks["live_model_set"] = bool(settings.live_model)
     return {"configured": all(checks.values()), "voice_enabled": bool(settings.voice_enabled), "checks": checks,
@@ -181,13 +183,13 @@ def voice_check(settings: Settings) -> dict:
             "missing": [name for name, ok in checks.items() if not ok], "scope": VOICE_SCOPE}
 
 
-async def channel_status(settings: Settings, db_ok: bool) -> dict:
+async def channel_status(settings: Settings, db_ok: bool, *, detail: bool = False) -> dict:
     """Configuration and observed pending operations, without credentials or addresses."""
     def state(enabled: bool, configured: bool, pending: int = 0, failed: bool = False) -> dict:
         status = ("disabled" if settings.app_mode == "synthetic_demo" or not enabled
                   else "not_configured" if not configured else "degraded" if failed or not db_ok
                   else "configured")
-        return {"state": status, "pending": pending, "verified": False}
+        return {"state": status, "pending": pending}
 
     queued, failed = 0, False
     if db_ok and settings.twilio_sms_enabled:
@@ -198,13 +200,24 @@ async def channel_status(settings: Settings, db_ok: bool) -> dict:
             "SELECT state, outcome FROM sms_inbox WHERE action='text' AND state IN ('interrupted','done') "
             "ORDER BY id DESC LIMIT 1")
         failed = bool(last and (last["state"] == "interrupted" or last["outcome"] in {"unknown","failed","undelivered"}))
-    return {
+    result = {
         "voice": state(bool(settings.voice_enabled), voice_check(settings)["configured"]),
         "sms": state(settings.twilio_sms_enabled, sms.configured(settings), queued, failed),
         "telegram": state(bool(settings.telegram_bot_token or settings.telegram_webhook_secret),
                           bool(settings.telegram_bot_token and valid_telegram_secret(settings.telegram_webhook_secret)
                                and valid_origin(settings.public_base_url)), telegram_channel.pending()),
     }
+    try:
+        health = get_runtime().channels
+    except RuntimeError:
+        return result
+    for name in ("voice", "telegram"):
+        item = result[name]
+        observation = getattr(health, name).snapshot(settings.health_freshness_seconds, detail=detail)
+        if item["state"] != "configured":
+            observation.update(state=item["state"], verified=False)
+        item.update(observation)
+    return result
 
 
 class SafeErrors:
@@ -394,6 +407,17 @@ def create_app(settings: Settings | None = None, *, run_startup: bool = True) ->
                       "providers": provider_snapshot()}
         try:
             rt = get_runtime()
+            body["channel_status"] = await channel_status(settings, body["database"], detail=True)
+            voice = body["voice"]
+            voice.update(voice_configured=voice["configured"], voice_published="voice" in destinations(settings),
+                         publication_enabled=settings.publish_voice, consent_enabled=settings.consent_required,
+                         demo_caller_configured=bool(settings.voice_demo_caller),
+                         demo_caller_valid=settings.demo_caller_valid,
+                         practice_available=bool(settings.is_live and settings.voice_enabled and voice["configured"]
+                                                 and settings.voice_transport == "gather" and settings.demo_caller_valid))
+            if settings.is_live and settings.telegram_bot_token and valid_origin(settings.public_base_url):
+                from app.channels.telegram_api import registration
+                body["telegram_registration"] = await registration(settings, rt.channels)
             limiters = getattr(rt.cerebras, "limiters", {}) or {}
             body["rate_limits"] = [lim.status() for lim in limiters.values()]
             body["sse_subscribers"] = getattr(rt.bus, "subscriber_count", None)

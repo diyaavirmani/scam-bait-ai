@@ -25,7 +25,7 @@ async def _ready(origin: str) -> bool:
             health = await client.get(origin + "/health")
             body = health.json()
             return (health.status_code == 200 and body.get("mode") == "live" and body.get("status") == "ok"
-                    and body.get("channel_status", {}).get("telegram", {}).get("state") == "configured")
+                    and body.get("channel_status", {}).get("telegram", {}).get("state") in {"configured", "awaiting_first_event", "verified", "stale"})
     except (httpx.HTTPError, ValueError, AttributeError):
         return False
 

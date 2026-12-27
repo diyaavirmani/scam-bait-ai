@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from typing import Any, Optional
 
 from app.config import Settings
+from app.channel_health import ChannelHealth
 from app.providers.health import ProviderHealth
 
 
@@ -19,6 +20,8 @@ class Runtime:
     openai: Any = None  # app.providers.openai_client.OpenAIClient
     health: ProviderHealth = field(default_factory=ProviderHealth)
     demo_reports: Optional[TemporaryDirectory] = None
+
+    channels: ChannelHealth = field(default_factory=ChannelHealth)
 
     @property
     def report_root(self) -> Path:

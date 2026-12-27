@@ -29,6 +29,13 @@ PRIVACY_REPLY = (
     "for investigation and human review. Never send passwords, payment details or private codes. "
     "Use /stop to end this check and withdraw consent. This does not delete earlier messages."
 )
+PRACTICE_NOTICE = (
+    "Fictional practice with an AI character. We save your text and use AI to assess it for human review. "
+    "Use invented details only. Never send money, passwords or private codes. "
+    "Reply /agree to start a separate practice investigation or /stop to decline. "
+    "Use /stop to finish and withdraw consent."
+)
+PRACTICE_HELP = " Use /practice to request a fictional exercise."
 FALLBACK_REPLY = "I couldn't process that message. Please try again later."
 TYPING_INTERVAL = 4.0
 COMMAND = re.compile(r"^/(\w+)(?:@\w+)?(?:\s|$)")
@@ -98,6 +105,7 @@ async def telegram_webhook(request: Request) -> JSONResponse:
     try:
         await orchestrator.state.run_shielded(_receive(update, key))
     except Exception as exc:
+        rt.channels.telegram.fail("receipt")
         log.error("Telegram receipt failed (%s)", type(exc).__name__)
         return JSONResponse({"ok": False, "error": "try again later"}, status_code=503)
     return JSONResponse({"ok": True})
@@ -170,22 +178,49 @@ async def _close(chat: _Chat, ref: str, reason: str) -> None:
         await orchestrator.finish_text(current["id"], "telegram", reason)
 
 
-async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: str) -> bool:
+async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: str, *,
+                   eligible: bool = False, case: dict | None = None) -> bool:
     """Return True if a command or consent check consumed this message."""
     rt = get_runtime()
     settings, store = rt.settings, rt.store
     version = settings.consent_notice_version if settings.consent_required else ""
     match = COMMAND.match(text.strip())
     command = match.group(1).lower() if match else ""
+    # Keep practice consent separate from ordinary participation. A grant covers
+    # one new case only, even after a restart or a later change to the allowlist.
+    if command == "practice":
+        if not eligible:
+            await api.send_message(chat_id, "Practice is restricted to authorised testers. Use /help for options.")
+        elif case:
+            await api.send_message(chat_id, "Use /stop to finish this investigation first, then /practice.")
+        elif await api.deliver_message(chat_id, PRACTICE_NOTICE + " " + settings.consent_notice_url) == "accepted":
+            await set_consent(store, ref + ":practice", "notice:" + version)
+        return True
     if command == "privacy":
         await api.send_message(chat_id, PRIVACY_REPLY)
         return True
     if command in ("start", "reset", "stop"):
+        if settings.is_live:
+            await set_consent(store, ref + ":practice", "")
         if command == "stop" and settings.consent_required:
             await set_consent(store, ref, "")
         await _close(chat, ref, "telegram_" + command)
         if command == "stop":
             return True
+    elif eligible:
+        grant = ref + ":practice"
+        if not case and await has_consent(store, grant, "notice:" + version):
+            if text.strip().lower() == "/agree":
+                if await api.deliver_message(chat_id, "Practice confirmed. Send a fictional scenario. Use /stop to finish.") == "accepted":
+                    await set_consent(store, grant, "ready:" + version)
+            else:
+                await api.send_message(chat_id, "Reply /agree for fictional practice or /stop to decline.")
+            return True
+        if ((not case and await has_consent(store, grant, "ready:" + version))
+                or (case and case.get("synthetic") and await has_consent(store, grant, case["id"] + ":" + version))):
+            if command:
+                await api.send_message(chat_id, "Fictional practice. Use made-up details only. Use /stop to finish.")
+            return bool(command)
     if settings.consent_required:
         if not version:
             await api.send_message(chat_id, "This service is unavailable until its privacy notice is configured.")
@@ -202,7 +237,8 @@ async def _control(chat: _Chat, api: TelegramAPI, chat_id: int, ref: str, text: 
                 await set_consent(store, ref, "notice:" + version)
             return True
     if command:
-        await api.send_message(chat_id, START_REPLY if command in ("start", "reset") else HELP_REPLY)
+        info = START_REPLY if command in ("start", "reset") else HELP_REPLY
+        await api.send_message(chat_id, info + (PRACTICE_HELP if eligible else ""))
         return True
     return False
 
@@ -229,6 +265,10 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
     if type(chat_id) is not int or chat_id <= 0:
         return
     rt, api = get_runtime(), get_api()
+    sender_id = sender.get("id") if isinstance(sender, dict) else None
+    settings = rt.settings
+    eligible = bool(settings.is_live and settings.consent_required and settings.consent_notice_version
+                    and type(sender_id) is int and sender_id == chat_id and sender_id in settings.telegram_testers)
     store = rt.store
     legacy = f"tg:{chat_id}"
     ref = (conversation_ref("telegram", str(chat_id), rt.settings.telegram_webhook_secret)
@@ -246,6 +286,8 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
     text = msg.get("text")
     if not isinstance(text, str) or not text.strip():
         return
+    if key:
+        rt.channels.telegram.record("inbound")
     chat = _chat_for(ref)
     async with chat.lock:
         if ref != legacy and not await store.latest_case("telegram", ref):
@@ -265,9 +307,24 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
             command = COMMAND.match(text.strip())
             if command and command.group(1).lower() in ("start", "reset", "stop"):
                 await store.mark_seen(prefix + "control")
-        if await _control(chat, api, chat_id, ref, text):
+        if await _control(chat, api, chat_id, ref, text, eligible=eligible, case=case):
             return
+        version = settings.consent_notice_version
+        grant = ref + ":practice"
+        practice = False
+        if case and settings.is_live and case.get("synthetic"):
+            if not eligible or not await has_consent(store, grant, case["id"] + ":" + version):
+                await _close(chat, ref, "practice_revoked")
+                return
+            practice = True
+        elif not case and eligible and await has_consent(store, grant, "ready:" + version):
+            case = await store.new_case("telegram", ref, synthetic=True)
+            await set_consent(store, grant, case["id"] + ":" + version)
+            practice = True
         case = case or await store.new_case("telegram", ref)
+        if practice:
+            st = await orchestrator.state.get_state(case["id"], "telegram")
+            st.fictional_practice = True
         cid = case["id"]
         if key:
             # No text in the receipt. If the count advanced, never append or resubmit again.
@@ -278,7 +335,7 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
             await store.mark_seen(marker)
         done, stop = asyncio.Event(), asyncio.Event()
         chat.pending[done] = stop
-        task = _background(_respond(chat, cid, chat_id, text, api, done, stop, chat.epoch))
+        task = _background(_respond(chat, cid, chat_id, text, api, done, stop, chat.epoch, bool(key)))
         if key:
             # The orchestrator persists the masked sender before any detector or persona call.
             # Hold assignment order only until that commit, not until model work finishes.
@@ -294,7 +351,8 @@ async def _accept(update: dict[str, Any], key: str = "") -> Optional[asyncio.Tas
 
 
 async def _respond(chat: _Chat, cid: str, chat_id: int, text: str, api: TelegramAPI,
-                   done: asyncio.Event, stop: asyncio.Event, epoch: int) -> None:
+                   done: asyncio.Event, stop: asyncio.Event, epoch: int, webhook: bool) -> None:
+    observed = get_runtime().channels.telegram if webhook else None
     try:
         typing = asyncio.create_task(_keep_typing(api, chat_id, stop))
         try:
@@ -314,6 +372,8 @@ async def _respond(chat: _Chat, cid: str, chat_id: int, text: str, api: Telegram
                     await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, "failed")
                 return
             if reply is None:
+                if observed:
+                    observed.fail("processing")
                 if not orchestrator.assistance_pending(cid) and not orchestrator.is_goodbye(text):
                     await api.send_message(chat_id, FALLBACK_REPLY)
                 return
@@ -324,5 +384,17 @@ async def _respond(chat: _Chat, cid: str, chat_id: int, text: str, api: Telegram
             outcome = "failed" if orchestrator.reply_superseded(reply) else await api.deliver_message(chat_id, reply.text)
             if reply.message_id:
                 await orchestrator.record_delivery(reply.case_id, "telegram", reply.message_id, outcome)
+            if observed:
+                observed.record("processed")
+                if outcome == "accepted":
+                    observed.record("outbound_accepted")
+                    if reply.message_id and not reply.degraded:
+                        observed.complete()
+                    else:
+                        observed.fail("degraded_reply")
+                else:
+                    observed.fail("delivery_unknown" if outcome == "unknown" else "delivery_failed")
     except Exception as exc:
+        if observed:
+            observed.fail("processing")
         log.error("Telegram update failed (%s)", type(exc).__name__)

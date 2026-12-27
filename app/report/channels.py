@@ -82,6 +82,8 @@ async def channel_stats(store, case: dict, messages: list[dict]) -> dict:
     if channel == "sms":
         stats.update(await _sms(store, case["id"], replies), delivered=delivery["delivered"])
     elif channel == "telegram":
+        if case.get("synthetic"):
+            stats["practice"] = True
         # Older Bot API responses were recorded as "sent". Telegram does not provide read receipts.
         stats["accepted"] = delivery["accepted"] + delivery["sent"]
     elif channel == "api":

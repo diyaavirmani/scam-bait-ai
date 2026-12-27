@@ -110,6 +110,8 @@ async def _end(entry: state.CallEntry, text: str = "", *, failed: bool = False, 
     session = entry.gather
     if entry.ended or session.stopped:
         return HANGUP
+    if failed or reason == "speech_unavailable":
+        get_runtime().channels.call(entry.call_sid, "failed")
     session.reason = reason
     session.stop()
     entry.failed |= failed
@@ -155,6 +157,10 @@ async def _respond(entry: state.CallEntry, speech: str, confidence: str | None) 
     else:
         session.turns += 1
         reply = await orchestrator.handle_message(cid, "call", speech)
+        observations = get_runtime().channels
+        observations.call(entry.call_sid, "speech")
+        if reply.degraded:
+            observations.call(entry.call_sid, "failed")
 
         def suppressed() -> bool:
             return (entry.ended or session.stopped or orchestrator.reply_superseded(reply)
@@ -172,6 +178,8 @@ async def _respond(entry: state.CallEntry, speech: str, confidence: str | None) 
         if unsafe:
             return await _end(entry, "Sorry, I couldn't give a safe reply. Goodbye.",
                               failed=True, reason="voice_reply_invalid")
+        if reply.text and say(reply.text) and not reply.degraded:
+            observations.call(entry.call_sid, "response")
         limited = session.turns >= MAX_TURNS or session.hops_used >= MAX_HOPS
         if reply.closed or reply.coalesced or not reply.text or limited:
             return await _end(entry, reply.text, reason="trial_turn_limit" if limited else "")

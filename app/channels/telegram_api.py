@@ -117,3 +117,44 @@ async def verified_username(settings: Settings) -> str:
         return ""
     finally:
         await api.aclose()
+
+
+async def registration(settings: Settings, observations) -> dict:
+    """Operator-only, bounded, read-only check. Cache failures too. Never retain URLs or error text."""
+    import time
+    from app.channel_health import stamp
+
+    async with observations.check_lock:
+        now = time.time()
+        cached = observations.registration
+        if cached and now - cached["checked"] < max(60, settings.health_freshness_seconds):
+            return cached["result"]
+        result = {"checked_at": stamp(now), "state": "unknown", "identity_confirmed": False}
+        try:
+            async with asyncio.timeout(6):
+                result["identity_confirmed"] = bool(await verified_username(settings))
+                api = TelegramAPI(settings.telegram_bot_token, timeout=3)
+                try:
+                    outcome, body = await api.post("getWebhookInfo", {})
+                finally:
+                    await api.aclose()
+                if outcome == "accepted" and isinstance(body.get("result"), dict):
+                    info = body["result"]
+                    url, pending = info.get("url"), info.get("pending_update_count")
+                    if not isinstance(url, str) or type(pending) is not int or pending < 0:
+                        raise ValueError
+                    allowed = info.get("allowed_updates", [])
+                    if not isinstance(allowed, list):
+                        raise ValueError
+                    messages = not allowed or "message" in allowed
+                    recent = info.get("last_error_date")
+                    error = type(recent) is int and 0 <= now - recent < settings.health_freshness_seconds
+                    result.update(state="missing" if not url else
+                                  "mismatch" if url != settings.public_base_url + "/telegram/webhook" else
+                                  "degraded" if error or not messages or not result["identity_confirmed"] else "matched",
+                                  pending=pending, accepts_messages=messages,
+                                  message_only=allowed == ["message"], recent_error=error)
+        except (TimeoutError, ValueError, httpx.HTTPError):
+            pass
+        observations.registration = {"checked": now, "result": result}
+        return result

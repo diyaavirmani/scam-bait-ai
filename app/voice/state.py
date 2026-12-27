@@ -232,6 +232,8 @@ async def finish_call(call_sid: str, metrics: Optional[dict[str, Any]] = None) -
     entry = _calls.get(call_sid)
     if entry is None or entry.ended:
         return False
+    if entry.failed:
+        get_runtime().channels.call(call_sid, "failed")
     entry.ended = True  # set before any await so concurrent callers return at once
     if entry.gather:
         entry.gather.stop()

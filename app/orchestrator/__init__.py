@@ -172,7 +172,10 @@ async def _on_closed(st: CaseState, reason: str = "") -> None:
         data["close_reason"] = reason
     await _emit(st, "case.summary", data)
     if st.channel == "call" and not st.scammer_count:
-        return  # unanswered or greeting only, no caller observation to investigate
+        # Only a consented Gather hang-up warrants an empty closure record.
+        # Recognition failure alone never dispatches a report or model request.
+        if not st.gather_limit or reason != "call_ended":
+            return
     _schedule_report(st.case_id, st)
     if st.channel in ("sms", "telegram"):
         _spawn(_match_campaign(st))
@@ -363,8 +366,8 @@ def _start_reply(st: CaseState, mode: str, request) -> asyncio.Task:
 async def _run_persona(st: CaseState, history: list[dict], key_facts: list[str], language: str, mode: str,
                        missing: list[str]) -> tuple[Optional[PersonaTurn], Optional[str]]:
     """Returns (turn, error_kind). Never raises."""
-    # Only a consented synthetic exercise may use the fictional persona on a phone.
-    practice = (_states.get(st.case_id) is st and st.gather_practice and not st.call_ended
+    # Only a consented synthetic exercise may use the fictional persona on a live channel.
+    practice = (_states.get(st.case_id) is st and st.fictional_practice and not st.call_ended
                 and mode == "bait" and st.snap.mode == "persona"
                 and st.snap.fraud in ("suspected", "confirmed") and _persona_possible(st))
     if mode == "bait" and get_runtime().settings.app_mode != "synthetic_demo" and not practice:
@@ -464,7 +467,9 @@ async def close_quiet_cases(now: Optional[datetime] = None) -> list[tuple[str, s
             quiet = (now - datetime.fromisoformat(row["last_ts"])).total_seconds()
         except ValueError:
             continue
+        practice = rt.settings.is_live and row["channel"] == "telegram" and row.get("synthetic")
         reason = ("sender_left" if is_goodbye(row["last_text"]) and quiet >= goodbye_s
+                  else "practice_idle" if practice and quiet >= min(goodbye_s, idle_s)
                   else "inactive" if quiet >= idle_s else "")
         if not reason:
             continue
@@ -701,7 +706,7 @@ async def start_gather(case_id: str, *, practice: bool, limit: int) -> None:
                          and (await rt.store.get_case(case_id))["synthetic"]):
         raise ValueError("practice requires a scoped synthetic call")
     st.gather_limit = min(limit, rt.settings.max_turns)
-    st.gather_practice = practice
+    st.fictional_practice = practice
     await _apply(st, Plan(changes=[Change("transport", "live", "call_live", "consented voice turns")]),
                  "transport", reconcile=False)
 
@@ -743,7 +748,7 @@ async def handle_message(case_id: str, channel: Channel, text: str) -> Reply:
         for f in opening_facts(text):
             memory.add_key_fact(case_id, f)
     received_data = {"role": "scammer", "text": stored, "message_id": mid, "turn": my_turn}
-    if st.gather_practice:
+    if st.fictional_practice:
         received_data["practice"] = True
     if len(stored) > len(text) or received > len(stored):
         received_data.update(analysed_chars=len(text), stored_chars=len(stored), received_chars=received)
@@ -871,7 +876,7 @@ async def _chat_detect(st: CaseState, window: list[dict], early: dict, start_bai
         await _emit_detection(st, _verdict_data(fv))
         # Do not speculate on a band estimate, regex fallback or the
         # listener's reply to an earlier turn. Wait for adjudication.
-        if (not st.gather_limit and fv.verdict == "scam" and (fv.p_cerebras or 0) >= ensemble.load_config()["hi"]
+        if (not st.gather_limit and not st.fictional_practice and fv.verdict == "scam" and (fv.p_cerebras or 0) >= ensemble.load_config()["hi"]
                 and "task" not in early and mid == st.last_scammer_mid and _persona_possible(st)
                 and not st.termination_pending and not assistance_pending(st.case_id)):
             early["task"] = _start_reply(st, "bait", start_bait)

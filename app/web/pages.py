@@ -15,7 +15,7 @@ router = APIRouter()
 DIST = Path(__file__).parent / "dist"
 PUBLIC_PAGES = {
     "/": ("ScamBait AI | Review suspicious calls and messages",
-          "Call or message ScamBait AI for help spotting warning signs in suspicious conversations."),
+          "Detect suspicious conversations, explore authorised AI persona demonstrations and review source-linked evidence."),
     "/contact": ("Contact | ScamBait AI", "Find the project maintainer and learn how to share feedback safely."),
     "/privacy": ("Privacy | ScamBait AI", "How messages, session storage and case records are handled."),
     "/terms": ("Terms of use | ScamBait AI", "Responsible use and limits of automated investigation findings."),
@@ -37,10 +37,12 @@ def _origin(request: Request) -> str:
 
 def destinations(settings) -> dict[str, str]:
     """Only deliberately published service addresses enter public HTML."""
-    if settings is None or not settings.is_live or not valid_origin(settings.public_base_url):
+    if settings is None or not settings.is_live or settings.offline_demo or settings.demo_mode or not valid_origin(settings.public_base_url):
         return {}
     public = {}
-    if (settings.publish_voice and settings.voice_enabled and settings.twilio_auth_token
+    if re.fullmatch(r"[a-zA-Z0-9_+.-]{1,64}@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,63}", settings.public_contact_email):
+        public["contact"] = settings.public_contact_email
+    if (settings.publish_voice and settings.voice_enabled and settings.twilio_auth_token.strip()
             and ACCOUNT_SID.fullmatch(settings.twilio_account_sid)
             and PHONE_NUMBER.fullmatch(settings.twilio_phone_number)):
         public["voice"] = settings.twilio_phone_number

@@ -166,6 +166,10 @@ def deterministic_report(case: dict, messages: list[dict]) -> Optional[dict]:
     official guidance) and an automated call that is not suspected of fraud. None otherwise."""
     senders = sum(1 for m in messages if m.get("role") == "scammer")
     base = {"modus_operandi": "", "suspect_identifiers": [], "key_points": [f"Messages from the sender: {senders}"]}
+    if not senders and case.get("channel") == "call" and case.get("status") == "closed":
+        return {**base, "scam_type": "unknown", "risk": "unknown",
+                "summary": "The call ended without an accepted caller transcript. No assessment was possible.",
+                "recommended_action": "Check the call closure reason. No caller evidence was collected."}
     if case.get("victim_report"):
         if case.get("imported"):
             return {**base, "scam_type": "unknown", "risk": "medium",
