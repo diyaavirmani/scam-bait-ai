@@ -87,7 +87,8 @@ async def test_anonymous_entry_keeps_access_controls_and_passive_health(offline)
         assert rt.cerebras is rt.openai is None
         landing = await http.get("/")
         assert landing.status_code == 200 and "og:title" in landing.text
-        assert (await http.get("/playground")).status_code == 200
+        assert (await http.get("/playground")).status_code == 401
+        assert (await http.post(pg.BASE + "/session", json={})).status_code == 401
         for path in ("/api/v1/cases", "/api/v1/events/stream", "/docs", "/health/diagnostics"):
             assert (await http.get(path)).status_code == 401
         assert (await http.post("/api/v1/honeypot", json={})).status_code == 401
@@ -117,6 +118,8 @@ async def completed(http, path):
 async def test_guided_visitor_history_review_and_isolation(offline):
     app = main.create_app(offline)
     async with app.router.lifespan_context(app), browser(app) as http, browser(app) as other:
+        for session in (http, other):
+            session.headers["Authorization"] = f"Bearer {offline.dashboard_token}"
         root = runtime.get_runtime().report_root
         assert (await post(http, "/session"))["provider"] == "simulated"
         assert (await post(other, "/session"))["cases"] == []
@@ -163,6 +166,7 @@ async def test_import_and_interactive_use_only_visitor_scoped_sender_text(offlin
     async with app.router.lifespan_context(app), browser(app) as http, browser(app) as other:
         script = "Pay the refundable registration fee of ₹749 to secure your remote employment application now."
         for client in (other, http):
+            client.headers["Authorization"] = f"Bearer {offline.dashboard_token}"
             await post(client, "/session")
             imported = await post(client, "/import", client_id="import", messages=[{"role": "sender", "text": script}])
             assert imported["case"]["fraud_assessment"] == "suspected"

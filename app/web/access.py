@@ -1,8 +1,7 @@
 """Optional access control for case data (review P0 7).
 
-The hackathon demo runs with an open dashboard on purpose (docs/CHANGES.md A-03), so it must only ever hold
-synthetic data. Setting DASHBOARD_TOKEN closes everything that shows case data: the operator dashboard pages, the
-case and network APIs, the SSE stream, the exports and the API docs. Browsers get an HTTP Basic prompt (any user
+Public pages use a fixed allowlist. The operator workspace and internal synthetic
+tools share the dashboard token. Browsers get an HTTP Basic prompt (any user
 name, the token as the password; the browser then sends it with every same-origin request, the SSE stream
 included); scripts can send "Authorization: Bearer <token>".
 
@@ -22,12 +21,13 @@ import hmac
 
 from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import iter_route_contexts
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from app.web.pages import ASSET_RE, FILES, PUBLIC_PAGES, page
 
 PUBLIC_PATHS = frozenset({*PUBLIC_PAGES, *FILES, "/robots.txt", "/sitemap.xml", "/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
                           "/api/v1/honeypot", "/sms/incoming", "/sms/status"})
-PUBLIC_PREFIXES = ("/voice/", "/api/v1/playground/")
+PUBLIC_PREFIXES = ("/voice/",)
 REALM = 'Basic realm="SCAM-BAIT case data", charset="UTF-8"'
 
 
@@ -61,6 +61,9 @@ class DashboardAccess:
         self.token = token or ""
 
     async def __call__(self, scope, receive, send):
+        path = scope.get("path", "").rstrip("/")
+        if not self.token and scope["type"] == "http" and (path == "/playground" or path.startswith("/api/v1/playground/")):
+            return await PlainTextResponse("Operator access unavailable", 503, headers={"Cache-Control":"no-store"})(scope, receive, send)
         if not self.token or scope["type"] not in ("http", "websocket") or is_public(scope.get("path", "")):
             return await self.app(scope, receive, send)
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
@@ -76,6 +79,17 @@ class DashboardAccess:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
+        if scope["method"] == "GET" and "text/html" in headers.get("accept", "") and not path.startswith("/api/"):
+            denied = HTMLResponse(
+                '<!doctype html><html lang="en"><meta charset="utf-8">'
+                '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                '<meta name="robots" content="noindex"><title>Operator access | ScamBait AI</title>'
+                '<main style="max-width:38rem;margin:12vh auto;padding:1rem;font:1rem/1.6 system-ui;color:#14233e">'
+                '<img src="/icon.svg" alt="" width="40" height="40"><h1>Operator access required</h1>'
+                '<p>Use the dashboard credentials provided by your service operator to view this page.</p>'
+                '<a href="/dashboard">Try signing in again</a> · <a href="/">Return home</a></main></html>',
+                status_code=401, headers={"WWW-Authenticate": REALM, "Cache-Control": "no-store"})
+            return await denied(scope, receive, send)
         await send({"type": "http.response.start", "status": 401,
                     "headers": [(b"www-authenticate", REALM.encode()), (b"content-type", b"application/json"),
                                 (b"cache-control", b"no-store")]})

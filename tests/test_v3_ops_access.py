@@ -20,8 +20,8 @@ TOKEN = "walk-token"
 # documented public routes and the check each one carries instead of the dashboard token
 DOCUMENTED_PUBLIC = {
     **{p: "public site without operator data" for p in ("/", "/privacy", "/terms", "/contact", "/icon.svg",
-                                                       "/preview.png", "/jakarta.woff2", "/sitemap.xml", "/robots.txt")},
-    "/playground": "static browser entry only",
+                                                       "/preview.png", "/icon.png", "/touch.png", "/jakarta.woff2", "/sitemap.xml", "/robots.txt")},
+
     "/health": "names and booleans only",
     "/health/live": "names and booleans only",
     "/health/ready": "names and booleans only",
@@ -51,7 +51,7 @@ async def app_and_client(tmp_path):
 
 
 def test_the_public_list_is_the_documented_one():
-    assert PUBLIC_PATHS == set(DOCUMENTED_PUBLIC) and PUBLIC_PREFIXES == (DOCUMENTED_PUBLIC_PREFIX, "/api/v1/playground/")
+    assert PUBLIC_PATHS == set(DOCUMENTED_PUBLIC) and PUBLIC_PREFIXES == (DOCUMENTED_PUBLIC_PREFIX,)
     for near in ("/playground/private", "/api/v1/playground-other/", "/assets/other.json", "/health/diagnostics", "/healthz", "/api/v1/honeypot/x", "/api/v1/honeypotx", "/telegram/other"):
         assert not is_public(near), near
 
@@ -73,7 +73,7 @@ async def test_every_non_public_route_needs_the_token(app_and_client):
         assert isinstance(original, Route), type(original)
         path = concrete(route.path)
         if is_public(route.path):
-            assert route.path in DOCUMENTED_PUBLIC or route.path.startswith((DOCUMENTED_PUBLIC_PREFIX, "/api/v1/playground/")), route.path
+            assert route.path in DOCUMENTED_PUBLIC or route.path.startswith((DOCUMENTED_PUBLIC_PREFIX,)), route.path
             public.append(route.path)
             continue
         for method in sorted((route.methods or {"GET"}) - {"HEAD"}):
@@ -81,7 +81,7 @@ async def test_every_non_public_route_needs_the_token(app_and_client):
             assert r.status_code == 401, f"{method} {route.path} answered {r.status_code} without the token"
             checked.append(f"{method} {route.path}")
     # the kinds of route the review names are all in the walk
-    must = ["GET /api/v1/cases", "GET /api/v1/cases/{case_id}", "POST /api/v1/cases/{case_id}/review",
+    must = ["GET /playground", "POST /api/v1/playground/session", "GET /api/v1/cases", "GET /api/v1/cases/{case_id}", "POST /api/v1/cases/{case_id}/review",
             "GET /api/v1/events/stream", "GET /api/v1/cases/{case_id}/export.csv", "GET /api/v1/dashboard",
             "GET /api/networks", "GET /api/v1/usage", "GET /health/diagnostics", "GET /alt/api/cases",
             "GET /openapi.json", "GET /dashboard", "GET /overview"]

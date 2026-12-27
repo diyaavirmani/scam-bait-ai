@@ -106,7 +106,7 @@ def serve(port):
     fixture = Fixture()
     main.build_clients = fixture.clients
     settings = Settings(app_mode="synthetic_demo", openai_api_key="synthetic", cerebras_api_key="synthetic",
-                        dashboard_token=secrets.token_hex(32), api_key=secrets.token_hex(32), db_path="demo.db")
+                        dashboard_token=os.environ.get("FIXTURE_DASHBOARD_TOKEN") or secrets.token_hex(32), api_key=secrets.token_hex(32), db_path="demo.db")
     app = main.create_app(settings)
 
     @app.get("/__fixture__/metrics")
@@ -125,8 +125,6 @@ def serve(port):
         fixture.gate.clear() if mode == "delay" else fixture.gate.set()
         return await metrics()
 
-    from app.web import access
-    access.PUBLIC_PATHS = access.PUBLIC_PATHS | {"/__fixture__/metrics", "/__fixture__/mode"}
     uvicorn.run(app, host="127.0.0.1", port=port, access_log=False, timeout_graceful_shutdown=3)
 
 

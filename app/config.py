@@ -59,6 +59,11 @@ class Settings:
     twilio_messaging_service_sid: str = field(default_factory=lambda: os.getenv("TWILIO_MESSAGING_SERVICE_SID", "").strip())
     sms_max_segments: int = field(default_factory=lambda: min(10, max(1, _int("SMS_MAX_SEGMENTS", 3))))
     public_base_url: str = field(default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "").rstrip("/"))
+    # Publishing a destination is a separate operator choice from enabling a webhook.
+    public_site_url: str = field(default_factory=lambda: os.getenv("PUBLIC_SITE_URL", "").rstrip("/"))
+    publish_voice: bool = field(default_factory=lambda: _flag("PUBLISH_VOICE"))
+    publish_sms: bool = field(default_factory=lambda: _flag("PUBLISH_SMS"))
+    public_telegram_username: str = field(default_factory=lambda: os.getenv("PUBLIC_TELEGRAM_USERNAME", "").strip())
     telegram_bot_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", ""))
     telegram_webhook_secret: str = field(default_factory=lambda: os.getenv("TELEGRAM_WEBHOOK_SECRET", ""))
     api_key: str = field(default_factory=lambda: os.getenv("API_KEY", ""))

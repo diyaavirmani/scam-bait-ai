@@ -27,7 +27,11 @@ LINES = [{"role": "sender", "text": "Transfer ₹499 to example.recipient@okaxis
 
 def client(rt):
     app = create_app(replace(rt.settings, dashboard_token="private"), run_startup=False)
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test" + pg.BASE,
+    async def internal(request):
+        if request.url.path.startswith(pg.BASE + "/"):
+            request.headers["Authorization"] = "Bearer private"
+
+    return httpx.AsyncClient(event_hooks={"request": [internal]}, transport=httpx.ASGITransport(app=app), base_url="https://test" + pg.BASE,
                              headers={"X-Playground": "1"})
 
 

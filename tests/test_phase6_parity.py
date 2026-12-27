@@ -112,6 +112,8 @@ class Harness:
         self.path = ""
 
     async def post(self, url, **kwargs):
+        if url.startswith(playground.BASE + "/"):
+            kwargs.setdefault("headers", {})["Authorization"] = f"Bearer {self.rt.settings.dashboard_token}"
         result = await self.http.post(url, **kwargs)
         assert result.status_code == 200, (url, result.text)
         return result

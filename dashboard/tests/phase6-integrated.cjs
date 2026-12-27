@@ -8,6 +8,7 @@ const { parseArgs } = require('node:util');
 const { chromium } = require('playwright-core');
 
 const BASE = '/api/v1/playground';
+const password = process.env.FIXTURE_DASHBOARD_TOKEN;
 const desktop = { width: 1440, height: 900 };
 const mobile = { width: 390, height: 844 };
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -23,7 +24,8 @@ let origin, output, browser;
 async function fixture(mode) {
   const response = await fetch(origin + '/__fixture__/' + (mode ? 'mode' : 'metrics'), {
     redirect: 'error', signal: AbortSignal.timeout(5000),
-    ...(mode && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }) }),
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + password },
+    ...(mode && { method: 'POST', body: JSON.stringify({ mode }) }),
   });
   assert.ok(response.ok, 'Expected the isolated fake-provider fixture server');
   if (!mode) {
@@ -50,7 +52,7 @@ async function get(page, endpoint, expected = 200) {
 }
 
 async function entry(viewport = desktop) {
-  const context = await browser.newContext({ viewport, serviceWorkers: 'block', acceptDownloads: true });
+  const context = await browser.newContext({ httpCredentials: {origin,username:'reviewer',password}, viewport, serviceWorkers: 'block', acceptDownloads: true });
   await context.route('**/*', route =>
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const page = await context.newPage();
@@ -444,6 +446,7 @@ async function main() {
     'Provide --url http://127.0.0.1:<port> for the isolated fake-provider server');
   origin = new URL(values.url).origin;
   output = path.resolve(values.out || '../out/phase6');
+  assert.ok(password, 'Set a temporary FIXTURE_DASHBOARD_TOKEN for both local processes');
   summary.before = await fixture();
   assert.equal(summary.before.mode, 'normal');
   await fs.mkdir(output, { recursive: true });

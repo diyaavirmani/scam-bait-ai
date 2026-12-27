@@ -42,11 +42,13 @@ async function main() {
       }));
     }
     await p.getByLabel('Navigation menu').click();
+    await p.locator('#site-nav[open]').waitFor();
+    await p.screenshot({path:out+'/menu.png'});
     await p.keyboard.press('Escape');
     assert.ok(await p.getByLabel('Navigation menu').evaluate(b => b === document.activeElement));
     await p.getByLabel('Navigation menu').click();
     await p.locator('#site-nav a').first().click();
-    assert.ok(await p.locator('#process').evaluate(s => Math.abs(s.getBoundingClientRect().top) < 2));
+    await p.waitForFunction(() => Math.abs(document.querySelector('#process').getBoundingClientRect().top) < 2);
     await p.goBack();
     await cdp.send('Network.emulateNetworkConditions', {offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
     for (const [slug, name] of [['/','landing'], ['/privacy','privacy'], ['/terms','terms'], ['/contact','contact'], ['/missing','missing']]) {
@@ -55,13 +57,17 @@ async function main() {
       await p.locator('h1').waitFor();
       await p.evaluate(() => document.fonts.ready);
       metrics.widths[name] = [];
-      for (const width of [320,360,390,430,768,1024,1280,1366,1440,1920]) {
+      for (const width of [320,360,375,390,412,430,768,820,1024,1280,1366,1440,1536,1920]) {
         await p.setViewportSize({width,height:width === 320 ? 640 : width < 768 ? 844 : width < 1440 ? 720 : 900});
         const dims = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
         assert.deepEqual(dims,[width,width],slug + ' at ' + width + ' ' + dims);
         if (slug === '/') {
           assert.ok(await p.locator('.headline .cta').evaluate(e=>e.getBoundingClientRect().bottom <= innerHeight));
         }
+        assert.equal(await p.getByText(/playground/i).count(),0);
+        assert.equal(await p.locator('[href*="playground"]').count(),0);
+        assert.deepEqual(await p.locator('.site button,.site .cta,.site .outline-link,.site summary').evaluateAll(
+          els => els.filter(e => e.clientWidth && (e.scrollWidth > e.clientWidth+1 || e.getBoundingClientRect().right > innerWidth+1)).map(e=>e.textContent)),[]);
         metrics.widths[name].push(width);
         if ([390,1440].includes(width)) await p.screenshot({path:out+'/'+name+width+'.png',fullPage:true});
       }
@@ -69,18 +75,52 @@ async function main() {
     assert.ok(requests.every(u => u.startsWith(base + '/') && !u.includes('/api/') && !u.includes('/health')));
     await p.goto(base);
     await p.setViewportSize({width:1280,height:720});
+    await p.locator('.headline').waitFor();
+    assert.equal(await p.locator('.headline button:disabled').count(),3);
+    await p.locator('#channels').screenshot({path:out+'/channels.png'});
+    assert.equal(await p.locator('summary').count(),12);
+    await p.locator('summary').first().focus();
+    const start=await p.evaluate(()=>performance.now());
+    await p.keyboard.press('Enter');
+    await p.locator('details[open]').waitFor();
+    metrics.faq_ms=await p.evaluate(async()=>{await new Promise(requestAnimationFrame); return performance.now()})-start;
+    await p.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'auto');
+    await p.emulateMedia({reducedMotion:'no-preference'});
     metrics.frames = await p.evaluate(async () => {
-      const el = document.querySelector('.headline a');
+      const el = document.querySelector('.headline .cta');
       const times = [];
       el.style.backgroundColor = '#1e40af';
       for (let i=0;i<24;i++) times.push(await new Promise(resolve=>requestAnimationFrame(resolve)));
       return 23000/(times.at(-1)-times[0]);
     });
-    await p.locator('a[href*="scenario=recruitment"]').click();
-    await p.getByText('Start: A job offer').click();
-    await p.getByText('Next message',{exact:true}).first().waitFor();
-    await p.reload();
-    await p.getByText('Next message',{exact:true}).first().waitFor();
+    // Deliberately local, non-routable fixture data. Inspect URIs without opening handlers.
+    await p.route(base+'/',async route=>{
+      const response=await route.fetch();
+      const html=(await response.text()).replace('id="root"','id="root" data-voice="+12025550101" data-sms="+12025550102" data-telegram="example_fixture_bot"');
+      await route.fulfill({response,body:html});
+    });
+    await p.addInitScript(()=>{
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async n=>{window.copied=n}}});
+    });
+    await p.goto(base);
+    await p.locator('.headline').waitFor();
+    assert.deepEqual(await p.locator('.headline a').evaluateAll(els=>els.map(e=>e.href)),
+                     ['tel:+12025550101','sms:+12025550102','https://t.me/example_fixture_bot']);
+    await p.getByText('Copy number').first().click();
+    await p.getByText('Number copied').waitFor();
+    assert.equal(await p.evaluate(()=>window.copied),'+12025550101');
+    await p.evaluate(()=>navigator.clipboard.writeText=async()=>{throw Error('denied')});
+    await p.getByText('Copy number').last().click();
+    await p.getByText(/copy it manually/).waitFor();
+    await p.setViewportSize({width:375,height:667});
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await p.evaluate(()=>scrollTo(0,0));
+    await p.locator('.mobile-dial').waitFor({state:'hidden'});
+    await p.locator('#process').evaluate(e=>e.scrollIntoView());
+    await p.locator('.mobile-dial').waitFor();
+    await p.locator('footer').evaluate(e=>e.scrollIntoView());
+    await p.locator('.mobile-dial').waitFor({state:'hidden'});
     assert.deepEqual(errors,[]);
   } finally {
     await fs.writeFile(out+'/site.json', JSON.stringify(metrics,null,2));

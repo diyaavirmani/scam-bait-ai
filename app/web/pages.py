@@ -14,27 +14,46 @@ router = APIRouter()
 DIST = Path(__file__).parent / "dist"
 PUBLIC_PAGES = {
     "/": ("ScamBait AI | Review suspicious calls and messages",
-          "Trace suspicious requests to their source, compare cases and review the evidence in a synthetic playground."),
-    "/playground": ("Investigation Playground | ScamBait AI", "Explore a fictional conversation step by step."),
+          "Call or message ScamBait AI for help spotting warning signs in suspicious conversations."),
     "/contact": ("Contact | ScamBait AI", "Find the project maintainer and learn how to share feedback safely."),
     "/privacy": ("Privacy | ScamBait AI", "How messages, session storage and case records are handled."),
     "/terms": ("Terms of use | ScamBait AI", "Responsible use and limits of automated investigation findings."),
 }
-FILES = {"/icon.svg": "image/svg+xml", "/preview.png": "image/png", "/jakarta.woff2": "font/woff2"}
-OPERATOR = ("/dashboard", "/overview", "/chats", "/calls", "/intel", "/networks", "/cases", "/export", "/system")
+FILES = {"/touch.png": "image/png", "/icon.png": "image/png", "/icon.svg": "image/svg+xml", "/preview.png": "image/png", "/jakarta.woff2": "font/woff2"}
+OPERATOR = ("/playground", "/dashboard", "/overview", "/chats", "/calls", "/intel", "/networks", "/cases", "/export", "/system")
 ASSET_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}\.(js|css)$")
 NO_STORE = {"Cache-Control": "no-store"}
 
 
 def _origin(request: Request) -> str:
     # Never use a visitor-supplied Host header to build a canonical URL.
-    base = getattr(getattr(request.app.state, "settings", None), "public_base_url", "")
+    settings = request.app.state.settings
+    base = settings.public_site_url or settings.public_base_url
     if re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", base) and urlsplit(base).hostname:
         return base
     return ""
 
 
-def page(path: str, origin: str, status: int = 200) -> Response:
+def destinations(settings) -> dict[str, str]:
+    """Only deliberately published service addresses enter public HTML."""
+    from app.channels.sms import configured
+    if not settings.is_live or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", settings.public_base_url):
+        return {}
+    public = {}
+    number = re.compile(r"[+][1-9][0-9]{7,14}")
+    if (settings.publish_voice and settings.voice_enabled and settings.twilio_auth_token
+            and re.fullmatch(r"AC[0-9a-fA-F]{32}", settings.twilio_account_sid)
+            and number.fullmatch(settings.twilio_phone_number)):
+        public["voice"] = settings.twilio_phone_number
+    if settings.publish_sms and configured(settings) and number.fullmatch(settings.twilio_sms_number):
+        public["sms"] = settings.twilio_sms_number
+    if (settings.telegram_bot_token and settings.telegram_webhook_secret and
+            re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{1,28}bot", settings.public_telegram_username, re.I | re.ASCII)):
+        public["telegram"] = settings.public_telegram_username
+    return public
+
+
+def page(path: str, origin: str, status: int = 200, channels: dict[str, str] | None = None) -> Response:
     index = DIST / "index.html"
     if not index.is_file():
         return PlainTextResponse("Dashboard not built. Run: cd dashboard && npm ci && npm run build", status_code=503)
@@ -54,11 +73,15 @@ def page(path: str, origin: str, status: int = 200) -> Response:
     else:
         tags.append('<meta name="robots" content="noindex,nofollow">')
     html = index.read_text(encoding="utf-8").replace("<title>ScamBait AI</title>", "\n".join(tags))
+    if channels:
+        attrs = " ".join(f'data-{key}="{escape(value)}"' for key, value in channels.items())
+        html = html.replace('id="root"', f'id="root" {attrs}')
     return HTMLResponse(html, status_code=status, headers=NO_STORE)
 
 
 def spa_index(request: Request) -> Response:
-    return page(request.url.path, _origin(request))
+    channels = destinations(request.app.state.settings) if request.url.path in PUBLIC_PAGES else None
+    return page(request.url.path, _origin(request), channels=channels)
 
 
 def public_file(request: Request) -> Response:
