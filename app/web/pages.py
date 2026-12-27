@@ -27,7 +27,9 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 def _origin(request: Request) -> str:
     # Never use a visitor-supplied Host header to build a canonical URL.
-    settings = request.app.state.settings
+    settings = getattr(request.app.state, "settings", None)
+    if settings is None:
+        return ""
     base = settings.public_site_url or settings.public_base_url
     if re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", base) and urlsplit(base).hostname:
         return base
@@ -37,7 +39,7 @@ def _origin(request: Request) -> str:
 def destinations(settings) -> dict[str, str]:
     """Only deliberately published service addresses enter public HTML."""
     from app.channels.sms import configured
-    if not settings.is_live or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", settings.public_base_url):
+    if settings is None or not settings.is_live or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", settings.public_base_url):
         return {}
     public = {}
     number = re.compile(r"[+][1-9][0-9]{7,14}")
@@ -80,7 +82,7 @@ def page(path: str, origin: str, status: int = 200, channels: dict[str, str] | N
 
 
 def spa_index(request: Request) -> Response:
-    channels = destinations(request.app.state.settings) if request.url.path in PUBLIC_PAGES else None
+    channels = destinations(getattr(request.app.state, "settings", None)) if request.url.path in PUBLIC_PAGES else None
     return page(request.url.path, _origin(request), channels=channels)
 
 
