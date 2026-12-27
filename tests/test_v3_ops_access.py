@@ -19,6 +19,9 @@ from app.web.access import PUBLIC_PATHS, PUBLIC_PREFIXES, is_public
 TOKEN = "walk-token"
 # documented public routes and the check each one carries instead of the dashboard token
 DOCUMENTED_PUBLIC = {
+    "/try/call": "public instructions, no case data",
+    "/try/telegram": "public instructions, no case data",
+    "/practice/view": "one-time code exchange or channel-bound synthetic case viewer token",
     **{p: "public site without operator data" for p in ("/", "/privacy", "/terms", "/contact", "/icon.svg",
                                                        "/preview.png", "/icon.png", "/touch.png", "/jakarta.woff2", "/sitemap.xml", "/robots.txt")},
 
@@ -98,3 +101,15 @@ async def test_live_mode_without_a_dashboard_token_refuses_startup(monkeypatch):
         await start_runtime(Settings(app_mode="live", dashboard_token="", api_key="k", openai_api_key="x",
                                      cerebras_api_key="y", twilio_account_sid="", twilio_auth_token="",
                                      twilio_phone_number="", voice_enabled=None, telegram_bot_token=""))
+
+
+async def test_practice_pages_do_not_publish_case_access(app_and_client):
+    _, client = app_and_client
+    for url in ("/try/call", "/try/telegram"):
+        response = await client.get(url)
+        assert response.status_code == 200
+        assert TOKEN not in response.text
+    assert (await client.post("/practice/view")).status_code == 403
+    for path in ("/practice/view/other", "/practice", "/try/private"):
+        assert not is_public(path)
+        assert (await client.get(path)).status_code == 401
