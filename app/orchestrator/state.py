@@ -90,6 +90,7 @@ class CaseState:
     call_end_done: bool = False  # end_call finished: case closed and transport ended
     last_nudge: str = ""
     decision_tasks: set = field(default_factory=set)  # in-flight per-utterance Decisions checks
+    context_batch_requested: bool = False
     decisions_used: int = 0
     last_decided_text: str = ""
     last_prefilter: float = 0.0

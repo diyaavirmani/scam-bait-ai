@@ -1220,6 +1220,13 @@ async def _call_decisions(st: CaseState, seq: Optional[int] = None) -> None:
         # newer caller words look like a scam after an earlier final "legitimate": get a final verdict on them now
         # instead of waiting for the next batch interval
         _maybe_batch(st, force=True)
+    elif (fv is not None and fv.verdict == "not_scam" and fv.reason_code == "ordinary_context"
+          and st.basis == "failure" and st.caller_turns > 1 and not st.context_batch_requested
+          and not outcome.get("discarded") and not _reviewer_decided(st)):
+        # A later explanation can resolve an inconclusive opening. Only the
+        # final batch may establish legitimacy. Expedite this at most once.
+        st.context_batch_requested = True
+        _maybe_batch(st, force=True)
 
 
 def _decision_due(st: CaseState, text: str, urgent: bool) -> bool:

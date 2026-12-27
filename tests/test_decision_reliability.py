@@ -178,3 +178,24 @@ async def test_third_party_recipient_cancels_bait_before_an_amount_is_disclosed(
         assert reply.mode == "guidance"
     assert sc.calls["persona"] == 0
     assert (await rt.store.get_case(cid))["assistance_kind"] == "reported_loss"
+
+
+async def test_ordinary_followup_needs_a_final_voice_assessment(v3, monkeypatch):
+    from test_v3_orch_support import caller
+
+    rt, sc = v3
+    cid = await new_case(rt)
+    sc.batch, sc.decision = "raise", "unknown"
+    await caller(cid, "A minute, I have a note.")
+    assert orch._states[cid].snap.fraud == "needs_review"
+    assert sc.calls["call_batch"] == 1
+
+    async def routine(*args, **kwargs):
+        return FinalVerdict(stage="fast", verdict="not_scam", reason_code="ordinary_context")
+
+    monkeypatch.setattr(ensemble, "recheck", routine)
+    await caller(cid, "The library reading is next Thursday.")
+    assert sc.calls["call_batch"] == 2
+    assert orch._states[cid].snap.fraud == "needs_review"
+    await caller(cid, "The library has reserved the hall.")
+    assert sc.calls["call_batch"] == 2
