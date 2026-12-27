@@ -11,16 +11,16 @@ const links = [['Contact', '/contact'], ['Privacy Policy', '/privacy'], ['Terms 
 const destinations = document.getElementById('root')!.dataset;
 const channels = {
   voice: { icon: Phone, label: 'Call the AI Agent', title: 'Voice call', scheme: 'tel:',
-    copy: 'Speak with the AI agent by phone. International calling rates may apply.' },
+    copy: 'Speak with the AI agent by phone. International calling rates may apply.', unpublished: 'Voice demo by request' },
   telegram: { icon: Send, label: 'Message on Telegram', title: 'Telegram', scheme: 'https://t.me/',
-    copy: 'Start a private text chat with the bot. Leave out photos, documents and voice notes.' },
+    copy: 'Start a private text chat with the bot. Leave out photos, documents and voice notes.', unpublished: 'Connection pending' },
 };
 type Channel = keyof typeof channels;
 const keys = Object.keys(channels) as Channel[];
 
 function ChannelDetails({ type }: { type: Channel }) {
   const [feedback, setFeedback] = useState('');
-  const { icon: Icon, title, copy, scheme, label } = channels[type];
+  const { icon: Icon, title, copy, scheme, label, unpublished } = channels[type];
   const value = destinations[type];
   const phone = value?.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
   const formatted = phone ? '+1 (' + phone[1] + ') ' + phone[2] + '-' + phone[3] : value;
@@ -43,7 +43,7 @@ function ChannelDetails({ type }: { type: Channel }) {
         <span role="status">{feedback}</span>
       </div>}
       <a className="outline-link" href={scheme + value}>{label}</a>
-    </> : <strong className="off">Currently unavailable</strong>}
+    </> : <strong className="off">{unpublished}</strong>}
   </div>;
 }
 
@@ -85,7 +85,7 @@ function TryIt() {
         const value = destinations[type];
         const hint = call ? 'Calling rates may apply' : 'Open Telegram';
         const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : 'Message'}
-          <small>{value ? hint : 'Currently unavailable'}</small></span></>;
+          <small>{value ? hint : channels[type].unpublished}</small></span></>;
         return value
           ? <a key={type} href={channels[type].scheme + value} onClick={() => setExpanded(false)}>{content}</a>
           : <button key={type} type="button" disabled>{content}</button>;
