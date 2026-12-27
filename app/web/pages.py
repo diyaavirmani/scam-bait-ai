@@ -14,6 +14,8 @@ router = APIRouter()
 
 DIST = Path(__file__).parent / "dist"
 PUBLIC_PAGES = {
+    "/try/call": ("Call practice | ScamBait AI", "Follow your authorised practice call and review its evidence."),
+    "/try/telegram": ("Telegram practice | ScamBait AI", "Follow your private text exercise and review its evidence."),
     "/": ("ScamBait AI | Review suspicious calls and messages",
           "Detect suspicious conversations, explore authorised AI persona demonstrations and review source-linked evidence."),
     "/contact": ("Contact | ScamBait AI", "Find the project maintainer and learn how to share feedback safely."),

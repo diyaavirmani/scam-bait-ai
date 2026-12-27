@@ -4,10 +4,11 @@
 """
 from fastapi import APIRouter
 
-from app.web import api, export, insights, pages, summary
+from app.web import api, export, insights, pages, practice, summary
 
 router = APIRouter()
 router.include_router(pages.router)
+router.include_router(practice.router)
 router.include_router(api.router)
 router.include_router(export.router)
 router.include_router(summary.router)

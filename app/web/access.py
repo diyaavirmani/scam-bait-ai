@@ -25,7 +25,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from app.web.pages import ASSET_RE, FILES, PUBLIC_PAGES, page
 
-PUBLIC_PATHS = frozenset({*PUBLIC_PAGES, *FILES, "/robots.txt", "/sitemap.xml", "/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
+PUBLIC_PATHS = frozenset({"/practice/view", *PUBLIC_PAGES, *FILES, "/robots.txt", "/sitemap.xml", "/health", "/health/live", "/health/ready", "/health/voice", "/telegram/webhook",
                           "/api/v1/honeypot", "/sms/incoming", "/sms/status"})
 PUBLIC_PREFIXES = ("/voice/",)
 REALM = 'Basic realm="SCAM-BAIT case data", charset="UTF-8"'

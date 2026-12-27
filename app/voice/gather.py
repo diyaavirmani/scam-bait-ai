@@ -40,6 +40,7 @@ class Session:
     previous_request: bytes = b""
     reason: str = ""
     expiry: asyncio.TimerHandle | None = None
+    viewer_code: str = field(default="", repr=False)
 
     def start_expiry(self, entry: state.CallEntry) -> None:
         def expire():
@@ -98,11 +99,15 @@ def listen(session: Session, prompt: str) -> str:
 
 
 def greeting(session: Session) -> str:
+    intro = ""
+    if session.practice and session.viewer_code:
+        digits = ", ".join(session.viewer_code)
+        intro = say(f"To follow on the practice page, type {digits}. Again, {digits}. Keep this private.")
     if session.language == "hi-IN":
         prompt = "कृपया काल्पनिक स्थिति से शुरू करें।" if session.practice else "नमस्ते। बताइए, आपने किस लिए कॉल किया है?"
-        return listen(session, prompt + " कोई पासवर्ड या गुप्त कोड न बताएं।")
+        return intro + listen(session, prompt + " कोई पासवर्ड या गुप्त कोड न बताएं।")
     prompt = "Please start your fictional scenario." if session.practice else "Hello. What are you calling about?"
-    return listen(session, prompt + " Leave out passwords and private codes.")
+    return intro + listen(session, prompt + " Leave out passwords and private codes.")
 
 
 async def _end(entry: state.CallEntry, text: str = "", *, failed: bool = False, reason: str = "") -> str:

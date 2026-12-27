@@ -1,3 +1,4 @@
+import { Practice } from './Practice';
 import { channelLabels } from './lib/channels';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -97,11 +98,11 @@ function TryIt() {
         const call = type === 'voice';
         const Icon = call ? Phone : MessageSquareMore;
         const value = destinations[type];
-        const hint = call ? 'Calling rates may apply' : 'Open Telegram';
+        const hint = call ? 'Guided call' : 'Guided text chat';
         const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : channels.telegram.label}
           <small>{value ? hint : channels[type].unpublished}</small></span></>;
         return value
-          ? <a key={type} href={channels[type].scheme + value} onClick={() => setExpanded(false)}>{content}</a>
+          ? <a key={type} href={call ? '/try/call' : '/try/telegram'} onClick={() => setExpanded(false)}>{content}</a>
           : <button key={type} type="button" disabled>{content}</button>;
       })}
     </div>
@@ -271,7 +272,7 @@ export function PublicSite({ path }: { path: string }) {
   }, []);
   return <div className="site">
     <Header />
-    <main id="content" tabIndex={-1}>{path === '/' ? <Home /> : <article className="wrap info">
+    <main id="content" tabIndex={-1}>{path === '/' ? <Home /> : path.startsWith('/try/') ? <Practice call={path === '/try/call'} /> : <article className="wrap info">
       <Information path={path} />
       <div className="actions"><a className="cta" href="/">Return home</a><a className="outline-link" href="/dashboard"><LockKeyhole size={16} aria-hidden />Operator dashboard</a></div>
     </article>}</main>
