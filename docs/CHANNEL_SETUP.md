@@ -5,9 +5,9 @@ The single Render web service serves the site, protected dashboard, Twilio Voice
 ## Before changing provider routing
 
 1. Confirm permission to change each destination. Record existing provider routing and rollback settings privately. Use only consenting test participants and fictional scenarios. Leave recording and training reuse disabled.
-2. Deploy the intended private branch with one worker. Use `APP_MODE=live`, `OFFLINE_DEMO=0`, `DEMO_MODE=0`, distinct `DASHBOARD_TOKEN` and `API_KEY`, provider credentials, and file-backed SQLite. See [configuration](configuration.md) and [operations](operations.md). Enable `CONSENT_REQUIRED=1`, set a version and review the linked privacy notice before opening traffic.
+2. Deploy the approved revision of main with one worker. Use `APP_MODE=live`, `OFFLINE_DEMO=0`, `DEMO_MODE=0`, distinct `DASHBOARD_TOKEN` and `API_KEY`, provider credentials, and file-backed SQLite. See [configuration](configuration.md) and [operations](operations.md). Enable `CONSENT_REQUIRED=1`, set a version and review the linked privacy notice before opening traffic.
 3. Use the backend HTTPS origin for every webhook, even if the public website moves. Supply `PUBLIC_BASE_URL` for a custom domain. Otherwise the Render process can use its trusted `RENDER_EXTERNAL_URL`. Local registration requires the same verified origin. Preserve paths, query strings, POST form data and signature headers without redirects.
-4. Check the deployed host immediately before testing. Expect HTTP 200 and JSON from `/health/live`, `/health/ready` and `/health`. Require `ready`, database connectivity, live mode, dashboard authentication, no missing settings and `configured` for each intended channel in `channel_status`. Resolve degraded observations. Voice also needs `/health/voice` to return 200 with `voice_enabled` and `configured` true. A browser loading page does not count. Configuration alone leaves `verified` false. Model listings cannot establish inference or delivery.
+4. Check the deployed host immediately before testing. Expect HTTP 200 and JSON from `/health/live`, `/health/ready` and `/health`. Require `ready`, database connectivity, live mode, dashboard authentication, no missing settings and both intended channels enabled in `channels`. A new worker reports `awaiting_first_event` in `channel_status`. Resolve degraded observations. Voice also needs `/health/voice` to return 200 with `voice_enabled` and `configured` true. A browser loading page does not count. Configuration alone leaves `verified` false. Model listings cannot establish inference or delivery.
 5. [Render Free](https://render.com/docs/free) can sleep after 15 idle minutes, lose local files and take about a minute to start. This exceeds the [Voice trial](https://www.twilio.com/docs/usage/trials/try-out-voice) fetch limit of five seconds. A first call can fail. Wait for readiness before a demonstration. Avoid automated keep-alive traffic. Free storage is suitable only for disposable tests. Durable use needs persistent storage and tested backups.
 
 ## Twilio Voice
@@ -80,6 +80,15 @@ An existing webhook, even on the same URL, blocks changes by default. If replace
 - Only private text reaches the orchestrator. Groups, bots and edits are ignored. Attachments receive a rate-limited text-only notice. No media is downloaded.
 - Send `/start` for a fresh check, `/help` for instructions or `/privacy` for handling information. With consent enabled, use `/agree` after receiving the notice and send the text again. `/reset` ends the current case. `/stop` ends it silently and withdraws consent. Earlier records remain subject to retention.
 - SQLite update receipts protect against duplicate processing while storage survives. An accepted send gives no read receipt. Rate limits pause sending, and uncertain replies are never automatically resent.
+
+### Private Telegram practice
+
+Set `TELEGRAM_DEMO_USER_IDS` in the server environment only. Supply the consenting testers' positive Telegram sender IDs separated by commas. The signed-in operator should check registration on System. The application requires a secret-validated private update where the sender ID matches that chat's ID. A username cannot grant access.
+
+1. Use `/stop` to close any active case, then send `/practice`. Read the disclosure. Use fictional details only.
+2. Confirm with `/agree`. The next text starts a fresh synthetic investigation. The ordinary detector decides whether there is enough evidence to engage. A help request still takes precedence.
+3. Send `/stop` to withdraw consent and finish immediately. Verify the practice marker, source messages and report in Live Chats and Cases. Check the CSV. A new exercise requires another disclosure and agreement. Use `/reset` for standard participation.
+4. If a tester leaves without stopping, the five-minute sweep closes an idle practice case at the shorter of the goodbye and inactivity thresholds (normally one hour). Standard inactivity stays at 24 hours by default. Close exercises before removing the allowlist and restarting.
 
 ## Verification
 

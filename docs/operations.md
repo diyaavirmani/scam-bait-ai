@@ -16,13 +16,17 @@ Configure all [channel callbacks](CHANNEL_SETUP.md) on the **backend origin**, e
 
 ## Health and troubleshooting
 
+Use the [operator checklist](release-14-4.md) to distinguish configuration, registration and delivery. Public checks never initiate inference or a Telegram lookup. The signed-in System page can inspect bot identity and [webhook status](https://core.telegram.org/bots/api#getwebhookinfo) with a shared six-second deadline. Results, including failures, are cached for the freshness window (at least 60 seconds). Check for a destination mismatch, rejected message updates, recent delivery errors or an increasing queue before changing anything. Registration cannot prove a message was delivered.
+
+Channel observations belong to this worker and reset on restart. A verified call requires the same signed inbound call, consent, recognised speech, response and completion callback. A verified Telegram exchange requires authenticated text processing and an accepted, non-degraded response. Neither proves the recipient listened or read. `degraded` indicates a failure, `stale` means the observation expired and `awaiting_first_event` means no conclusive exchange yet. Publication is independent. The System page also distinguishes catalogue lookup from role-specific inference, validation failures and timeouts. A successful moderation request cannot restore a failed Decisions check.
+
 | GET route | Meaning |
 |---|---|
 | `/health/live` | The process can respond. It touches no dependency. |
 | `/health/ready` | Offline readiness needs valid isolated settings and a working database. Provider-backed readiness also requires a successful startup model check and no recent primary outage. Live readiness also checks recent OpenAI and Decisions failures. |
 | `/health` | Database, passive provider observations, channel configuration and pending work. Offline responses should show `offline_demo: true`, `provider: simulated`, both providers `not_configured` and channels disabled. |
 | `/health/voice` | Configuration check only. An offline demo should return 503. A 200 response alone cannot establish that a call connected. |
-| `/health/diagnostics` | Operator-only details including usage, rate limits, data protection and subscriber counts. |
+| `/health/diagnostics` | Operator-only channel stages, timestamps, publication, practice, provider operations and usage. A live Telegram connection permits cached read-only registration checks here. |
 
 The health routes make no model requests. A provider can show `not_checked` or `stale` until a recent observation exists. For live channels, compare accepted or returned messages with actual delivery callbacks or playback evidence. Preserve an unknown outcome after an interrupted send. Avoid automatic resubmission.
 

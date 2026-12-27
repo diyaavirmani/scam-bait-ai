@@ -60,6 +60,8 @@ The [bridge](../app/voice/bridge.py), [call state](../app/voice/state.py) and [o
 
 The [Render guide](DEPLOY_RENDER.md) explains how the origin is selected and how to run preflight checks. Only publish public destinations after verifying the service. Set `PUBLISH_VOICE=1` for the E.164 voice service number. Use `PUBLIC_TELEGRAM_USERNAME=auto` to publish the bot returned by getMe or enter its expected username without @ to require a match. Blank hides the link. Restart for changes to take effect. Do not provide provider tokens to Vite.
 
+The [live environment table](release-14-4.md#live-service-settings) lists the operator inputs. The two additional optional settings default to empty. `TELEGRAM_DEMO_USER_IDS` is a private comma-separated list of eligible numeric sender IDs. A malformed list blocks live startup. Practice still requires consent on each new exercise. `PUBLIC_CONTACT_EMAIL` publishes an approved project mailbox. Leave it empty to retain the existing maintainer link.
+
 ## Storage and consent
 
 The live template uses `DB_PATH=./data/scambait.db`, `REPORT_DIR=./data/reports` and `EXPORT_DIR=./data/exports`. Existing installations without these settings still default to `scambait.db`, `out/reports` and `out/exports`. Preserve existing paths before upgrading. `PDF_FONT_PATH` can point to a readable local font. Check multilingual exports against the UTF-8 transcript. See [backup and retention](storage.md).
