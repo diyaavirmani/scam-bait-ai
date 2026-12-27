@@ -12,8 +12,8 @@ const destinations = document.getElementById('root')!.dataset;
 const channels = {
   voice: { icon: Phone, label: 'Call the AI Agent', title: 'Twilio Voice Calls', scheme: 'tel:',
     copy: 'Speak to the AI agent. Trial calls require a verified caller. International rates may apply.', unpublished: 'Calling unavailable' },
-  telegram: { icon: Send, label: 'Message on Telegram', title: 'Telegram Text Messages', scheme: 'https://t.me/',
-    copy: 'Start a private text chat with the bot. Leave out photos, documents and voice notes.', unpublished: 'Messaging unavailable' },
+  telegram: { icon: Send, label: 'SMS (via Telegram)', title: 'SMS (via Telegram)', scheme: 'https://t.me/',
+    copy: 'Send private text messages through Telegram, not carrier SMS. Leave out photos, documents and voice notes.', unpublished: 'Messaging unavailable' },
 };
 type Channel = keyof typeof channels;
 const keys = Object.keys(channels) as Channel[];
@@ -60,7 +60,7 @@ function HeroActions() {
   </div>;
 }
 
-function TryIt() {
+function TryIt({ landing }: { landing: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const group = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -97,7 +97,7 @@ function TryIt() {
         const Icon = call ? Phone : MessageSquareMore;
         const value = destinations[type];
         const hint = call ? 'Calling rates may apply' : 'Open Telegram';
-        const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : 'Message'}
+        const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : landing ? channels.telegram.label : 'Message'}
           <small>{value ? hint : channels[type].unpublished}</small></span></>;
         return value
           ? <a key={type} href={channels[type].scheme + value} onClick={() => setExpanded(false)}>{content}</a>
@@ -107,7 +107,7 @@ function TryIt() {
   </div>;
 }
 
-function Header() {
+function Header({ landing }: { landing: boolean }) {
   const menu = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const items = navigation.map(([name, href]) => <a key={href} href={href} onClick={() => menu.current?.close()}>{name}</a>);
@@ -121,7 +121,7 @@ function Header() {
     <a className="skip" href="#content">Skip to content</a>
     <div className="wrap"><Brand />
       <nav aria-label="Main">{items}</nav>
-      <TryIt />
+      <TryIt landing={landing} />
       <button type="button" className="menu" aria-expanded={open} aria-controls="site-nav" aria-label="Navigation menu"
         onClick={() => { menu.current?.showModal(); setOpen(true); }}><Menu /></button>
     </div>
@@ -171,7 +171,7 @@ const faq = [
   ['How does the detection agent work?', 'It considers the conversation so far, who made each request and signs of pressure. It can ask for clarification or offer guidance when someone reports a scam.'],
   ['What is a persona demonstration?', 'An authorised tester acts out a fictional scenario. After explicit consent, the AI can play a character if the detector finds a suspicious request. Use invented details only.'],
   ['How can I call the AI agent?', 'When available, select Call the AI Agent and confirm in your phone app. You can also copy the number under Channels. Trial access is limited to verified callers. International calling rates may apply.'],
-  ['How can I use Telegram?', 'Choose Message on Telegram and send /start in a private chat. Only text is supported. If you paste a message, say who sent it and leave out sensitive details.'],
+  ['How can I use SMS (via Telegram)?', 'Choose SMS (via Telegram) and send /start in a private Telegram chat. This is not carrier SMS. Only text is supported. If you paste a message, say who sent it and leave out sensitive details.'],
   ['What evidence can be identified?', 'Examples include payment demands, claimed identities, suspicious links and volunteered contact details. A request for money does not prove a payment took place.'],
   ['Which languages are supported?', 'The agent is designed for English, Hindi and Hinglish. Speech recognition and interpretation can vary. Correct the agent if it misunderstands you.'],
   ['Do international calling charges apply?', 'They may. Check with your carrier before calling, especially across borders.'],
@@ -269,7 +269,7 @@ export function PublicSite({ path }: { path: string }) {
     if (id) document.getElementById(id)?.scrollIntoView();
   }, []);
   return <div className="site">
-    <Header />
+    <Header landing={path === '/'} />
     <main id="content" tabIndex={-1}>{path === '/' ? <Home /> : <article className="wrap info">
       <Information path={path} />
       <div className="actions"><a className="cta" href="/">Return home</a><a className="outline-link" href="/dashboard"><LockKeyhole size={16} aria-hidden />Operator dashboard</a></div>
