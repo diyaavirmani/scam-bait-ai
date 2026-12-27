@@ -28,7 +28,7 @@ The exchange above is fictional. The current build keeps persona role-play in th
 
 ## How it works
 
-![A job offer with an upfront fee leads to a question about the employer, evidence extraction and a human review.](docs/images/readme/workflow.png)
+![How it works — incoming message, safety check, AI engagement, evidence extraction and reporting to authorities](docs/images/how-it-works.jpeg)
 
 Take the ₹2,500 call. The caller gives a company name and says the offer letter will come from `hiring@example.com` after payment. What can we actually put in a report?
 
@@ -44,7 +44,7 @@ Now imagine someone forwards the same pitch and asks, *“Mujhse ₹2,500 maang 
 
 ![Incoming Twilio and Telegram conversations pass through detection and policy. Persona and extraction share case context. Reviewers inspect evidence in the dashboard and export reports.](docs/images/readme/architecture.png)
 
-[Edit the architecture diagram](docs/images/readme/architecture.excalidraw) · [Edit the walkthrough](docs/images/readme/workflow.excalidraw) · [Read the engineering notes](docs/architecture.md)
+[Edit the architecture diagram](docs/images/readme/architecture.excalidraw) · [Read the engineering notes](docs/architecture.md)
 
 The three agents are roles inside **one FastAPI application**. The [orchestrator](app/orchestrator/__init__.py) checks the conversation history, outstanding questions and review decisions before each reply. A stop request or withdrawn consent takes priority. A human reviewer can correct a finding without rewriting the original message.
 
