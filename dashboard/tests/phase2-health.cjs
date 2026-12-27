@@ -17,6 +17,10 @@ async function open(t, url, f) {
   data.networks = () => [];
   data.details[id] = { case: current, events: f.events || [], intel: f.intel || [] };
   data.intercept = async ({ api, route }) => {
+    if (api === '/health/diagnostics' && f.diagnostics) {
+      await route.fulfill({ json: f.diagnostics });
+      return true;
+    }
     if (api !== '/health') return false;
     if (f.hold) await f.hold;
     if (f.noResponse) await route.abort();
@@ -174,4 +178,21 @@ test('An isolated demo expects disabled models but still detects losing its stre
   await visible(p, 'System Degraded');
   await p.evaluate(() => window.stream.onopen());
   await visible(p, 'System Local demo');
+});
+
+test('Operator distinguishes a successful catalogue check from published channels and completed exchanges', async t => {
+  const health = { ...healthy(), dashboard_auth: true };
+  Object.assign(health.providers.cerebras, { inference_state: 'not_checked', catalog_state: 'healthy', models_listed: true });
+  const diagnostics = {
+    voice: { voice_enabled: true, voice_configured: true, transport: 'gather', consent_enabled: true },
+    channel_status: { voice: { events: { inbound: '2026-01-01T00:00:00Z' }, interaction_completed: false } },
+    telegram_registration: { state: 'matched', checked_at: '2026-01-01T00:00:00Z', identity_confirmed: true }
+  };
+  const p = await open(t, '/system', { health, diagnostics });
+  await visible(p, 'Inference untested');
+  await p.getByText('Publication disabled').first().waitFor();
+  await p.getByText('Practice caller not set').first().waitFor();
+  await p.getByText('No complete exchange observed').first().waitFor();
+  await p.getByText('Bot identity confirmed').first().waitFor();
+  assert.doesNotMatch(await p.locator('body').innerText(), /System Operational|Twilio SMS/);
 });

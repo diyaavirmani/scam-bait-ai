@@ -138,7 +138,7 @@ export const LiveChats = ({ store }: { store: Store }) => {
             <div className="space-y-2 scroll-list max-h-48 lg:max-h-[65vh]">
               {chats.map((c) => (
                 <button key={c.id} onClick={() => setSel(c.id)} aria-current={row?.id === c.id || undefined} className="case-option">
-                  <div className="flex flex-wrap items-center gap-2"><ChannelBadge channel={c.channel} /><Reference item={c} /></div>
+                  <div className="flex flex-wrap items-center gap-2"><ChannelBadge channel={c.channel} />{!!c.synthetic && <span className="text-sm text-violet-800">Synthetic</span>}<Reference item={c} /></div>
                   {c.last_message && <p className="truncate my-2">{c.last_message}</p>}
                   <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-600">
                     <VerdictBadge c={c} />{c.status} · {formatDateTime(c.last_message_at || c.updated_at)}
@@ -151,7 +151,7 @@ export const LiveChats = ({ store }: { store: Store }) => {
           {row && !cd && <div className="lg:col-start-2"><DetailStatus state={state} retry={() => store.loadDetail(row.id, true)} /></div>}
           {row && cd && (
             <>
-              <Panel title="Transcript" right={<ChannelBadge channel={cd.case.channel} />} className="lg:col-start-2">
+              <Panel title={cd.case.synthetic && cd.case.channel === 'telegram' ? 'Transcript · Fictional practice' : 'Transcript'} right={<ChannelBadge channel={cd.case.channel} />} className="lg:col-start-2">
                 <div className="mb-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-x-2">
                   <span><Reference item={cd.case} /> · {cd.case.status} · {scammerTurns} of {maxTurns} sender messages</span>
                   <a className="source-link text-[13px]" href={'/cases?case=' + encodeURIComponent(cd.case.id)}>Open case</a>
