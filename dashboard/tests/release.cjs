@@ -120,7 +120,7 @@ async function main() {
       ['/networks','networks'], ['/system','system']]) {
       await navigate(url, p.locator('main h2, main h1').first(), name);
       if (url === '/chats') {
-        await btn(filter, name === 'sms' ? 'Twilio SMS' : 'Telegram').click();
+        await btn(filter, name === 'sms' ? 'Twilio SMS' : 'SMS (via Telegram)').click();
         await intent.waitFor();
         await pause(280);
       }

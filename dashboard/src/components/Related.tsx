@@ -1,3 +1,4 @@
+import { channelLabels } from '../lib/channels';
 import { useState } from 'react';
 import type { RelatedCase } from '../lib/types';
 
@@ -14,7 +15,7 @@ export function Related({ rows, open, jump }: {
     <ul className="divide-y divide-slate-200">{rows.slice(0, expanded ? undefined : 3).map(row => {
       const target = row.shared[0]?.there || row.script?.sources[1]?.[0];
       const here = row.shared[0]?.here || row.script?.sources[0]?.[0];
-      const label = (row.channel || 'Case') + ' · ' + row.case_id;
+      const label = (row.channel ? channelLabels[row.channel] || row.channel : 'Case') + ' · ' + row.case_id;
       return <li key={row.case_id} className="py-2 break-words">
         <p className="font-medium">{reason[row.relationship]}</p>
         {row.via && <p>Via {open

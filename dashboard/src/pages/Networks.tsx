@@ -1,3 +1,4 @@
+import { channelLabels } from '../lib/channels';
 import { useEffect, useState } from 'react';
 import { Network as NetIcon } from 'lucide-react';
 import type { Store } from '../lib/store';
@@ -111,7 +112,7 @@ function Campaigns({ refreshed, openCase }: { refreshed?: string; openCase: (id:
         <h3 className="font-medium break-words">{groups?.find(g => g.id === selected)?.label}</h3>
         <div className="flex flex-wrap gap-3">{detail.members.map(m =>
           <button className="source-link" key={m.case_id} onClick={() => openCase(m.case_id)}>
-            {m.case_id} · {m.channel}{m.synthetic ? ' · Synthetic' : ''}
+            {m.case_id} · {channelLabels[m.channel] || m.channel}{m.synthetic ? ' · Synthetic' : ''}
           </button>)}</div>
         {detail.truncated && <p>Showing the first {detail.members.length} members.</p>}
       </> : <p role="status">Loading members...</p>

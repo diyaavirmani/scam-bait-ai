@@ -1,3 +1,4 @@
+import { channelLabels } from './lib/channels';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowUpRight, Check, ChevronDown, Copy, FileText, Globe2, Link2,
@@ -12,7 +13,7 @@ const destinations = document.getElementById('root')!.dataset;
 const channels = {
   voice: { icon: Phone, label: 'Call the AI Agent', title: 'Twilio Voice Calls', scheme: 'tel:',
     copy: 'Speak to the AI agent. Trial calls require a verified caller. International rates may apply.', unpublished: 'Calling unavailable' },
-  telegram: { icon: Send, label: 'SMS (via Telegram)', title: 'SMS (via Telegram)', scheme: 'https://t.me/',
+  telegram: { icon: Send, label: channelLabels.telegram, title: channelLabels.telegram, scheme: 'https://t.me/',
     copy: 'Send private text messages through Telegram, not carrier SMS. Leave out photos, documents and voice notes.', unpublished: 'Messaging unavailable' },
 };
 type Channel = keyof typeof channels;
@@ -60,7 +61,7 @@ function HeroActions() {
   </div>;
 }
 
-function TryIt({ landing }: { landing: boolean }) {
+function TryIt() {
   const [expanded, setExpanded] = useState(false);
   const group = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -97,7 +98,7 @@ function TryIt({ landing }: { landing: boolean }) {
         const Icon = call ? Phone : MessageSquareMore;
         const value = destinations[type];
         const hint = call ? 'Calling rates may apply' : 'Open Telegram';
-        const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : landing ? channels.telegram.label : 'Message'}
+        const content = <><Icon aria-hidden size={20} /><span>{call ? 'Call' : channels.telegram.label}
           <small>{value ? hint : channels[type].unpublished}</small></span></>;
         return value
           ? <a key={type} href={channels[type].scheme + value} onClick={() => setExpanded(false)}>{content}</a>
@@ -107,7 +108,7 @@ function TryIt({ landing }: { landing: boolean }) {
   </div>;
 }
 
-function Header({ landing }: { landing: boolean }) {
+function Header() {
   const menu = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const items = navigation.map(([name, href]) => <a key={href} href={href} onClick={() => menu.current?.close()}>{name}</a>);
@@ -121,7 +122,7 @@ function Header({ landing }: { landing: boolean }) {
     <a className="skip" href="#content">Skip to content</a>
     <div className="wrap"><Brand />
       <nav aria-label="Main">{items}</nav>
-      <TryIt landing={landing} />
+      <TryIt />
       <button type="button" className="menu" aria-expanded={open} aria-controls="site-nav" aria-label="Navigation menu"
         onClick={() => { menu.current?.showModal(); setOpen(true); }}><Menu /></button>
     </div>
@@ -171,7 +172,7 @@ const faq = [
   ['How does the detection agent work?', 'It considers the conversation so far, who made each request and signs of pressure. It can ask for clarification or offer guidance when someone reports a scam.'],
   ['What is a persona demonstration?', 'An authorised tester acts out a fictional scenario. After explicit consent, the AI can play a character if the detector finds a suspicious request. Use invented details only.'],
   ['How can I call the AI agent?', 'When available, select Call the AI Agent and confirm in your phone app. You can also copy the number under Channels. Trial access is limited to verified callers. International calling rates may apply.'],
-  ['How can I use SMS (via Telegram)?', 'Choose SMS (via Telegram) and send /start in a private Telegram chat. This is not carrier SMS. Only text is supported. If you paste a message, say who sent it and leave out sensitive details.'],
+  [`How can I use ${channelLabels.telegram}?`, `Choose ${channelLabels.telegram} and send /start in the bot’s private chat. This feature uses Telegram text messages. If you paste a message, say who sent it and leave out sensitive details.`],
   ['What evidence can be identified?', 'Examples include payment demands, claimed identities, suspicious links and volunteered contact details. A request for money does not prove a payment took place.'],
   ['Which languages are supported?', 'The agent is designed for English, Hindi and Hinglish. Speech recognition and interpretation can vary. Correct the agent if it misunderstands you.'],
   ['Do international calling charges apply?', 'They may. Check with your carrier before calling, especially across borders.'],
@@ -251,14 +252,14 @@ function Information({path}: {path:string}) {
   </>;
   if (path === '/privacy') return <>
     <h1>Privacy Policy</h1><p>Share only what is needed to understand the request. Avoid sending passwords, one-time codes, payment credentials and unnecessary personal information. Automatic masking can miss details.</p>
-    <h2>Calls and messages</h2><p>Twilio handles phone calls. Telegram processes private bot messages. Calls are transcribed without saving a recording in this application. The service uses channel identifiers to route replies and keep conversations separate.</p>
+    <h2>Calls and messages</h2><p>Twilio handles phone calls. When you choose {channelLabels.telegram}, Telegram processes your messages in a private bot chat. Calls are transcribed without saving a recording in this application. The service uses channel identifiers to route replies and keep conversations separate.</p>
     <h2>Analysis and review</h2><p>OpenAI and Cerebras can process conversation context on enabled installations. Audio is sent for speech processing. Authorised operators can inspect case records, review evidence, compare related investigations and export reports. This site uses no advertising or visitor analytics.</p>
     <h2>Retention and deletion</h2><p>The deployment template sets a seven-day retention period. Actual retention depends on the operator’s configuration and cleanup schedule. Exports and provider records can have separate lifetimes. Stopping a conversation does not delete records. Ask the service operator about access or deletion using a private channel.</p>
   </>;
   if (path === '/terms') return <>
     <h1>Terms of Use</h1><p>Use this service only for communications you have permission to share. Respect consent and requests to stop. Do not harass anyone or send private credentials.</p>
     <h2>Limits of the assessment</h2><p>AI findings can be incomplete or wrong. They cannot establish guilt, authenticate a bank, guarantee prevention or recover funds. Check important information independently.</p>
-    <h2>Communication charges</h2><p>Carrier data rates and international calling charges may apply. Delivery depends on availability and your provider.</p>
+    <h2>Communication charges</h2><p>International calling charges may apply. {channelLabels.telegram} uses an internet connection and may incur data charges. Delivery depends on availability and your provider.</p>
   </>;
   return <><span className="kicker">404</span><h1>Page not found</h1><p>This address doesn’t lead to a page in ScamBait AI.</p></>;
 }
@@ -269,7 +270,7 @@ export function PublicSite({ path }: { path: string }) {
     if (id) document.getElementById(id)?.scrollIntoView();
   }, []);
   return <div className="site">
-    <Header landing={path === '/'} />
+    <Header />
     <main id="content" tabIndex={-1}>{path === '/' ? <Home /> : <article className="wrap info">
       <Information path={path} />
       <div className="actions"><a className="cta" href="/">Return home</a><a className="outline-link" href="/dashboard"><LockKeyhole size={16} aria-hidden />Operator dashboard</a></div>

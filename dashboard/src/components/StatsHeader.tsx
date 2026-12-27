@@ -1,3 +1,4 @@
+import { channelLabels } from '../lib/channels';
 import { Reply, Fingerprint, FileCheck2, FolderSearch, MessageSquare, MessagesSquare, PhoneCall } from 'lucide-react';
 import type { Snapshot } from '../lib/types';
 import { Panel } from './Layout';
@@ -15,8 +16,8 @@ export const StatsHeader = ({ snapshot }: { snapshot: Snapshot | null }) => {
   const t = snapshot.totals;
   const channelTotals = [
     ['Investigations', t.cases ?? snapshot.total_cases, FolderSearch],
-    ['Current calls', t.active_calls, PhoneCall], ['Incoming SMS', t.incoming_sms, MessageSquare],
-    ['Telegram chats', t.telegram_conversations, MessagesSquare], ['Available reports', t.available_reports, FileCheck2],
+    ['Current calls', t.active_calls, PhoneCall], ['Incoming Twilio SMS', t.incoming_sms, MessageSquare],
+    [channelLabels.telegram, t.telegram_conversations, MessagesSquare], ['Available reports', t.available_reports, FileCheck2],
   ] as const;
   return (
     <section aria-label="Investigation totals" className="grid grid-cols-2 md:grid-cols-5 gap-3">

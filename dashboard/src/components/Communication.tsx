@@ -1,11 +1,8 @@
+import { channelLabels } from '../lib/channels';
 import { useState } from 'react';
 import type { Store } from '../lib/store';
 import type { Case, CaseData } from '../lib/types';
 import { formatDateTime } from '../lib/utils';
-
-const channels: Record<string, string> = {
-  sms: 'Twilio SMS', telegram: 'Telegram', api: 'HTTP API', call: 'Twilio Voice',
-};
 
 const channelTone: Record<string, string> = {
   call: 'bg-emerald-50 text-emerald-800', sms: 'bg-violet-50 text-violet-800', telegram: 'bg-blue-50 text-blue-800',
@@ -13,7 +10,7 @@ const channelTone: Record<string, string> = {
 
 export const ChannelBadge = ({ channel }: { channel: string }) => (
   <span className={'inline-block text-xs font-semibold rounded px-2 py-0.5 ' + (channelTone[channel] || 'bg-slate-100 text-slate-700')}>
-    {channels[channel] || 'Unknown channel'}
+    {channelLabels[channel] || 'Unknown channel'}
   </span>
 );
 
@@ -21,10 +18,10 @@ export const ChannelFilter = ({ value, onChange, calls = false }: {
   value: string; onChange: (channel: string) => void; calls?: boolean;
 }) => (
   <div role="group" aria-label="Filter by channel" className="flex flex-wrap gap-2 mb-4">
-    {['', ...Object.keys(channels)].filter(key => calls || key !== 'call').map(key => (
+    {['', ...Object.keys(channelLabels)].filter(key => calls || key !== 'call').map(key => (
       <button key={key} type="button" onClick={() => onChange(key)} aria-pressed={value === key}
         className="filter-btn max-sm:text-[13px] max-sm:px-2">
-        {channels[key] || (calls ? 'All cases' : 'All messages')}
+        {channelLabels[key] || (calls ? 'All cases' : 'All messages')}
       </button>
     ))}
   </div>

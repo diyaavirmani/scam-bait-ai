@@ -1,3 +1,4 @@
+import { channelLabels } from '../lib/channels';
 import { Participant } from '../components/Participant';
 import { useEffect, useMemo, useState } from 'react';
 import { sortedRows, useCaseDetail, type DetailState, type Store } from '../lib/store';
@@ -125,7 +126,7 @@ export const LiveChats = ({ store }: { store: Store }) => {
   const maxTurns = store.snapshot?.max_turns ?? 20;
   return (
     <div>
-      <PageHeader title="Live Chats" subtitle="Twilio SMS, Telegram and HTTP API conversations with detection, evidence and delivery outcomes." connected={store.connected} />
+      <PageHeader title="Live Chats" subtitle={`Review ${channelLabels.telegram}, HTTP API and historical Twilio SMS conversations, evidence and delivery outcomes.`} connected={store.connected} />
       <ChannelFilter value={channel} onChange={setChannel} />
       {chats.length === 0 ? (
         <Panel>
